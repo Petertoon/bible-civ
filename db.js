@@ -15,6 +15,10 @@ const pool = new Pool({
   ssl: /\.render\.com/.test(url) ? { rejectUnauthorized: false } : false,
 });
 
+// If the database drops an idle connection (a restart or upkeep), log it
+// instead of crashing the whole game server; the pool opens a new one.
+pool.on('error', (err) => console.error('Database connection lost:', err.message));
+
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
   id            SERIAL PRIMARY KEY,
@@ -60,6 +64,19 @@ CREATE TABLE IF NOT EXISTS settlements (
   save_version  INTEGER NOT NULL DEFAULT 1,
   data          JSONB NOT NULL DEFAULT '{}'::jsonb,
   updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Friends (up to 5 each). One row per pair. Both sides must say yes:
+--   from_ok - the sender's side (true at once for adults; a child's parent approves)
+--   to_ok   - the receiver's side (an adult accepts; a child's parent approves)
+CREATE TABLE IF NOT EXISTS friendships (
+  id          SERIAL PRIMARY KEY,
+  from_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  to_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  from_ok     BOOLEAN NOT NULL DEFAULT false,
+  to_ok       BOOLEAN NOT NULL DEFAULT false,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (from_id, to_id)
 );
 `;
 
