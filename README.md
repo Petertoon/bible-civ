@@ -1,8 +1,15 @@
-[README (28).md](https://github.com/user-attachments/files/35639154/README.28.md)
+[README (29).md](https://github.com/user-attachments/files/35640568/README.29.md)
 # Biblical Civilization (bible-civ)
 
 Learn Bible history and world history by building a community through the ages.
 Phase 1: **Genesis: The First Settlement**.
+
+## Version 0.7.1 — Ethiopian Bible tab
+
+- The Library's Scripture reader has a third tab, **Ethiopian Bible**, next to KJV and WEB. It holds the two books the game draws on that the KJV and WEB don't have: **Jubilees** (50 chapters) and **1 Enoch** (107 chapters), in R. H. Charles's public-domain English translation.
+- Pick a book, then a chapter from the list or with Prev / Next.
+- References like "Jubilees 4:1" anywhere in the Library open that passage, highlighted.
+- The label that read "Tradition: not Scripture" now reads **Ethiopian Bible**: these books are Scripture in the Ethiopian Orthodox Tewahedo Church but not in Protestant or Catholic Bibles.
 
 ## Version 0.7.0 — The Biblical Library
 
@@ -114,6 +121,7 @@ Each chapter opens with a story card (KJV quotes) and has tasks; finishing them 
 | `learning.js` | The Library and search challenges |
 | `data/library.js` | Library entries, timeline and challenges (with source labels) |
 | `data/genesis.json` | Genesis 1–5, KJV and WEB (public domain) |
+| `data/ethiopian.json` | Jubilees and 1 Enoch, R. H. Charles translation (public domain) |
 | `public/index.html` | The screens |
 | `public/style.css` | Ranch and Dark looks; works on phone, tablet and PC |
 | `public/app.js` | Screen logic |
