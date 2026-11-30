@@ -76,6 +76,16 @@
 
     <!-- Home -->
     <section id="view-home" class="view hidden">
+      <div class="card story-strip hidden" id="story-strip">
+        <div class="story-head">
+          <div>
+            <div class="story-kicker">Chapter <span id="story-num"></span> · <span id="story-refs"></span></div>
+            <h2 id="story-title"></h2>
+          </div>
+          <button class="btn small" id="story-reread" type="button">Read the story</button>
+        </div>
+        <ul id="story-tasks" class="story-tasks"></ul>
+      </div>
       <div class="card map-card">
         <div class="map-head">
           <div>
@@ -206,6 +216,11 @@
           <button class="btn" type="submit">Change password</button>
         </form>
       </div>
+      <div class="card">
+        <h3>Start over</h3>
+        <p>Begin again with Adam and Eve in a brand-new valley. Your current settlement will be gone for good.</p>
+        <button class="btn danger" id="start-over" type="button">Start over</button>
+      </div>
       <div class="card adult-only">
         <h3>Support access code</h3>
         <p>If you need help, make a one-time code and read it to support. They can't open your account without it. It works once and expires in 30 minutes.</p>
@@ -228,6 +243,15 @@
       </div>
     </section>
   </main>
+
+  <div id="story-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-box">
+      <div class="story-kicker" id="modal-refs"></div>
+      <h2 id="modal-title"></h2>
+      <div id="modal-text" class="modal-text"></div>
+      <button class="btn primary" id="modal-ok" type="button">Continue</button>
+    </div>
+  </div>
 
   <footer class="foot">Biblical Civilization <span id="ver"></span></footer>
   <script src="/map.js"></script>
