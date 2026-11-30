@@ -323,9 +323,14 @@ main { max-width: 1100px; }
 .reader { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
 .reader-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .chap-btns { display: flex; gap: 6px; flex-wrap: wrap; }
-.chap-btns button, .ver-btns button { font: inherit; padding: 6px 12px; min-height: 38px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); cursor: pointer; }
-.chap-btns button.active, .ver-btns button.active { background: var(--primary); color: var(--primary-text); border-color: var(--primary); }
-.ver-btns { display: flex; gap: 4px; }
+.chap-btns button, .ver-btns button, .eth-nav button, .eth-nav select { font: inherit; padding: 6px 12px; min-height: 38px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); cursor: pointer; }
+.chap-btns button.active, .ver-btns button.active, .eth-nav button.active { background: var(--primary); color: var(--primary-text); border-color: var(--primary); }
+.ver-btns { display: flex; gap: 4px; flex-wrap: wrap; }
+.eth-nav { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.eth-nav .book-btns { display: flex; gap: 6px; }
+.eth-nav label { display: flex; flex-direction: row; gap: 6px; align-items: center; margin: 0; }
+.eth-nav button:disabled { opacity: .45; cursor: default; }
+.eth-note { margin: 10px 0 4px; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); font-size: .92em; line-height: 1.45; }
 .verses { font-family: Georgia, "Times New Roman", serif; font-size: 18px; line-height: 1.75; }
 .verses sup { font-family: system-ui, sans-serif; font-size: 11px; color: var(--accent); font-weight: 700; margin: 0 3px 0 6px; }
 .verses .hl { background: color-mix(in srgb, #f2c14e 35%, transparent); border-radius: 3px; }
