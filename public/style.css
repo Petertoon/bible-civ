@@ -266,3 +266,16 @@ main { max-width: 1100px; }
 @media (prefers-reduced-motion: reduce) {
   .mist-layer { animation: none; opacity: .2; }
 }
+
+/* ---------- Step 5: households ---------- */
+.households { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+.house { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+.house h4 { margin: 0; font-size: 16px; }
+.house .home { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.house ul { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.house li { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px dashed var(--border); }
+.house li:last-child { border-bottom: 0; }
+.tag { font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+.tag.work { color: var(--primary); border-color: var(--primary); }
+.people-note { grid-column: 1 / -1; font-size: 14px; color: var(--muted); }
+.res.alert { border-color: var(--error); color: var(--error); }
