@@ -22,7 +22,7 @@ const game = require('./game');
 const learning = require('./learning');
 const story = require('./story');
 
-const VERSION = '0.8.3';
+const VERSION = '0.9.0';
 const PORT = process.env.PORT || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
@@ -97,6 +97,18 @@ function publicUser(u) {
     theme: u.theme,
     bibleVersion: u.bible_version,
     isAdmin: u.is_admin,
+    prefs: soundPrefs(u.prefs),
+  };
+}
+
+// Sound settings, with safe defaults: sound on, volume 70, reading aloud off.
+function soundPrefs(p = {}, next = {}) {
+  const pick = (k, d) => (next[k] !== undefined ? next[k] : p && p[k] !== undefined ? p[k] : d);
+  const vol = Number.parseInt(pick('volume', 70), 10);
+  return {
+    sound: pick('sound', true) === true || pick('sound', true) === 'on',
+    volume: Number.isFinite(vol) ? Math.max(0, Math.min(100, vol)) : 70,
+    readAloud: pick('readAloud', false) === true || pick('readAloud', false) === 'on',
   };
 }
 
@@ -242,11 +254,20 @@ app.post('/api/settings', requireLogin, wrap(async (req, res) => {
     backup = clean(req.body.backupEmail, 120).toLowerCase() || null;
     if (backup && !EMAIL_RE.test(backup)) return res.status(400).json({ error: 'Backup email is not valid.' });
   }
+  const prefs = req.body.prefs ? soundPrefs(u.prefs, req.body.prefs) : soundPrefs(u.prefs);
   await pool.query(
-    'UPDATE users SET theme=$1, bible_version=$2, display_name=$3, backup_email=$4 WHERE id=$5',
-    [theme, bible, displayName, backup, u.id]
+    'UPDATE users SET theme=$1, bible_version=$2, display_name=$3, backup_email=$4, prefs=$5 WHERE id=$6',
+    [theme, bible, displayName, backup, prefs, u.id]
   );
   res.json({ user: publicUser(await getUser(u.id)) });
+}));
+
+// Quick sound changes (the 🔊 buttons) without the rest of Settings.
+app.post('/api/prefs', requireLogin, wrap(async (req, res) => {
+  const u = await getUser(req.session.userId);
+  const prefs = soundPrefs(u.prefs, req.body || {});
+  await pool.query('UPDATE users SET prefs=$1 WHERE id=$2', [prefs, u.id]);
+  res.json({ prefs });
 }));
 
 app.post('/api/password', requireLogin, wrap(async (req, res) => {
