@@ -1,5 +1,6 @@
 // app.js - Biblical Civilization front end
 // Step 1: accounts.  Step 2: the river valley map.
+// Step 3: clock and seasons, gathering, buildings.
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -27,8 +28,7 @@ function say(text, kind = 'ok') {
   box.textContent = text;
   box.className = `msg ${kind}`;
   clearTimeout(say.t);
-  say.t = setTimeout(() => box.classList.add('hidden'), 6000);
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  say.t = setTimeout(() => box.classList.add('hidden'), kind === 'error' ? 7000 : 4000);
 }
 
 function formData(form) {
@@ -80,6 +80,7 @@ function signedIn(user) {
 
 function signedOut() {
   me = null;
+  clearInterval(tickTimer);
   $('#nav').classList.add('hidden');
   show('auth');
   authForm('login');
@@ -158,35 +159,234 @@ $('#copy-code').addEventListener('click', async () => {
   catch (e) { say('Could not copy. Your code is ' + me.friendCode, 'error'); }
 });
 
-// ---------- settlement and map ----------
+// ---------- settlement, map and game ----------
+
+let rules = null;
+let gameState = null;
+let placingType = null;
+let selectedTile = null;
+let tickTimer = null;
+let ticking = false;
+
+const RES_ICON = { wood: '🪵', stone: '🪨' };
+const an = (word) => (/^[aeiou]/i.test(word) ? 'an ' : 'a ') + word;
+const costText = (cost) => Object.entries(cost).map(([k, v]) => `${RES_ICON[k] || ''}${v}`).join(' ');
+const canAfford = (cost) => Object.entries(cost).every(([k, v]) => (gameState.resources[k] || 0) >= v);
 
 async function loadSettlement() {
   $('#map-loading').classList.remove('hidden');
   try {
-    const { settlement: s } = await api('/api/settlement');
+    const { settlement: s, rules: r } = await api('/api/settlement');
     settlement = s;
+    rules = r;
     $('#settle-name').textContent = s.name;
     $('#map-loading').classList.add('hidden');
-    MapView.mount($('#map'), s.map, showTile);
+    MapView.mount($('#map'), s.map, onTile);
+    renderBuildBar();
+    applyGame({ game: s.game });
+    startTicking();
   } catch (err) {
     $('#map-loading').textContent = 'Could not load your map. Refresh to try again.';
     say(err.message, 'error');
   }
 }
 
+function startTicking() {
+  clearInterval(tickTimer);
+  tickTimer = setInterval(tick, 2500);
+}
+
+async function tick() {
+  // Only while the game is on screen; a hidden or closed game is paused.
+  if (ticking || !me || document.hidden || $('#view-home').classList.contains('hidden')) return;
+  ticking = true;
+  try { applyGame(await api('/api/game/tick', { method: 'POST' })); }
+  catch (e) { /* try again next time */ }
+  ticking = false;
+}
+
+async function act(path, body) {
+  try {
+    const r = await api(path, { body });
+    applyGame(r);
+    return true;
+  } catch (err) {
+    say(err.message, 'error');
+    // the server still sends back the latest state with errors; refresh it
+    tick();
+    return false;
+  }
+}
+
+function applyGame(r) {
+  if (!r || !r.game) return;
+  gameState = r.game;
+  MapView.setGame(gameState, r.features);
+  renderHud();
+  renderWork();
+  renderLog();
+  renderBuildBar();
+  if (selectedTile && !placingType) showTile(MapView.describe(selectedTile.x, selectedTile.y));
+}
+
+function renderHud() {
+  const g = gameState, c = g.calendar;
+  $('#hud-date').textContent = `Year ${c.year} · ${c.month}, day ${c.dayOfMonth}`;
+  const se = $('#hud-season');
+  se.textContent = c.season === 'rainy' ? 'Rainy season' : 'Dry season';
+  se.className = `season ${c.season}`;
+  $('#res-wood').textContent = g.resources.wood || 0;
+  $('#res-stone').textContent = g.resources.stone || 0;
+  $('#res-workers').textContent = `${Math.min(g.jobs.length, g.workers)}/${g.workers}`;
+  $$('.spd').forEach((b) => b.classList.toggle('active', Number(b.dataset.speed) === g.speed));
+}
+
+function jobName(j) {
+  if (j.kind === 'build') return `Building ${an(rules.buildings[j.type].name.toLowerCase())}`;
+  return rules.gather[j.type].action;
+}
+
+function renderWork() {
+  const box = $('#work-list');
+  const g = gameState;
+  if (!g.jobs.length) {
+    box.innerHTML = '<p class="muted">No one is working. Tap a tree or rock to gather, or pick a building below the map.</p>';
+    return;
+  }
+  box.innerHTML = g.jobs.map((j, k) => `
+    <div class="work">
+      <div class="work-top"><span>${esc(jobName(j))}</span>
+        <span class="${k < g.workers ? '' : 'waiting'}">${k < g.workers ? Math.floor(j.progress * 100) + '%' : 'Waiting for a worker'}</span></div>
+      <div class="progress"><i style="width:${Math.floor(j.progress * 100)}%"></i></div>
+    </div>`).join('');
+}
+
+function renderLog() {
+  const list = gameState.log;
+  $('#log').innerHTML = list.length
+    ? list.map((l) => `<li>${esc(l.text)}</li>`).join('')
+    : '<li class="muted">Your family has just arrived in the valley.</li>';
+}
+
+function renderBuildBar() {
+  if (!rules || !gameState) return;
+  $('#build-bar').innerHTML = Object.entries(rules.buildings).map(([type, b]) => `
+    <button class="bld ${placingType === type ? 'active' : ''} ${canAfford(b.cost) ? '' : 'cant'}" data-type="${type}" type="button">
+      <strong>${esc(b.name)}</strong>
+      <small>${costText(b.cost)} · ${b.days} days</small>
+    </button>`).join('');
+}
+
+$('#build-bar').addEventListener('click', (e) => {
+  const btn = e.target.closest('.bld');
+  if (!btn) return;
+  const type = btn.dataset.type;
+  if (placingType === type) return stopPlacing();
+  const b = rules.buildings[type];
+  if (!canAfford(b.cost)) {
+    say(`Not enough materials. You need ${costText(b.cost)} for ${an(b.name.toLowerCase())}. Gather wood from trees and stone from rocks.`, 'error');
+    return;
+  }
+  startPlacing(type);
+});
+
+function canPlace(type, x, y) {
+  const b = rules.buildings[type];
+  const t = MapView.describe(x, y);
+  return !t.isCamp && t.featureCode === '.' && !t.building && !t.job &&
+    b.ground.includes(t.terrainCode) && canAfford(b.cost);
+}
+
+function startPlacing(type) {
+  placingType = type;
+  selectedTile = null;
+  MapView.clearSelection();
+  MapView.setPlacing((x, y) => canPlace(type, x, y));
+  $('#place-text').textContent = `Tap a bright spot for the ${rules.buildings[type].name.toLowerCase()}`;
+  $('#place-banner').classList.remove('hidden');
+  $('#tile-info').innerHTML = `<strong>${esc(rules.buildings[type].name)}</strong><span>${esc(rules.buildings[type].note)}</span>`;
+  $('#tile-actions').innerHTML = '';
+  renderBuildBar();
+}
+
+function stopPlacing() {
+  placingType = null;
+  MapView.setPlacing(null);
+  $('#place-banner').classList.add('hidden');
+  renderBuildBar();
+  showTile(null);
+}
+
+$('#place-cancel').addEventListener('click', stopPlacing);
+
+async function onTile(t) {
+  if (placingType) {
+    if (!t) return;
+    MapView.clearSelection();
+    const type = placingType;
+    const ok = await act('/api/game/build', { type, x: t.x, y: t.y });
+    if (ok) {
+      say(`Work has begun on the ${rules.buildings[type].name.toLowerCase()}.`);
+      if (!canAfford(rules.buildings[type].cost)) stopPlacing();
+      else MapView.setPlacing((x, y) => canPlace(type, x, y));
+    }
+    return;
+  }
+  selectedTile = t ? { x: t.x, y: t.y } : null;
+  showTile(t);
+}
+
 function showTile(t) {
   const box = $('#tile-info');
+  const actions = $('#tile-actions');
+  actions.innerHTML = '';
   if (!t) {
     box.innerHTML = '<strong>Tap or click any spot on the map</strong><span class="muted">Drag to move around. Pinch, scroll, or use + and − to zoom.</span>';
     return;
   }
   const level = t.height ? ` · ${t.height === 2 ? 'High' : 'Raised'} ground` : '';
+  const where = `<span class="muted">Spot ${t.x + 1}, ${t.y + 1}${level}</span>`;
+
+  if (t.building) {
+    const b = rules.buildings[t.building.type];
+    const status = t.building.done ? 'Finished' : `Being built: ${Math.floor((t.job ? t.job.progress : 0) * 100)}%`;
+    box.innerHTML = `<strong>${esc(b.name)}</strong><span>${esc(b.note)}</span><span class="muted">${status} · on ${esc(t.terrain.toLowerCase())}</span>${where}`;
+    actions.innerHTML = t.building.done
+      ? `<button class="btn small danger" data-act="remove" type="button">Take down (half the materials back)</button>`
+      : `<button class="btn small" data-act="remove" type="button">Stop building (all materials back)</button>`;
+    return;
+  }
+  if (t.job) {
+    box.innerHTML = `<strong>${esc(jobName(t.job))}</strong><span>${Math.floor(t.job.progress * 100)}% done</span>${where}`;
+    actions.innerHTML = `<button class="btn small" data-act="remove" type="button">Stop this work</button>`;
+    return;
+  }
   box.innerHTML = `
     <strong>${esc(t.feature ? t.feature + ' on ' + t.terrain.toLowerCase() : t.terrain)}</strong>
     <span>${esc(t.featureNote || t.terrainNote)}</span>
     ${t.featureNote ? `<span class="muted">${esc(t.terrainNote)}</span>` : ''}
-    <span class="muted">Spot ${t.x + 1}, ${t.y + 1}${level}</span>`;
+    ${where}`;
+  const g = rules.gather[t.featureCode];
+  if (g && !t.isCamp) {
+    const gives = Object.entries(g.gives).map(([k, v]) => `+${v} ${k}`).join(', ');
+    actions.innerHTML = `<button class="btn small primary" data-act="gather" type="button">${esc(g.action)} (${gives}, ${g.days} day${g.days > 1 ? 's' : ''})</button>`;
+  }
 }
+
+$('#tile-actions').addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-act]');
+  if (!btn || !selectedTile) return;
+  const { x, y } = selectedTile;
+  if (btn.dataset.act === 'gather') {
+    if (await act('/api/game/gather', { x, y })) say('A worker is on the way.');
+  } else if (btn.dataset.act === 'remove') {
+    const t = MapView.describe(x, y);
+    if (t.building && t.building.done && !confirm(`Take down the ${rules.buildings[t.building.type].name.toLowerCase()}? You get half the materials back.`)) return;
+    await act('/api/game/remove', { x, y });
+  }
+});
+
+$$('.spd').forEach((b) => b.addEventListener('click', () => act('/api/game/speed', { speed: Number(b.dataset.speed) })));
 
 $('#zoom-in').addEventListener('click', () => MapView.zoomIn());
 $('#zoom-out').addEventListener('click', () => MapView.zoomOut());
