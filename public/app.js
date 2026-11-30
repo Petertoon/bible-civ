@@ -272,6 +272,8 @@ function applyGame(r) {
   renderLog();
   renderBuildBar();
   renderStory();
+  renderCrew();
+  MapView.setPeople(peopleOnMap());
   if (selectedTile && !placingType) showTile(MapView.describe(selectedTile.x, selectedTile.y));
 }
 
@@ -301,7 +303,7 @@ function renderHud() {
     chip('Sheep', '🐑', f.sheep),
     chip('Goats', '🐐', f.goats),
     chip('Knowledge points', '📜', (g.learningSummary || {}).points || 0),
-    chip('Workers busy / total', '👷', `${Math.min(g.jobs.length, g.workers)}/${g.workers}`),
+    chip('People working / able to work', '👷', `${(g.crew || []).filter((w) => w.job).length}/${(g.crew || []).filter((w) => w.rate > 0).length}`),
   ].join('');
   renderFarm();
   renderPeople();
@@ -314,6 +316,8 @@ function jobName(j) {
   if (j.kind === 'reap') return 'Reaping and threshing';
   if (j.kind === 'shear') return 'Shearing the sheep';
   if (j.kind === 'build') return `Building ${an(rules.buildings[j.type].name.toLowerCase())}`;
+  if (j.kind === 'make') return `Making ${an(rules.tools[j.tool].name.toLowerCase())}`;
+  if (j.kind === 'keep') return 'Keeping the flock';
   return rules.gather[j.type].action;
 }
 
@@ -503,14 +507,15 @@ function renderWork() {
   const box = $('#work-list');
   const g = gameState;
   if (!g.jobs.length) {
-    box.innerHTML = '<p class="muted">No one is working. Tap a tree or rock to gather, or pick a building below the map.</p>';
+    box.innerHTML = '<p class="muted">No one is working. Open 👪 People, move someone to a place and pick their work.</p>';
     return;
   }
-  box.innerHTML = g.jobs.map((j, k) => `
+  const nameOf = (id) => ((g.crew || []).find((w) => w.id === id) || {}).name;
+  box.innerHTML = g.jobs.map((j) => `
     <div class="work">
-      <div class="work-top"><span>${esc(jobName(j))}</span>
-        <span class="${k < g.workers ? '' : 'waiting'}">${k < g.workers ? Math.floor(j.progress * 100) + '%' : 'Waiting for a worker'}</span></div>
-      <div class="progress"><i style="width:${Math.floor(j.progress * 100)}%"></i></div>
+      <div class="work-top"><span>${esc(jobName(j))}${j.worker ? ` · <b>${esc(nameOf(j.worker) || '')}</b>` : ''}</span>
+        <span class="${j.worker ? '' : 'waiting'}">${j.kind === 'keep' ? 'ongoing' : j.worker ? Math.floor(j.progress * 100) + '%' : 'Waiting: send someone'}</span></div>
+      ${j.kind === 'keep' ? '' : `<div class="progress"><i style="width:${Math.floor(j.progress * 100)}%"></i></div>`}
     </div>`).join('');
 }
 
@@ -600,8 +605,8 @@ function showTile(t) {
   const level = t.height ? ` · ${t.height === 2 ? 'High' : 'Raised'} ground` : '';
   const where = `<span class="muted">Spot ${t.x + 1}, ${t.y + 1}${level}</span>`;
 
-  if (t.building && t.building.done && t.building.type === 'field') return showField(t, where);
-  if (t.building && t.building.done && t.building.type === 'pen') return showPen(t, where);
+  if (t.building && t.building.done && t.building.type === 'field') { showField(t, where); return crewAtTile(t); }
+  if (t.building && t.building.done && t.building.type === 'pen') { showPen(t, where); return crewAtTile(t); }
   if (t.building) {
     const b = rules.buildings[t.building.type];
     const family = (gameState.households || []).find((h) => h.home === t.building.id);
@@ -612,23 +617,20 @@ function showTile(t) {
     actions.innerHTML = offering + (t.building.done
       ? `<button class="btn small danger" data-act="remove" type="button">Take down (half the materials back)</button>`
       : `<button class="btn small" data-act="remove" type="button">Stop building (all materials back)</button>`);
+    if (!t.building.done) crewAtTile(t);
     return;
   }
   if (t.job) {
-    box.innerHTML = `<strong>${esc(jobName(t.job))}</strong><span>${Math.floor(t.job.progress * 100)}% done</span>${where}`;
-    actions.innerHTML = `<button class="btn small" data-act="remove" type="button">Stop this work</button>`;
-    return;
+    const w = (gameState.crew || []).find((c) => c.id === t.job.worker);
+    box.innerHTML = `<strong>${esc(jobName(t.job))}</strong><span>${w ? esc(w.name) + ' · ' : ''}${Math.floor(t.job.progress * 100)}% done</span>${where}`;
+    return crewAtTile(t);
   }
   box.innerHTML = `
     <strong>${esc(t.feature ? t.feature + ' on ' + t.terrain.toLowerCase() : t.terrain)}</strong>
     <span>${esc(t.featureNote || t.terrainNote)}</span>
     ${t.featureNote ? `<span class="muted">${esc(t.terrainNote)}</span>` : ''}
     ${where}`;
-  const g = rules.gather[t.featureCode];
-  if (g && !t.isCamp) {
-    const gives = Object.entries(g.gives).map(([k, v]) => `+${v} ${k}`).join(', ');
-    actions.innerHTML = `<button class="btn small primary" data-act="gather" type="button">${esc(g.action)} (${gives}, ${g.days} day${g.days > 1 ? 's' : ''})</button>`;
-  }
+  crewAtTile(t);
 }
 
 function showField(t, where) {
@@ -639,23 +641,16 @@ function showField(t, where) {
   let status = '';
   if (t.job) {
     status = `${jobName(t.job)}: ${Math.floor(t.job.progress * 100)}%`;
-    buttons.push('<button class="btn small" data-act="remove" type="button">Stop this work</button>');
   } else if (crop.stage === 'unplowed') {
-    status = 'Needs plowing before it can be sown.';
-    buttons.push('<button class="btn small primary" data-act="plow" type="button">Plow (1 day)</button>');
+    status = 'Needs plowing before it can be sown (someone with a digging stick ⛏).';
   } else if (crop.stage === 'plowed') {
-    const canSow = rules.sowMonths.includes(gameState.calendar.monthIndex);
     status = `Plowed and ready for seed. ${sowingText()}.`;
-    for (const [type, c] of Object.entries(rules.crops)) {
-      buttons.push(`<button class="btn small ${canSow ? 'primary' : ''}" data-act="sow" data-crop="${type}" type="button" ${canSow ? '' : 'disabled'}>Sow ${c.name.toLowerCase()} (${c.seed} seed)</button>`);
-    }
   } else if (crop.stage === 'sown') {
     const c = rules.crops[crop.type];
     const month = rules.months[c.ripeMonth].name;
     status = `${c.name} is growing${crop.late ? ' (sown late)' : ''}. Ripens in the ${month} month, in about ${daysUntilMonth(c.ripeMonth)} days. ${c.note}`;
   } else if (crop.stage === 'ripe') {
-    status = `The ${crop.type} is ripe!`;
-    buttons.push('<button class="btn small primary" data-act="reap" type="button">Reap and thresh (2 days)</button>');
+    status = `The ${crop.type} is ripe! Send someone with a flint sickle 🌙 to reap it.`;
   }
   box.innerHTML = `<strong>Field</strong><span>${esc(status)}</span><span class="muted">${esc(ground)}</span>${where}`;
   if (!t.job) buttons.push('<button class="btn small danger" data-act="remove" type="button">Take down</button>');
@@ -675,13 +670,12 @@ function showPen(t, where) {
     <span>Your flock: ${st.sheep} sheep and ${st.goats} goats. Goats give most of the milk; sheep give wool.</span>
     <span class="muted">${esc(shearText)} Lambs and kids are born each year in the ${esc(rules.months[rules.birthMonth].name)} month when there is room, pasture and water.</span>${where}`;
   const buttons = [];
-  if (t.job) buttons.push('<button class="btn small" data-act="remove" type="button">Stop this work</button>');
-  else if (inSeason && !done && st.sheep > 0) buttons.push(`<button class="btn small primary" data-act="shear" type="button">Shear the sheep (1 day, +${st.sheep} wool)</button>`);
   if (!t.job) buttons.push('<button class="btn small danger" data-act="remove" type="button">Take down</button>');
   actions.innerHTML = buttons.join('');
 }
 
 $('#tile-actions').addEventListener('click', async (e) => {
+  if (crewClick(e)) return;
   const btn = e.target.closest('button[data-act]');
   if (!btn || !selectedTile) return;
   const { x, y } = selectedTile;
@@ -1385,3 +1379,260 @@ settingsForm.volume.addEventListener('input', (e) => {
   Sound.set({ volume: Number(e.target.value) }); // hear the change before saving
 });
 settingsForm.volume.addEventListener('change', () => Sound.play('built'));
+
+
+// ---------- 👪 People cards (like the Farm Game's tractor cards) ----------
+// Each person (later, each household) has a card. Move it to a place, hand it a tool,
+// and pick its work there. Field and pen cards on the map show who is there.
+
+const PLACE_COLOR = { camp: '#7a5a3a', woods: '#2f6b34', stones: '#6b6b6b', field: '#a16207', pen: '#6b4a2b', site: '#64748b' };
+const placeColor = (p) => (p.done === false ? PLACE_COLOR.site : PLACE_COLOR[p.type] || '#64748b');
+const placeIcon = (p) => ({ camp: '🏕', woods: '🌲', stones: '🪨', field: '🌾', pen: '🐑' }[p.type] || '🏗');
+let homeView = (() => { try { return localStorage.getItem('bc_view') || 'people'; } catch (e) { return 'people'; } })();
+
+function setHomeView(v) {
+  homeView = v;
+  try { localStorage.setItem('bc_view', v); } catch (e) { /* fine */ }
+  $$('#home-views button').forEach((b) => b.classList.toggle('on', b.dataset.hv === v));
+  $('#people-view').classList.toggle('hidden', v !== 'people');
+  $('#map-view').classList.toggle('hidden', v !== 'map');
+  if (v === 'map') MapView.redraw();
+}
+$('#home-views').addEventListener('click', (e) => { const b = e.target.closest('[data-hv]'); if (b) setHomeView(b.dataset.hv); });
+setHomeView(homeView);
+
+const toolInfo = (kind) => rules.tools[kind];
+function personIcon(w) {
+  if (w.kind === 'team') return '🏠';
+  if (w.age < 14 && !w.created) return w.sex === 'f' ? '👧' : '👦';
+  return w.sex === 'f' ? '👩' : '👨';
+}
+
+// One card. compact = the smaller card in the map's panel.
+function crewCard(w, compact) {
+  const g = gameState;
+  const color = w.rate <= 0 ? '#94a3b8' : w.job ? '#16a34a' : '#d97706';
+  const sub = w.kind === 'team'
+    ? `${w.members.length} people · works like ${w.rate % 1 ? w.rate.toFixed(1) : w.rate} ${w.rate === 1 ? 'person' : 'people'}`
+    : `Age ${w.age}${w.created ? ' (created)' : ''}${w.role ? ' · ' + w.role : ''}`;
+  let h = `<div class="tc pc" ${w.rate > 0 ? 'draggable="true"' : ''} data-who="${w.id}" style="--c:${color}">
+    <div class="t">${personIcon(w)} ${esc(w.name)}</div><div class="d">${esc(sub)}</div>`;
+  if (w.rate <= 0) return h + `<div class="m"><span class="tmr t-grey">Too young to work · helps from age ${rules.workAge}</span></div></div>`;
+  if (w.rate < 1 && w.kind === 'person') h += '<div class="m"><span class="tmr t-grey">Young helper · half pace</span></div>';
+  // the tool it carries (drop a tool here)
+  h += w.tool
+    ? `<div class="hitch" data-drop-tool="${w.id}">🔗 ${toolInfo(w.tool.kind).icon} ${esc(toolInfo(w.tool.kind).name)}<button type="button" data-untool="${w.tool.id}" title="Put it back at the camp">✕</button></div>`
+    : `<div class="hitch empty" data-drop-tool="${w.id}">No tool · drag one here${toolsAtCamp().length ? '' : ''}</div>`;
+  // what it is doing
+  if (w.job) {
+    const pct = Math.floor(w.job.progress * 100);
+    h += `<div class="jobline"><span>${esc(jobName(w.job))}</span>${w.job.kind === 'keep' ? '<span class="tmr">ongoing</span>' : `<span class="dbar"><i style="width:${pct}%"></i></span><span class="wpct">${pct}%</span>`}
+      <button type="button" data-stop="${w.id}">✕ Stop</button></div>`;
+  } else {
+    h += `<div class="m"><span class="tmr t-orange">💤 Idle at the ${esc(w.placeName.toLowerCase())}</span></div>`;
+  }
+  // work that can be done here
+  if (!w.job && w.options.length) {
+    h += `<div class="mjobs">${w.options.map((o, i) => `<div class="mjob"><button type="button" class="${o.ok ? 'primary' : ''}" data-start="${i}" ${o.ok ? '' : 'disabled'}>▶ ${esc(o.label)}${o.days ? ` <small>⏱ ${o.days < 1 ? 'under a day' : Math.ceil(o.days) + ' day' + (Math.ceil(o.days) > 1 ? 's' : '')}</small>` : ''}</button></div>${o.ok || !o.why ? '' : `<div class="mhint">${esc(o.why)}</div>`}`).join('')}</div>`;
+  } else if (!w.job) {
+    h += '<div class="mhint">Nothing to do here right now. Move to another place.</div>';
+  }
+  // move and tool pickers (handy on a phone)
+  if (!compact) {
+    const atCamp = toolsAtCamp();
+    h += `<div class="pickers">
+      <label>📍 Move to <select data-move="${w.id}">${g.places.map((p) => `<option value="${p.id}" ${p.id === w.place ? 'selected' : ''}>${placeIcon(p)} ${esc(p.name)}</option>`).join('')}</select></label>
+      ${atCamp.length ? `<label>🔗 Take <select data-take="${w.id}"><option value="">—</option>${atCamp.map((t) => `<option value="${t.id}">${toolInfo(t.kind).icon} ${esc(toolInfo(t.kind).name)}</option>`).join('')}</select></label>` : ''}
+    </div>`;
+  }
+  return h + '</div>';
+}
+
+const toolsAtCamp = () => (gameState.tools || []).filter((t) => !t.holder);
+
+function renderCrew() {
+  const g = gameState;
+  if (!g || !g.crew || !rules.tools) return;
+  const able = g.crew.filter((w) => w.rate > 0), idle = able.filter((w) => !w.job);
+  $('#crew-counts').innerHTML = `<span>👷 ${able.length - idle.length} of ${able.length} working</span>` +
+    (idle.length ? `<span class="cnt-orange">💤 Idle: ${idle.map((w) => esc(w.name)).join(', ')}</span>` : '<span class="cnt-ok">✓ Everyone is busy</span>');
+  badge('#idle-badge', idle.length);
+  const tools = toolsAtCamp();
+  $('#tool-tray').innerHTML = `<span class="tray-label">🧰 Tools at the camp</span>` + (tools.length
+    ? tools.map((t) => `<div class="tc toolc" draggable="true" data-tool="${t.id}" style="--c:#8a6a3a" title="Drag onto a person"><div class="t">${toolInfo(t.kind).icon} ${esc(toolInfo(t.kind).name)}</div><div class="d">For ${esc(toolInfo(t.kind).use)}</div></div>`).join('')
+    : '<span class="muted">None. Every tool is being carried. Make more at the camp.</span>');
+  const board = $('#crew-board'), keep = board.scrollLeft;
+  board.innerHTML = g.places.map((p) => {
+    const here = g.crew.filter((w) => w.place === p.id);
+    return `<section class="col" data-col="${p.id}" style="--c:${placeColor(p)}">
+      <div class="colhead"><div><b>${placeIcon(p)} ${esc(p.name.toUpperCase())}</b><small>${esc(p.note || '')}${p.note ? ' · ' : ''}${here.length || 'nobody'} here</small></div></div>
+      <div class="cards">${here.map((w) => crewCard(w)).join('') || '<div class="empty">—</div>'}</div></section>`;
+  }).join('');
+  board.scrollLeft = keep;
+}
+
+// The place a map tile belongs to, if people can work there.
+function placeForTile(t) {
+  if (!t) return null;
+  if (t.isCamp) return 'camp';
+  if (t.building) return (t.building.done && !['field', 'pen'].includes(t.building.type)) ? null : `b${t.building.id}`;
+  if (t.job && t.job.kind === 'gather') return t.job.type === 'R' ? 'stones' : 'woods';
+  if (t.featureCode === 'T' || t.featureCode === 'U') return 'woods';
+  if (t.featureCode === 'R') return 'stones';
+  return null;
+}
+
+// The map's panel: the cards of people at this place, and who could be sent.
+function crewAtTile(t) {
+  const place = placeForTile(t);
+  if (!place || !gameState.crew) return;
+  const here = gameState.crew.filter((w) => w.place === place);
+  const others = gameState.crew.filter((w) => w.place !== place && w.rate > 0);
+  const p = gameState.places.find((x) => x.id === place);
+  $('#tile-actions').insertAdjacentHTML('beforeend', `
+    <div class="tile-crew">
+      ${here.length ? `<div class="tile-crew-cards">${here.map((w) => crewCard(w, true)).join('')}</div>` : `<div class="muted">Nobody is at the ${esc((p ? p.name : 'place').toLowerCase())}.</div>`}
+      ${others.length ? `<div class="send-row"><span>Send here:</span>${others.map((w) => `<button type="button" class="btn small" data-send="${w.id}" data-place="${place}">${personIcon(w)} ${esc(w.name)}${w.tool ? ' ' + toolInfo(w.tool.kind).icon : ''}${w.job ? ' <small>(busy)</small>' : ''}</button>`).join('')}</div>` : ''}
+    </div>`);
+}
+
+// Clicks on cards, wherever they are (board or map panel). Returns true if handled.
+function crewClick(e) {
+  if (Date.now() - drag.dropped < 400) return true;
+  const start = e.target.closest('[data-start]');
+  if (start) {
+    const who = start.closest('[data-who]').dataset.who;
+    const w = gameState.crew.find((x) => x.id === who), o = w && w.options[Number(start.dataset.start)];
+    if (o) act('/api/game/start', { who, work: o.work, crop: o.crop, tool: o.tool, job: o.job });
+    return true;
+  }
+  const stop = e.target.closest('[data-stop]');
+  if (stop) { act('/api/game/stop', { who: stop.dataset.stop }); return true; }
+  const un = e.target.closest('[data-untool]');
+  if (un) { act('/api/game/tool', { tool: Number(un.dataset.untool), who: null }); return true; }
+  const send = e.target.closest('[data-send]');
+  if (send) {
+    const w = gameState.crew.find((x) => x.id === send.dataset.send);
+    if (w && w.job && !confirm(`${w.name} is busy (${jobName(w.job)}). Stop that and go?`)) return true;
+    act('/api/game/move', { who: send.dataset.send, place: send.dataset.place }).then((ok) => { if (ok) Sound.play('tap'); });
+    return true;
+  }
+  return false;
+}
+$('#crew-board').addEventListener('click', crewClick);
+$('#people-view').addEventListener('change', (e) => {
+  const mv = e.target.closest('[data-move]');
+  if (mv) {
+    const w = gameState.crew.find((x) => x.id === mv.dataset.move);
+    if (w && w.job && !confirm(`${w.name} is busy (${jobName(w.job)}). Stop that and go?`)) { mv.value = w.place; return; }
+    act('/api/game/move', { who: mv.dataset.move, place: mv.value });
+  }
+  const tk = e.target.closest('[data-take]');
+  if (tk && tk.value) act('/api/game/tool', { tool: Number(tk.value), who: tk.dataset.take });
+});
+
+// Dragging: a person onto a column (move), or a tool onto a person (hand it over).
+// Mouse: drag and drop. Finger: press and hold, then drag (the Farm Game way).
+const drag = { kind: null, id: null, timer: null, ghost: null, x0: 0, y0: 0, x: 0, y: 0, dropped: 0, scroll: 0 };
+function dropTarget(el) {
+  if (!el) return null;
+  if (drag.kind === 'tool') return el.closest('#people-view [data-who]');
+  return el.closest('#crew-board [data-col]');
+}
+function doDrop(target) {
+  const id = drag.id, kind = drag.kind;
+  drag.id = null; drag.kind = null; drag.dropped = Date.now();
+  $$('.dragging, .drop').forEach((x) => x.classList.remove('dragging', 'drop'));
+  if (!target) return;
+  if (kind === 'tool') act('/api/game/tool', { tool: Number(id), who: target.dataset.who }).then((ok) => ok && Sound.play('tap'));
+  else if (target.dataset.col !== (gameState.crew.find((w) => w.id === id) || {}).place) {
+    const w = gameState.crew.find((x) => x.id === id);
+    if (w && w.job && !confirm(`${w.name} is busy (${jobName(w.job)}). Stop that and go?`)) return;
+    act('/api/game/move', { who: id, place: target.dataset.col }).then((ok) => ok && Sound.play('tap'));
+  }
+}
+const pv = $('#people-view');
+pv.addEventListener('dragstart', (e) => {
+  const c = e.target.closest('[data-who][draggable], [data-tool]');
+  if (!c) return;
+  drag.kind = c.dataset.tool ? 'tool' : 'who'; drag.id = c.dataset.tool || c.dataset.who;
+  c.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', drag.id);
+});
+pv.addEventListener('dragend', () => { $$('.dragging, .drop').forEach((x) => x.classList.remove('dragging', 'drop')); });
+pv.addEventListener('dragover', (e) => {
+  if (!drag.kind) return;
+  const t = dropTarget(e.target); if (!t) return;
+  e.preventDefault();
+  $$('.drop').forEach((x) => x !== t && x.classList.remove('drop')); t.classList.add('drop');
+});
+pv.addEventListener('drop', (e) => { if (!drag.kind) return; const t = dropTarget(e.target); if (!t) return; e.preventDefault(); doDrop(t); });
+pv.addEventListener('touchstart', (e) => {
+  const c = e.target.closest('[data-who][draggable], [data-tool]');
+  if (!c || e.touches.length > 1 || e.target.closest('button, select, label')) return;
+  const t = e.touches[0]; drag.x0 = t.clientX; drag.y0 = t.clientY;
+  drag.timer = setTimeout(() => {
+    drag.kind = c.dataset.tool ? 'tool' : 'who'; drag.id = c.dataset.tool || c.dataset.who;
+    c.classList.add('dragging');
+    const g = c.cloneNode(true); g.className = 'tc ghost'; g.style.width = Math.min(260, c.offsetWidth) + 'px';
+    document.body.appendChild(g); drag.ghost = g;
+    g.style.left = drag.x0 - 30 + 'px'; g.style.top = drag.y0 - 20 + 'px';
+    if (navigator.vibrate) navigator.vibrate(30);
+  }, 450);
+}, { passive: true });
+pv.addEventListener('touchmove', (e) => {
+  const t = e.touches[0];
+  if (!drag.ghost) { if (Math.hypot(t.clientX - drag.x0, t.clientY - drag.y0) > 10) { clearTimeout(drag.timer); drag.timer = null; } return; }
+  e.preventDefault();
+  drag.ghost.style.left = t.clientX - 30 + 'px'; drag.ghost.style.top = t.clientY - 20 + 'px';
+  drag.x = t.clientX; drag.y = t.clientY; hilite();
+  // near the edges the board keeps scrolling, so far columns can be reached
+  if (!drag.scroll) {
+    const step = () => {
+      if (!drag.ghost) { drag.scroll = 0; return; }
+      const b = $('#crew-board'), r = b.getBoundingClientRect();
+      const d = drag.x > r.right - 50 ? 14 : drag.x < r.left + 50 ? -14 : 0;
+      if (d) { b.scrollLeft += d; hilite(); }
+      drag.scroll = requestAnimationFrame(step);
+    };
+    drag.scroll = requestAnimationFrame(step);
+  }
+}, { passive: false });
+function hilite() {
+  drag.ghost.style.display = 'none';
+  const t = dropTarget(document.elementFromPoint(drag.x, drag.y));
+  drag.ghost.style.display = '';
+  $$('.drop').forEach((x) => x !== t && x.classList.remove('drop'));
+  if (t) t.classList.add('drop');
+}
+pv.addEventListener('touchend', (e) => {
+  clearTimeout(drag.timer); drag.timer = null;
+  if (!drag.ghost) return;
+  const t = e.changedTouches[0];
+  drag.ghost.remove(); drag.ghost = null; cancelAnimationFrame(drag.scroll); drag.scroll = 0;
+  doDrop(dropTarget(document.elementFromPoint(t.clientX, t.clientY)));
+});
+
+// Where each card stands on the map.
+function peopleOnMap() {
+  const g = gameState, map = MapView.map;
+  if (!g || !g.crew || !map) return [];
+  const near = (codes) => {
+    let best = null, bd = Infinity;
+    for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
+      if (!codes.includes(map.features[y * map.w + x])) continue;
+      const d = Math.abs(x - map.start.x) + Math.abs(y - map.start.y);
+      if (d < bd) { bd = d; best = { x, y }; }
+    }
+    return best || map.start;
+  };
+  return g.crew.map((w) => {
+    let at = map.start;
+    const job = g.jobs.find((j) => j.worker === w.id);
+    if (job) at = { x: job.x, y: job.y };
+    else if (w.place === 'woods') at = near('TU');
+    else if (w.place === 'stones') at = near('R');
+    else if (w.place.startsWith('b')) { const b = g.buildings.find((k) => `b${k.id}` === w.place); if (b) at = { x: b.x, y: b.y }; }
+    return { x: at.x, y: at.y, name: w.name, kind: w.kind, sex: w.sex, young: w.rate < 1 && w.kind === 'person', working: !!job };
+  });
+}
