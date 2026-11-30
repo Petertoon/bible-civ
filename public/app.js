@@ -53,6 +53,7 @@ function setTheme(theme) {
 }
 
 function show(view) {
+  if (typeof Sound !== 'undefined') Sound.stopSpeaking();
   $$('.view').forEach((v) => v.classList.add('hidden'));
   $(`#view-${view}`).classList.remove('hidden');
   $$('.navbtn[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
@@ -80,6 +81,7 @@ function signedIn(user) {
   $('#welcome').textContent = `Welcome, ${user.displayName}. Genesis era.`;
   $('#home-code').textContent = user.friendCode;
   $('#home-bible').textContent = user.bibleVersion;
+  Sound.set(user.prefs || {});
   $$('.child-only').forEach((el) => el.classList.toggle('hidden', user.accountType !== 'child'));
   show('home');
   loadSettlement();
@@ -213,12 +215,25 @@ async function tick() {
   ticking = false;
 }
 
+// The sound for each thing the player does.
+function actionSound(path, body) {
+  if (path.endsWith('/build')) return 'hammer';
+  if (path.endsWith('/field')) return body.work === 'sow' ? 'sow' : 'swish';
+  if (path.endsWith('/offer')) return 'offer';
+  if (path.endsWith('/shear')) return 'snip';
+  if (path.endsWith('/gather') || path.endsWith('/remove')) return 'tap';
+  return null;
+}
+
 async function act(path, body) {
   try {
     const r = await api(path, { body });
+    const fx = actionSound(path, body || {});
+    if (fx) Sound.play(fx);
     applyGame(r);
     return true;
   } catch (err) {
+    Sound.play('error');
     say(err.message, 'error');
     // the server still sends back the latest state with errors; refresh it
     tick();
@@ -226,8 +241,30 @@ async function act(path, body) {
   }
 }
 
+// Compare the game before and after an update, and play a sound for what changed.
+const JOB_SOUND = { build: 'built', plow: 'swish', sow: 'sow', reap: 'harvest', shear: 'snip' };
+function gameSounds(before, after) {
+  if (!before || !after) return;
+  const left = new Set(after.jobs.map((j) => j.id));
+  const done = before.jobs.filter((j) => !left.has(j.id));
+  const sounds = [];
+  for (const j of done) {
+    if (j.kind === 'gather') sounds.push(j.type === 'R' ? 'stone' : 'chop');
+    else if (JOB_SOUND[j.kind]) sounds.push(JOB_SOUND[j.kind]);
+  }
+  const people = (g) => (g.households || []).reduce((n, h) => n + h.members.length, 0);
+  if (people(after) > people(before)) sounds.push('birth');
+  if (after.flock && before.flock) {
+    if (after.flock.sheep > before.flock.sheep) sounds.push('sheep');
+    else if (after.flock.goats > before.flock.goats) sounds.push('goat');
+  }
+  // at most two at once, a little apart
+  [...new Set(sounds)].slice(0, 2).forEach((name, i) => setTimeout(() => Sound.play(name), i * 700));
+}
+
 function applyGame(r) {
   if (!r || !r.game) return;
+  gameSounds(gameState, r.game);
   gameState = r.game;
   MapView.setGame(gameState, r.features);
   renderHud();
@@ -337,6 +374,7 @@ function renderStory() {
 function playCreation(first) {
   Creation.play({
     version: me && me.bibleVersion,
+    onPrefs: savePrefs,
     onDone: first ? async () => {
       try { applyGame(await api('/api/game/creation-seen', { method: 'POST' })); } catch (e) { /* shows again next time */ }
     } : null,
@@ -359,9 +397,32 @@ function openStory(id, rereading) {
   $('#modal-text').innerHTML = card.text.map((p) => `<p class="${p.startsWith('“') ? 'verse' : ''}">${esc(p)}</p>`).join('');
   $('#modal-ok').dataset.reread = rereading ? '1' : '';
   $('#story-modal').classList.remove('hidden');
+  $('#modal-read').classList.toggle('hidden', !Sound.canSpeak());
+  Sound.play('story');
+  if (Sound.prefs.readAloud) setTimeout(readStoryCard, 900);
+  else setReadBtn(false);
 }
 
+function setReadBtn(on) {
+  const b = $('#modal-read');
+  b.classList.toggle('on', on);
+  b.textContent = on ? '■ Stop reading' : '🔊 Read aloud';
+}
+
+function readStoryCard() {
+  if ($('#story-modal').classList.contains('hidden')) return;
+  const text = $('#modal-title').textContent + '. ' + $$('#modal-text p').map((p) => p.textContent).join(' ');
+  setReadBtn(true);
+  Sound.speak(text, () => setReadBtn(false));
+}
+
+$('#modal-read').addEventListener('click', () => {
+  if (Sound.speaking()) { Sound.stopSpeaking(); setReadBtn(false); }
+  else readStoryCard();
+});
+
 $('#modal-ok').addEventListener('click', async () => {
+  Sound.stopSpeaking();
   $('#story-modal').classList.add('hidden');
   if ($('#modal-ok').dataset.reread) return;
   modalOpen = null;
@@ -704,6 +765,7 @@ function renderLibrary() {
 }
 
 async function renderReader() {
+  Sound.stopSpeaking();
   const body = $('#lib-body');
   body.innerHTML = '<div class="reader"><p class="muted">Opening the scroll…</p></div>';
   try {
@@ -728,10 +790,10 @@ async function renderReader() {
       <div class="reader">
         <div class="reader-bar">${nav}${verBtns}</div>
         ${note}
-        <h3>${esc(c.book)} ${c.chapter}</h3>
+        <div class="reader-title"><h3>${esc(c.book)} ${c.chapter}</h3>${Sound.canSpeak() ? `<button class="read-btn" id="reader-read" type="button">🔊 Read ${hl ? 'these verses' : 'aloud'}</button>` : ''}</div>
         <div class="verses">${c.verses.map(([v, t]) => {
           const on = hl && v >= hl[0] && v <= hl[1];
-          return `<sup id="v${v}">${v}</sup><span class="${on ? 'hl' : ''}">${esc(t)}</span> `;
+          return `<sup id="v${v}">${v}</sup><span data-v="${v}" class="${on ? 'hl' : ''}">${esc(t)}</span> `;
         }).join('')}</div>
         <div class="src">${esc(c.name)}. ${eth ? 'English from the Ge’ez (Ethiopic) text.' : 'Genesis 1–5 is in the Library now; more books come with later phases.'}</div>
       </div>`;
@@ -799,7 +861,27 @@ function pointReader(ref) {
   libTab = 'scripture';
 }
 
+// Read the highlighted verses (or the whole chapter) aloud, one verse at a time,
+// marking the verse being read.
+function readChapter(btn) {
+  if (Sound.speaking()) { Sound.stopSpeaking(); stopReading(btn); return; }
+  const marked = $$('.verses span.hl');
+  const spans = marked.length ? marked : $$('.verses span[data-v]');
+  const title = $('.reader-title h3').textContent;
+  btn.classList.add('on'); btn.textContent = '■ Stop reading';
+  Sound.speakList([title, ...spans.map((el) => el.textContent)], (i) => {
+    $$('.verses span.reading').forEach((el) => el.classList.remove('reading'));
+    const el = spans[i - 1];
+    if (el) { el.classList.add('reading'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+  }, () => stopReading(btn));
+}
+function stopReading(btn) {
+  $$('.verses span.reading').forEach((el) => el.classList.remove('reading'));
+  if (btn && btn.isConnected) { btn.classList.remove('on'); btn.textContent = '🔊 Read aloud'; }
+}
+
 $('#lib-body').addEventListener('click', async (e) => {
+  if (e.target.closest('#reader-read')) { readChapter(e.target.closest('#reader-read')); return; }
   const ref = e.target.closest('a.ref');
   if (ref) {
     e.preventDefault();
@@ -823,6 +905,7 @@ $('#lib-body').addEventListener('click', async (e) => {
     try {
       const r = await api('/api/library/answer', { body: { id: card.dataset.id, choice: Number(pick.dataset.choice) } });
       if (!r.correct) {
+        Sound.play('wrong');
         out.className = 'result bad';
         out.textContent = r.hint;
         $$('button', card).forEach((b) => { b.disabled = false; });
@@ -830,6 +913,7 @@ $('#lib-body').addEventListener('click', async (e) => {
         return;
       }
       libData = r.library;
+      Sound.play('correct');
       if (r.game) applyGame(r);
       const rw = Object.entries(r.reward).map(([k, v]) => `+${v} ${k}`).join(', ');
       say(`Correct! ${rw}, +${r.points} knowledge points.`);
@@ -846,6 +930,13 @@ function fillSettings() {
   f.theme.value = me.theme;
   f.bibleVersion.value = me.bibleVersion;
   if (f.backupEmail) f.backupEmail.value = me.backupEmail || '';
+  const p = me.prefs || {};
+  f.sound.checked = p.sound !== false;
+  f.volume.value = p.volume ?? 70;
+  $('#vol-out').textContent = f.volume.value;
+  f.readAloud.checked = !!p.readAloud;
+  f.readAloud.disabled = !Sound.canSpeak();
+  $('#no-voice').classList.toggle('hidden', Sound.canSpeak());
   $('#code-out').classList.add('hidden');
 }
 
@@ -857,6 +948,8 @@ $('#form-settings').addEventListener('submit', async (e) => {
   try {
     const body = formData(f);
     if (me.accountType !== 'adult') delete body.backupEmail;
+    body.prefs = { sound: f.sound.checked, volume: Number(f.volume.value), readAloud: f.readAloud.checked };
+    delete body.sound; delete body.volume; delete body.readAloud;
     const { user } = await api('/api/settings', { body });
     me = user;
     signedIn(user);
@@ -1265,3 +1358,30 @@ $('#family-friends').addEventListener('click', async (e) => {
 });
 
 $('#watch-creation').addEventListener('click', () => playCreation(false));
+
+
+// ---------- sound (sound.js) ----------
+
+// Save a sound change (from a 🔊 button) and apply it right away.
+async function savePrefs(change) {
+  Sound.set(change);
+  if (me) me.prefs = { ...Sound.prefs };
+  try { await api('/api/prefs', { body: change }); } catch (e) { /* kept on this device for now */ }
+}
+
+function showSoundBtn() {
+  $('#sound-btn').textContent = Sound.prefs.sound ? '🔊' : '🔇';
+  $('#sound-btn').title = Sound.prefs.sound ? 'Sound is on' : 'Sound is off';
+}
+Sound.onChange(showSoundBtn);
+$('#sound-btn').addEventListener('click', () => {
+  savePrefs({ sound: !Sound.prefs.sound });
+  if (Sound.prefs.sound) setTimeout(() => Sound.play('tap'), 50);
+});
+
+const settingsForm = $('#form-settings');
+settingsForm.volume.addEventListener('input', (e) => {
+  $('#vol-out').textContent = e.target.value;
+  Sound.set({ volume: Number(e.target.value) }); // hear the change before saving
+});
+settingsForm.volume.addEventListener('change', () => Sound.play('built'));
