@@ -6,6 +6,7 @@
 // Step 4: barley and wheat fields, sheep and goats.
 // Step 5: households and families.
 // Genesis story chapters: Adam and Eve, Cain and Abel, Seth (story.js).
+// Biblical Library and search challenges (learning.js, data/).
 
 const express = require('express');
 const session = require('express-session');
@@ -17,8 +18,9 @@ const nodemailer = require('nodemailer');
 const { pool, init } = require('./db');
 const { generate } = require('./mapgen');
 const game = require('./game');
+const learning = require('./learning');
 
-const VERSION = '0.6.0';
+const VERSION = '0.7.0';
 const PORT = process.env.PORT || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
@@ -421,6 +423,7 @@ function publicGame(g, map) {
     calendar: game.calendar(g.day, g.climate),
     status: map ? game.flockStatus(g, map) : null,
     storyTasks: map ? game.storyTasks(g, map) : null,
+    learningSummary: learning.summary(g),
   };
 }
 
@@ -520,6 +523,29 @@ app.post('/api/game/field', requireLogin, gameRoute((d, b) => game.fieldWork(d.g
 app.post('/api/game/shear', requireLogin, gameRoute((d, b) => game.shear(d.game, num(b.x), num(b.y))));
 app.post('/api/game/offer', requireLogin, gameRoute((d, b) => game.offer(d.game, d.map, num(b.x), num(b.y))));
 app.post('/api/game/story-seen', requireLogin, gameRoute((d) => game.storySeen(d.game)));
+// ---------- Biblical Library ----------
+
+app.get('/api/library', requireLogin, wrap(async (req, res) => {
+  const { row } = await withSettlement(req.session.userId, () => {});
+  res.json(learning.library(row.data.game));
+}));
+
+app.get('/api/bible/:version/:chapter', requireLogin, (req, res) => {
+  const c = learning.chapter(String(req.params.version).toUpperCase(), req.params.chapter);
+  if (!c) return res.status(404).json({ error: 'That chapter is not in the Library yet.' });
+  res.json(c);
+});
+
+app.post('/api/library/answer', requireLogin, wrap(async (req, res) => {
+  let result;
+  const { row } = await withSettlement(req.session.userId, (data) => {
+    game.advance(data.game, data.map);
+    result = learning.answer(data.game, String(req.body.id || ''), num(req.body.choice));
+  });
+  if (result.error) return res.status(400).json({ error: result.error });
+  res.json({ ...result, game: publicGame(row.data.game, row.data.map), library: learning.library(row.data.game) });
+}));
+
 app.post('/api/game/remove', requireLogin, gameRoute((d, b) => game.remove(d.game, num(b.x), num(b.y))));
 
 // ---------- errors and start ----------
