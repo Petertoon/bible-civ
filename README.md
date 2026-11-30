@@ -1,8 +1,16 @@
-[README (22).md](https://github.com/user-attachments/files/35634117/README.22.md)
+[README (24).md](https://github.com/user-attachments/files/35634606/README.24.md)
 # Biblical Civilization (bible-civ)
 
 Learn Bible history and world history by building a community through the ages.
 Phase 1: **Genesis: The First Settlement**.
+
+## Version 0.4.1 — No rain before the Flood
+
+- Before the Flood there is no rain: a mist goes up from the earth and waters the ground (Genesis 2:5–6)
+- No rainy or dry seasons in the Genesis era; the grass stays green and pasture doesn't shrink
+- A soft morning mist drifts over the valley at the start of each game day (one cycle per game day, matched to the speed)
+- The Farm and flock panel explains it, with a Study deeper note that readers differ on Genesis 2:5–6
+- The rain rules are kept for later: the first rain falls at the Flood (Phase 3), then seasons begin (Genesis 8:22)
 
 ## Version 0.4.0 — Step 4: fields and flocks
 
