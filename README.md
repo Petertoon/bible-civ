@@ -1,8 +1,17 @@
-[README (31).md](https://github.com/user-attachments/files/35643633/README.31.md)
+[README (32).md](https://github.com/user-attachments/files/35644209/README.32.md)
 # Biblical Civilization (bible-civ)
 
 Learn Bible history and world history by building a community through the ages.
 Phase 1: **Genesis: The First Settlement**.
+
+## Version 0.9.0 — Sound and reading aloud
+
+- **Sound effects**, all made in code (no sound files): chopping wood, breaking stone, hammering when you build and a chime when it's done, plowing and sowing, harvest, shearing, sheep and goats, a bell when a baby is born, a chord for offerings, a harp for story chapters, right and wrong answers.
+- **Creation scene music**: a soft chord for each day, with water, birds and sheep where they belong.
+- **Read aloud** using the device's own voice: the Creation verses (the scene waits for each verse to finish), story cards (🔊 Read aloud button), and the Library reader (reads the marked verses or the whole chapter, verse by verse, highlighting each one).
+- **Controls**: 🔊/🔇 on the map and in the Creation scene; 🗣 Read aloud in the Creation scene; Settings → Sound has sound on/off, volume, and "read aloud automatically". Saved for each player (new `prefs` column, added automatically).
+- Sound starts after the first tap or click (a browser rule). Phones on silent may stay quiet.
+- "Years later" scene: the serpent is now coiled around the trunk of the tree of the knowledge of good and evil, its head reaching toward Eve.
 
 ## Version 0.8.3 — The tree of life, and "Years later"
 
@@ -149,6 +158,7 @@ Each chapter opens with a story card (KJV quotes) and has tasks; finishing them 
 | `story.js` | The Genesis story chapters, story cards and tasks |
 | `learning.js` | The Library and search challenges |
 | `data/library.js` | Library entries, timeline and challenges (with source labels) |
+| `public/sound.js` | Sound effects, Creation music, reading aloud |
 | `public/creation.js` | The Creation scene (Genesis 1) |
 | `friends.js` | Friends, parent approval and visiting |
 | `data/genesis.json` | Genesis 1–5, KJV and WEB (public domain) |
