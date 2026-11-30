@@ -1,8 +1,20 @@
-[README (21).md](https://github.com/user-attachments/files/35633455/README.21.md)
+[README (22).md](https://github.com/user-attachments/files/35634117/README.22.md)
 # Biblical Civilization (bible-civ)
 
 Learn Bible history and world history by building a community through the ages.
 Phase 1: **Genesis: The First Settlement**.
+
+## Version 0.4.0 — Step 4: fields and flocks
+
+- Fields: plow any time; sow barley or wheat only in the Sowing and Late sowing months (late sowing gives a smaller harvest)
+- Barley ripens in the Barley harvest month, wheat in the Wheat harvest month (Ruth 1:22; 2:23); then reap and thresh
+- Seed comes from your grain (2 per field); fertile soil yields more than grassland
+- Grain storage: 40 without a storehouse, +100 per storehouse; extra grain is lost
+- Flock: starts with 4 sheep and 3 goats; room for 6 at the camp, +10 per pen
+- Goats give most of the milk (it only keeps a few days); sheep are sheared once a year at harvest time for wool (Genesis 31:19)
+- Lambs and kids are born late in the rainy season if there is room, enough pasture and water (the river or a well)
+- New "Farm and flock" panel; crops and animals show on the map
+- Older saved games are upgraded automatically
 
 ## Version 0.3.0 — Step 3: buildings, gathering, the clock
 
@@ -44,7 +56,7 @@ Phase 1: **Genesis: The First Settlement**.
 | `server.js` | The server and all account routes |
 | `db.js` | Database connection; creates the tables on first start |
 | `mapgen.js` | Makes each player's river valley map |
-| `game.js` | Game rules: clock, seasons, buildings, gathering |
+| `game.js` | Game rules: clock, seasons, buildings, gathering, crops, flock |
 | `public/index.html` | The screens |
 | `public/style.css` | Ranch and Dark looks; works on phone, tablet and PC |
 | `public/app.js` | Screen logic |
@@ -65,4 +77,4 @@ Web Service: build `npm install`, start `npm start`.
 
 ## Coming next
 
-Step 4: wheat and barley in the fields, sheep and goats in the pens.
+Step 5: households and families: people who eat, drink, live in shelters and do the work.
