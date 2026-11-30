@@ -1,13 +1,22 @@
-[README (30).md](https://github.com/user-attachments/files/35642211/README.30.md)
+[README (31).md](https://github.com/user-attachments/files/35643633/README.31.md)
 # Biblical Civilization (bible-civ)
 
 Learn Bible history and world history by building a community through the ages.
 Phase 1: **Genesis: The First Settlement**.
 
+## Version 0.8.3 — The tree of life, and "Years later"
+
+- Day 7 now also shows **the tree of life** on top of the hill (Genesis 2:9), with a name tag like the tree of knowledge.
+- A new last scene, **"Years later"** (Genesis 3; the Book of Jubilees 3:17 says seven years): Adam and Eve under the tree of the knowledge of good and evil with the serpent; she takes the fruit and gives to Adam; God makes them coats of skins; they are sent out of the garden; a flaming sword turning every way guards the tree of life. It ends with Genesis 3:23, and the game begins east of Eden.
+
+## Version 0.8.2 — Creation, a longer seventh day
+
+- Day 7 now runs twice as long (28 seconds) and shows the garden: a waterfall and the river that "went out of Eden" (Genesis 2:10), the mist from the earth (2:6), and the tree of the knowledge of good and evil (2:9).
+
 ## Version 0.8.1 — The Creation scene
 
 - A short animated scene of **Genesis 1**: the seven days of creation, with the verses on screen in the player's Bible (KJV or WEB).
-  - Day 1 light out of darkness · Day 2 the firmament between the waters · Day 3 dry land, grass and fruit trees · Day 4 sun, moon and stars · Day 5 fish, whales and birds · Day 6 animals, then the man and the woman · Day 7 rest (Genesis 2:1–3).
+  - Day 1 light out of darkness · Day 2 the firmament between the waters · Day 3 dry land, grass and fruit trees · Day 4 sun, moon and stars · Day 5 fish, whales and birds · Day 6 animals, then the man and the woman · Day 7 rest, with the river out of Eden as a waterfall and the tree of the knowledge of good and evil (Genesis 2:1–3, 8–10). Day 7 runs twice as long.
 - It plays once at the start of a new game, before the first story card. Skip any time.
 - Watch it again any time: **Library → ▶ Watch the Creation**. "Read this day in the Library" opens those verses.
 - Back / Next / Pause, or tap a dot to jump to a day. On a keyboard: arrows and space.
