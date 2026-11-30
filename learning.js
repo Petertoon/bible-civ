@@ -54,6 +54,18 @@ function summary(game) {
   };
 }
 
+// What a friend sees on a visit: the Bible history this player has discovered.
+// Titles and references only; challenge answers are never shared.
+function profile(game) {
+  return {
+    ...summary(game),
+    entries: lib.ENTRIES.filter((e) => unlocked(game, e.unlock))
+      .map((e) => ({ id: e.id, cat: e.cat, label: e.label, title: e.title, refs: e.refs })),
+    timeline: lib.TIMELINE.filter((t) => unlocked(game, t.unlock))
+      .map((t) => ({ year: t.year, event: t.event, scripture: t.scripture, tradition: t.tradition })),
+  };
+}
+
 // Returns { error } or { correct, reward, points }.
 function answer(game, id, choice) {
   const L = ensure(game);
@@ -100,4 +112,4 @@ function chapter(version, n, book) {
   return { version: version in bible ? version : 'KJV', name: v.name, book: v.book, chapter: Number(n), verses, chapters: Object.keys(v.chapters).map(Number) };
 }
 
-module.exports = { library, summary, answer, chapter, ensure };
+module.exports = { library, summary, profile, answer, chapter, ensure };
