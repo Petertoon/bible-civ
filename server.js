@@ -3,6 +3,7 @@
 //         and one-time support access codes.
 // Step 2: each player's river valley map.
 // Step 3: game clock and seasons, buildings, gathering wood and stone.
+// Step 4: barley and wheat fields, sheep and goats.
 
 const express = require('express');
 const session = require('express-session');
@@ -15,7 +16,7 @@ const { pool, init } = require('./db');
 const { generate } = require('./mapgen');
 const game = require('./game');
 
-const VERSION = '0.3.0';
+const VERSION = '0.4.0';
 const PORT = process.env.PORT || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
@@ -405,15 +406,15 @@ function publicSettlement(s) {
     era: s.era,
     saveVersion: s.save_version,
     map: s.data.map,
-    game: publicGame(s.data.game),
+    game: publicGame(s.data.game, s.data.map),
     updatedAt: s.updated_at,
   };
 }
 
-function publicGame(g) {
+function publicGame(g, map) {
   if (!g) return null;
   const { lastTick, nextId, ...rest } = g;
-  return { ...rest, calendar: game.calendar(g.day) };
+  return { ...rest, calendar: game.calendar(g.day), status: map ? game.flockStatus(g, map) : null };
 }
 
 async function createSettlement(uid) {
@@ -441,6 +442,7 @@ async function withSettlement(uid, fn) {
     const row = r.rows[0];
     const data = row.data;
     if (!data.game) data.game = game.newGame(); // settlements made before Step 3
+    game.migrate(data.game);                    // add anything newer versions need
     const result = fn(data, row);
     await client.query('UPDATE settlements SET data=$1, updated_at=now() WHERE id=$2', [data, row.id]);
     await client.query('COMMIT');
@@ -483,7 +485,7 @@ function gameRoute(action) {
       error = action ? action(data, req.body || {}) : null;
       return { mapChanged };
     });
-    const g = publicGame(row.data.game);
+    const g = publicGame(row.data.game, row.data.map);
     res.status(error ? 400 : 200).json({
       error: error || undefined,
       game: g,
@@ -499,6 +501,8 @@ app.post('/api/game/tick', requireLogin, gameRoute(null));
 app.post('/api/game/speed', requireLogin, gameRoute((d, b) => game.setSpeed(d.game, num(b.speed))));
 app.post('/api/game/build', requireLogin, gameRoute((d, b) => game.build(d.game, d.map, String(b.type || ''), num(b.x), num(b.y))));
 app.post('/api/game/gather', requireLogin, gameRoute((d, b) => game.gather(d.game, d.map, num(b.x), num(b.y))));
+app.post('/api/game/field', requireLogin, gameRoute((d, b) => game.fieldWork(d.game, d.map, num(b.x), num(b.y), String(b.work || ''), String(b.crop || ''))));
+app.post('/api/game/shear', requireLogin, gameRoute((d, b) => game.shear(d.game, num(b.x), num(b.y))));
 app.post('/api/game/remove', requireLogin, gameRoute((d, b) => game.remove(d.game, num(b.x), num(b.y))));
 
 // ---------- errors and start ----------
