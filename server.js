@@ -22,7 +22,7 @@ const game = require('./game');
 const learning = require('./learning');
 const story = require('./story');
 
-const VERSION = '0.9.0';
+const VERSION = '0.10.0';
 const PORT = process.env.PORT || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
@@ -446,6 +446,8 @@ function publicGame(g, map) {
     calendar: game.calendar(g.day, g.climate),
     status: map ? game.flockStatus(g, map) : null,
     storyTasks: map ? game.storyTasks(g, map) : null,
+    crew: map ? game.crewView(g, map) : null,
+    places: game.placesList(g),
     learningSummary: learning.summary(g),
   };
 }
@@ -545,6 +547,14 @@ app.post('/api/game/gather', requireLogin, gameRoute((d, b) => game.gather(d.gam
 app.post('/api/game/field', requireLogin, gameRoute((d, b) => game.fieldWork(d.game, d.map, num(b.x), num(b.y), String(b.work || ''), String(b.crop || ''))));
 app.post('/api/game/shear', requireLogin, gameRoute((d, b) => game.shear(d.game, num(b.x), num(b.y))));
 app.post('/api/game/offer', requireLogin, gameRoute((d, b) => game.offer(d.game, d.map, num(b.x), num(b.y))));
+// People cards (v0.10): move a card, hand it a tool, start or stop its work.
+const who = (v) => String(v || '').slice(0, 12);
+app.post('/api/game/move', requireLogin, gameRoute((d, b) => game.moveWorker(d.game, who(b.who), String(b.place || ''))));
+app.post('/api/game/tool', requireLogin, gameRoute((d, b) => game.giveTool(d.game, num(b.tool), b.who ? who(b.who) : null)));
+app.post('/api/game/start', requireLogin, gameRoute((d, b) => game.startWork(d.game, d.map, who(b.who), {
+  work: String(b.work || ''), crop: b.crop ? String(b.crop) : undefined, tool: b.tool ? String(b.tool) : undefined, job: b.job ? num(b.job) : undefined,
+})));
+app.post('/api/game/stop', requireLogin, gameRoute((d, b) => game.stopWork(d.game, who(b.who))));
 app.post('/api/game/story-seen', requireLogin, gameRoute((d) => game.storySeen(d.game)));
 app.post('/api/game/creation-seen', requireLogin, gameRoute((d) => { d.game.seenCreation = true; return null; }));
 // ---------- Biblical Library ----------
