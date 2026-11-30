@@ -1,6 +1,7 @@
 // app.js - Biblical Civilization front end
 // Step 1: accounts.  Step 2: the river valley map.
 // Step 3: clock and seasons, gathering, buildings.
+// Step 4: barley and wheat fields, sheep and goats.
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -168,7 +169,7 @@ let selectedTile = null;
 let tickTimer = null;
 let ticking = false;
 
-const RES_ICON = { wood: '🪵', stone: '🪨' };
+const RES_ICON = { wood: '🪵', stone: '🪨', barley: '🌾', wheat: '🌾', milk: '🥛', wool: '🧶' };
 const an = (word) => (/^[aeiou]/i.test(word) ? 'an ' : 'a ') + word;
 const costText = (cost) => Object.entries(cost).map(([k, v]) => `${RES_ICON[k] || ''}${v}`).join(' ');
 const canAfford = (cost) => Object.entries(cost).every(([k, v]) => (gameState.resources[k] || 0) >= v);
@@ -235,15 +236,63 @@ function renderHud() {
   const se = $('#hud-season');
   se.textContent = c.season === 'rainy' ? 'Rainy season' : 'Dry season';
   se.className = `season ${c.season}`;
-  $('#res-wood').textContent = g.resources.wood || 0;
-  $('#res-stone').textContent = g.resources.stone || 0;
-  $('#res-workers').textContent = `${Math.min(g.jobs.length, g.workers)}/${g.workers}`;
+  const r = g.resources, f = g.flock || { sheep: 0, goats: 0 };
+  const chip = (title, label, value) => `<span class="res" title="${title}">${label} <b>${value}</b></span>`;
+  $('#hud-res').innerHTML = [
+    chip('Wood', '🪵', r.wood || 0),
+    chip('Stone', '🪨', r.stone || 0),
+    chip('Barley', 'Barley', r.barley || 0),
+    chip('Wheat', 'Wheat', r.wheat || 0),
+    chip('Milk', '🥛', Math.floor(r.milk || 0)),
+    chip('Wool', '🧶', r.wool || 0),
+    chip('Sheep', '🐑', f.sheep),
+    chip('Goats', '🐐', f.goats),
+    chip('Workers busy / total', '👷', `${Math.min(g.jobs.length, g.workers)}/${g.workers}`),
+  ].join('');
+  renderFarm();
   $$('.spd').forEach((b) => b.classList.toggle('active', Number(b.dataset.speed) === g.speed));
 }
 
 function jobName(j) {
+  if (j.kind === 'plow') return 'Plowing a field';
+  if (j.kind === 'sow') return `Sowing ${j.crop}`;
+  if (j.kind === 'reap') return 'Reaping and threshing';
+  if (j.kind === 'shear') return 'Shearing the sheep';
   if (j.kind === 'build') return `Building ${an(rules.buildings[j.type].name.toLowerCase())}`;
   return rules.gather[j.type].action;
+}
+
+function daysUntilMonth(monthIndex) {
+  const c = gameState.calendar, per = rules.daysPerMonth;
+  const now = c.monthIndex * per + (c.dayOfMonth - 1);
+  return (monthIndex * per - now + per * 12) % (per * 12);
+}
+
+function sowingText() {
+  const c = gameState.calendar;
+  if (rules.sowMonths.includes(c.monthIndex)) {
+    return rules.lateSowMonths.includes(c.monthIndex) ? 'Late sowing now (a smaller harvest)' : 'Sowing time now';
+  }
+  return `Sowing time begins in ${daysUntilMonth(rules.sowMonths[0])} days`;
+}
+
+function renderFarm() {
+  const st = gameState.status;
+  if (!st) return;
+  const box = (label, text, warn) => `<div class="fs ${warn ? 'warn' : ''}"><b>${label}</b><span>${text}</span></div>`;
+  const fields = gameState.buildings.filter((b) => b.type === 'field' && b.done);
+  const count = (stage) => fields.filter((b) => b.crop && b.crop.stage === stage).length;
+  const animals = st.sheep + st.goats;
+  $('#farm-status').innerHTML = [
+    box('Seasons', sowingText()),
+    box('Fields', fields.length
+      ? `${fields.length} field${fields.length > 1 ? 's' : ''}: ${count('unplowed')} to plow, ${count('plowed')} ready to sow, ${count('sown')} growing, ${count('ripe')} ripe`
+      : 'No fields yet. Build one on fertile soil near the river.'),
+    box('Grain stored', `${st.grain} of ${st.grainCap}` + (st.grain >= st.grainCap ? ' (full: build a storehouse)' : ''), st.grain >= st.grainCap),
+    box('Flock', `${st.sheep} sheep, ${st.goats} goats · room for ${st.space}` + (animals >= st.space ? ' (full: build a pen)' : ''), animals >= st.space),
+    box('Pasture', st.pastureOk ? `Enough grazing (feeds ${st.pastureFeeds})` : `Too little grazing (feeds ${st.pastureFeeds}). Build a pen near open grassland.`, !st.pastureOk),
+    box('Water', st.water ? 'Water nearby for the flock' : 'No water nearby. Build a well, or a pen near the river.', !st.water),
+  ].join('');
 }
 
 function renderWork() {
@@ -347,6 +396,8 @@ function showTile(t) {
   const level = t.height ? ` · ${t.height === 2 ? 'High' : 'Raised'} ground` : '';
   const where = `<span class="muted">Spot ${t.x + 1}, ${t.y + 1}${level}</span>`;
 
+  if (t.building && t.building.done && t.building.type === 'field') return showField(t, where);
+  if (t.building && t.building.done && t.building.type === 'pen') return showPen(t, where);
   if (t.building) {
     const b = rules.buildings[t.building.type];
     const status = t.building.done ? 'Finished' : `Being built: ${Math.floor((t.job ? t.job.progress : 0) * 100)}%`;
@@ -373,12 +424,66 @@ function showTile(t) {
   }
 }
 
+function showField(t, where) {
+  const crop = t.building.crop || { stage: 'unplowed' };
+  const box = $('#tile-info'), actions = $('#tile-actions');
+  const ground = t.terrainCode === 'F' ? 'Fertile soil: a full harvest' : 'Grassland: a smaller harvest than fertile soil';
+  const buttons = [];
+  let status = '';
+  if (t.job) {
+    status = `${jobName(t.job)}: ${Math.floor(t.job.progress * 100)}%`;
+    buttons.push('<button class="btn small" data-act="remove" type="button">Stop this work</button>');
+  } else if (crop.stage === 'unplowed') {
+    status = 'Needs plowing before it can be sown.';
+    buttons.push('<button class="btn small primary" data-act="plow" type="button">Plow (1 day)</button>');
+  } else if (crop.stage === 'plowed') {
+    const canSow = rules.sowMonths.includes(gameState.calendar.monthIndex);
+    status = `Plowed and ready for seed. ${sowingText()}.`;
+    for (const [type, c] of Object.entries(rules.crops)) {
+      buttons.push(`<button class="btn small ${canSow ? 'primary' : ''}" data-act="sow" data-crop="${type}" type="button" ${canSow ? '' : 'disabled'}>Sow ${c.name.toLowerCase()} (${c.seed} seed)</button>`);
+    }
+  } else if (crop.stage === 'sown') {
+    const c = rules.crops[crop.type];
+    const month = rules.months[c.ripeMonth].name;
+    status = `${c.name} is growing${crop.late ? ' (sown late)' : ''}. Ripens in the ${month} month, in about ${daysUntilMonth(c.ripeMonth)} days. ${c.note}`;
+  } else if (crop.stage === 'ripe') {
+    status = `The ${crop.type} is ripe!`;
+    buttons.push('<button class="btn small primary" data-act="reap" type="button">Reap and thresh (2 days)</button>');
+  }
+  box.innerHTML = `<strong>Field</strong><span>${esc(status)}</span><span class="muted">${esc(ground)}</span>${where}`;
+  if (!t.job) buttons.push('<button class="btn small danger" data-act="remove" type="button">Take down</button>');
+  actions.innerHTML = buttons.join('');
+}
+
+function showPen(t, where) {
+  const st = gameState.status, c = gameState.calendar;
+  const box = $('#tile-info'), actions = $('#tile-actions');
+  const inSeason = rules.shearMonths.includes(c.monthIndex);
+  const done = gameState.shearedYear === c.year;
+  let shearText;
+  if (done) shearText = 'The sheep were sheared this year.';
+  else if (inSeason) shearText = 'It is shearing time.';
+  else shearText = `Shearing time is the harvest months, in about ${daysUntilMonth(rules.shearMonths[0])} days.`;
+  box.innerHTML = `<strong>Sheep and goat pen</strong>
+    <span>Your flock: ${st.sheep} sheep and ${st.goats} goats. Goats give most of the milk; sheep give wool.</span>
+    <span class="muted">${esc(shearText)} Lambs and kids are born late in the rainy season when there is room, pasture and water.</span>${where}`;
+  const buttons = [];
+  if (t.job) buttons.push('<button class="btn small" data-act="remove" type="button">Stop this work</button>');
+  else if (inSeason && !done && st.sheep > 0) buttons.push(`<button class="btn small primary" data-act="shear" type="button">Shear the sheep (1 day, +${st.sheep} wool)</button>`);
+  if (!t.job) buttons.push('<button class="btn small danger" data-act="remove" type="button">Take down</button>');
+  actions.innerHTML = buttons.join('');
+}
+
 $('#tile-actions').addEventListener('click', async (e) => {
   const btn = e.target.closest('button[data-act]');
   if (!btn || !selectedTile) return;
   const { x, y } = selectedTile;
   if (btn.dataset.act === 'gather') {
     if (await act('/api/game/gather', { x, y })) say('A worker is on the way.');
+  } else if (['plow', 'sow', 'reap'].includes(btn.dataset.act)) {
+    await act('/api/game/field', { x, y, work: btn.dataset.act, crop: btn.dataset.crop });
+  } else if (btn.dataset.act === 'shear') {
+    await act('/api/game/shear', { x, y });
   } else if (btn.dataset.act === 'remove') {
     const t = MapView.describe(x, y);
     if (t.building && t.building.done && !confirm(`Take down the ${rules.buildings[t.building.type].name.toLowerCase()}? You get half the materials back.`)) return;
