@@ -2,6 +2,7 @@
 // Step 1: accounts, login, parent/child accounts, settings, password reset,
 //         and one-time support access codes.
 // Step 2: each player's river valley map.
+// Step 3: game clock and seasons, buildings, gathering wood and stone.
 
 const express = require('express');
 const session = require('express-session');
@@ -12,8 +13,9 @@ const path = require('path');
 const nodemailer = require('nodemailer');
 const { pool, init } = require('./db');
 const { generate } = require('./mapgen');
+const game = require('./game');
 
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 const PORT = process.env.PORT || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
@@ -394,7 +396,7 @@ app.post('/api/admin/temp-password', requireLogin, wrap(requireAdmin), wrap(asyn
   res.json({ tempPassword: temp });
 }));
 
-// ---------- settlement (Step 2: the river valley map) ----------
+// ---------- settlement (map + game) ----------
 
 function publicSettlement(s) {
   return {
@@ -403,25 +405,61 @@ function publicSettlement(s) {
     era: s.era,
     saveVersion: s.save_version,
     map: s.data.map,
+    game: publicGame(s.data.game),
     updatedAt: s.updated_at,
   };
 }
 
+function publicGame(g) {
+  if (!g) return null;
+  const { lastTick, nextId, ...rest } = g;
+  return { ...rest, calendar: game.calendar(g.day) };
+}
+
+async function createSettlement(uid) {
+  const u = await getUser(uid);
+  const data = { map: generate(crypto.randomInt(1, 2 ** 31)), game: game.newGame() };
+  await pool.query(
+    `INSERT INTO settlements (user_id, name, data) VALUES ($1,$2,$3) ON CONFLICT (user_id) DO NOTHING`,
+    [uid, `${u.display_name}'s Settlement`.slice(0, 40), data]
+  );
+}
+
+// Runs fn on the player's settlement inside a transaction, with the row locked,
+// so the clock and the player's actions never step on each other.
+async function withSettlement(uid, fn) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    let r = await client.query('SELECT * FROM settlements WHERE user_id=$1 FOR UPDATE', [uid]);
+    if (!r.rowCount) {
+      await client.query('ROLLBACK');
+      await createSettlement(uid);
+      await client.query('BEGIN');
+      r = await client.query('SELECT * FROM settlements WHERE user_id=$1 FOR UPDATE', [uid]);
+    }
+    const row = r.rows[0];
+    const data = row.data;
+    if (!data.game) data.game = game.newGame(); // settlements made before Step 3
+    const result = fn(data, row);
+    await client.query('UPDATE settlements SET data=$1, updated_at=now() WHERE id=$2', [data, row.id]);
+    await client.query('COMMIT');
+    row.data = data;
+    return { row, result };
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
 // Returns the player's settlement, making it (and its map) the first time.
 app.get('/api/settlement', requireLogin, wrap(async (req, res) => {
-  const uid = req.session.userId;
-  let r = await pool.query('SELECT * FROM settlements WHERE user_id=$1', [uid]);
-  if (!r.rowCount) {
-    const u = await getUser(uid);
-    const data = { map: generate(crypto.randomInt(1, 2 ** 31)) };
-    r = await pool.query(
-      `INSERT INTO settlements (user_id, name, data) VALUES ($1,$2,$3)
-       ON CONFLICT (user_id) DO NOTHING RETURNING *`,
-      [uid, `${u.display_name}'s Settlement`.slice(0, 40), data]
-    );
-    if (!r.rowCount) r = await pool.query('SELECT * FROM settlements WHERE user_id=$1', [uid]);
-  }
-  res.json({ settlement: publicSettlement(r.rows[0]) });
+  const { row } = await withSettlement(req.session.userId, (data) => {
+    data.game.lastTick = Date.now(); // opening the game starts the clock fresh
+  });
+  res.json({ settlement: publicSettlement(row), rules: game.rules() });
 }));
 
 app.post('/api/settlement/name', requireLogin, wrap(async (req, res) => {
@@ -434,6 +472,34 @@ app.post('/api/settlement/name', requireLogin, wrap(async (req, res) => {
   if (!r.rowCount) return res.status(404).json({ error: 'Settlement not found.' });
   res.json({ settlement: publicSettlement(r.rows[0]) });
 }));
+
+// The page checks in every few seconds while it's open; that moves the clock.
+// Actions move the clock up to "now" first, then apply the change.
+function gameRoute(action) {
+  return wrap(async (req, res) => {
+    let error = null;
+    const { row, result } = await withSettlement(req.session.userId, (data) => {
+      const mapChanged = game.advance(data.game, data.map);
+      error = action ? action(data, req.body || {}) : null;
+      return { mapChanged };
+    });
+    const g = publicGame(row.data.game);
+    res.status(error ? 400 : 200).json({
+      error: error || undefined,
+      game: g,
+      features: row.data.map.features,
+      mapChanged: result.mapChanged,
+    });
+  });
+}
+
+const num = (v) => (Number.isInteger(v) ? v : Number.parseInt(v, 10));
+
+app.post('/api/game/tick', requireLogin, gameRoute(null));
+app.post('/api/game/speed', requireLogin, gameRoute((d, b) => game.setSpeed(d.game, num(b.speed))));
+app.post('/api/game/build', requireLogin, gameRoute((d, b) => game.build(d.game, d.map, String(b.type || ''), num(b.x), num(b.y))));
+app.post('/api/game/gather', requireLogin, gameRoute((d, b) => game.gather(d.game, d.map, num(b.x), num(b.y))));
+app.post('/api/game/remove', requireLogin, gameRoute((d, b) => game.remove(d.game, num(b.x), num(b.y))));
 
 // ---------- errors and start ----------
 
