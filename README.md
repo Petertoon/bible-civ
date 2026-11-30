@@ -1,8 +1,22 @@
-[README (24).md](https://github.com/user-attachments/files/35634606/README.24.md)
+[README (26).md](https://github.com/user-attachments/files/35638424/README.26.md)
 # Biblical Civilization (bible-civ)
 
 Learn Bible history and world history by building a community through the ages.
 Phase 1: **Genesis: The First Settlement**.
+
+## Version 0.5.0 — Step 5: households and families
+
+- The House of Tavor: Tavor (40), Lina (38), Oren (17), Noga (15) and Ziv (9); player families use made-up names so they're never confused with people named in Scripture
+- Grown-ups (14 and older) are the workers; the 4 fixed workers are gone
+- The family lives in the camp tent until a family shelter is finished, then moves in; homes with families show cooking smoke
+- Everyone eats every day: milk first (it spoils), then barley, then wheat; grain needed as seed for your fields is kept back unless there's nothing else
+- Hungry people work at half speed (no one dies)
+- Each new year everyone ages; children start working at 14
+- At the Wheat harvest and feasting, well-fed families may have a child
+- After the harvest, a grown child (16+) with an empty shelter waiting marries someone from a neighboring family and starts a new household
+- New "Your people" panel and a people count at the top
+- Homes people live in can't be taken down
+- Older saved games get the House of Tavor automatically
 
 ## Version 0.4.1 — No rain before the Flood
 
@@ -85,4 +99,4 @@ Web Service: build `npm install`, start `npm start`.
 
 ## Coming next
 
-Step 5: households and families: people who eat, drink, live in shelters and do the work.
+Step 6: the Library and search challenges (Genesis chapters 1–4, KJV and WEB).
