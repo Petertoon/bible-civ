@@ -1,8 +1,28 @@
-[README (29).md](https://github.com/user-attachments/files/35640568/README.29.md)
+[README (30).md](https://github.com/user-attachments/files/35642211/README.30.md)
 # Biblical Civilization (bible-civ)
 
 Learn Bible history and world history by building a community through the ages.
 Phase 1: **Genesis: The First Settlement**.
+
+## Version 0.8.1 — The Creation scene
+
+- A short animated scene of **Genesis 1**: the seven days of creation, with the verses on screen in the player's Bible (KJV or WEB).
+  - Day 1 light out of darkness · Day 2 the firmament between the waters · Day 3 dry land, grass and fruit trees · Day 4 sun, moon and stars · Day 5 fish, whales and birds · Day 6 animals, then the man and the woman · Day 7 rest (Genesis 2:1–3).
+- It plays once at the start of a new game, before the first story card. Skip any time.
+- Watch it again any time: **Library → ▶ Watch the Creation**. "Read this day in the Library" opens those verses.
+- Back / Next / Pause, or tap a dot to jump to a day. On a keyboard: arrows and space.
+- Drawn with simple shapes in `public/creation.js` (no pictures to download). God is not pictured; the people are simple figures.
+
+## Version 0.8.0 — Friends and visiting (Phase 1 complete)
+
+- New **Friends** page. Add up to 5 friends by friend code (requests still waiting count toward the 5).
+- Both players must say yes. For a **child account**, the parent says yes for that side from the Family page ("Your children's friends"), whether the child sent the request or received it. Parents can remove any of their children's friends.
+- **Visit** a friend's settlement: their map (look only, nothing can be changed), people, buildings, flock and story chapter.
+- See the **Bible history** your friend has discovered, compared with yours: knowledge points, discoveries and challenges solved. References open in your own Library. Challenge answers are never shared.
+- No chat, on purpose.
+- Red badges on Friends and Family show requests waiting for you.
+- New table `friendships` is created automatically on start.
+- The server no longer stops if the database drops an idle connection.
 
 ## Version 0.7.1 — Ethiopian Bible tab
 
@@ -120,6 +140,8 @@ Each chapter opens with a story card (KJV quotes) and has tasks; finishing them 
 | `story.js` | The Genesis story chapters, story cards and tasks |
 | `learning.js` | The Library and search challenges |
 | `data/library.js` | Library entries, timeline and challenges (with source labels) |
+| `public/creation.js` | The Creation scene (Genesis 1) |
+| `friends.js` | Friends, parent approval and visiting |
 | `data/genesis.json` | Genesis 1–5, KJV and WEB (public domain) |
 | `data/ethiopian.json` | Jubilees and 1 Enoch, R. H. Charles translation (public domain) |
 | `public/index.html` | The screens |
