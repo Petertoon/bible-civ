@@ -25,7 +25,7 @@ const MapView = (() => {
 
   let canvas, ctx, map, onSelect;
   let game = null, season = 'rainy';
-  let buildingAt = new Map(), jobAt = new Map();
+  let buildingAt = new Map(), jobAt = new Map(), herdAt = new Map();
   let placing = null; // function (x, y) -> true if the chosen building can go there
   let zoom = 1, offX = 0, offY = 0, dpr = 1, cw = 0, ch = 0;
   let selected = null;
@@ -178,24 +178,54 @@ const MapView = (() => {
     ctx.closePath(); ctx.fill();
   }
 
-  function drawBuilding(type, px, top, w, h) {
+  // Rows across a field, from the left edge to the bottom edge of the diamond.
+  function furrows(px, top, w, h, color, n, dash) {
+    const L = [px - w * 0.45, top], T = [px, top - h * 0.45], B = [px, top + h * 0.45], R = [px + w * 0.45, top];
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(1, zoom * (dash ? 2 : 1.2));
+    if (dash) ctx.setLineDash([2 * zoom, 3 * zoom]);
+    for (let k = 1; k <= n; k++) {
+      const a = k / (n + 1);
+      ctx.beginPath();
+      ctx.moveTo(L[0] + (T[0] - L[0]) * a, L[1] + (T[1] - L[1]) * a);
+      ctx.lineTo(B[0] + (R[0] - B[0]) * a, B[1] + (R[1] - B[1]) * a);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+  }
+
+  function drawField(b, px, top, w, h) {
+    const stage = b.crop ? b.crop.stage : 'unplowed';
+    const soil = { unplowed: '#a08c5c', plowed: '#6e4f2e', sown: '#6e4f2e', ripe: b.crop && b.crop.type === 'wheat' ? '#d2a32e' : '#e0c56a' }[stage];
+    diamond(px, top, w * 0.9, h * 0.9);
+    ctx.fillStyle = b.done ? soil : '#a08c5c';
+    ctx.fill();
+    if (!b.done) return;
+    if (stage === 'plowed') furrows(px, top, w, h, 'rgba(255,240,200,0.3)', 5);
+    if (stage === 'sown') { furrows(px, top, w, h, 'rgba(255,240,200,0.2)', 5); furrows(px, top, w, h, '#6fae3c', 5, true); }
+    if (stage === 'ripe') furrows(px, top, w, h, 'rgba(120,80,10,0.35)', 6, true);
+  }
+
+  function drawAnimal(kind, px, py) {
     const z = zoom;
+    ctx.fillStyle = kind === 'sheep' ? '#f4f1e8' : '#8a6440';
+    ctx.beginPath(); ctx.ellipse(px, py, 4.5 * z, 3 * z, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = kind === 'sheep' ? '#3b3b3b' : '#4a3523';
+    ctx.beginPath(); ctx.ellipse(px + 4 * z, py - 1.5 * z, 1.8 * z, 1.6 * z, 0, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function drawHerd(list, px, top) {
+    const spots = [[-8, -2], [6, -4], [-2, 3], [9, 2], [-10, 4], [2, -7]];
+    list.forEach((kind, k) => drawAnimal(kind, px + spots[k][0] * zoom, top + spots[k][1] * zoom - 4 * zoom));
+  }
+
+  function drawBuilding(type, px, top, w, h, b) {
+    const z = zoom;
+    if (type === 'field') { drawField(b, px, top, w, h); return; }
     if (type === 'shelter') {
       box(px, top, 0.62, 12, '#b89a6a', '#8f7a52');
       ctx.fillStyle = '#4a3523';
       ctx.fillRect(px + 4 * z, top + 1 * z - 9 * z, 4 * z, 7 * z);
-    } else if (type === 'field') {
-      diamond(px, top, w * 0.9, h * 0.9);
-      ctx.fillStyle = season === 'dry' ? '#a07c45' : '#7d5a34';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255,240,200,0.35)';
-      ctx.lineWidth = Math.max(1, z);
-      for (let k = -2; k <= 2; k++) {
-        ctx.beginPath();
-        ctx.moveTo(px - w * 0.36 + k * w * 0.09, top - h * 0.0 + k * h * 0.09 - h * 0.18);
-        ctx.lineTo(px + k * w * 0.09 + w * 0.0, top + k * h * 0.09 + h * 0.0);
-        ctx.stroke();
-      }
     } else if (type === 'pen') {
       ctx.strokeStyle = '#6b4a2b';
       ctx.lineWidth = Math.max(1.5, 2 * z);
@@ -290,10 +320,11 @@ const MapView = (() => {
         }
         if (map.start && x === map.start.x && y === map.start.y) drawCamp(tile.px, tile.top);
         else if (b) {
-          if (!b.done) ctx.globalAlpha = 0.45;
-          drawBuilding(b.type, tile.px, tile.top, tile.w, tile.h);
+          if (!b.done && b.type !== 'field') ctx.globalAlpha = 0.45;
+          drawBuilding(b.type, tile.px, tile.top, tile.w, tile.h, b);
           ctx.globalAlpha = 1;
         } else if (f && f !== '.') drawFeature(f, tile.px, tile.top, tile.w, tile.h);
+        if (herdAt.has(i)) drawHerd(herdAt.get(i), tile.px, tile.top);
         if (job) bar(tile.px, tile.top, job.progress);
         if (selected && selected.x === x && selected.y === y) {
           ctx.strokeStyle = '#f2c14e';
@@ -464,6 +495,26 @@ const MapView = (() => {
     if (g && map) {
       for (const b of g.buildings) buildingAt.set(idx(b.x, b.y), b);
       for (const j of g.jobs) jobAt.set(idx(j.x, j.y), j);
+      // Show a few animals at each finished pen; the rest graze by the camp.
+      herdAt = new Map();
+      if (g.flock) {
+        const kinds = [];
+        for (let k = 0; k < g.flock.sheep; k++) kinds.push('sheep');
+        for (let k = 0; k < g.flock.goats; k++) kinds.push('goat');
+        const pens = g.buildings.filter((b) => b.type === 'pen' && b.done);
+        let k = 0;
+        for (const p of pens) {
+          const take = kinds.slice(k, k + Math.min(5, Math.ceil(kinds.length / pens.length)));
+          k += take.length;
+          if (take.length) herdAt.set(idx(p.x, p.y), take);
+        }
+        const rest = kinds.slice(k, k + 4);
+        if (rest.length && map.start) {
+          // graze on the tile just in front of the camp
+          const gx = Math.min(map.w - 1, map.start.x + 1), gy = Math.min(map.h - 1, map.start.y + 1);
+          if (!buildingAt.has(idx(gx, gy))) herdAt.set(idx(gx, gy), rest);
+        }
+      }
     }
     redraw();
   }
