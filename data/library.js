@@ -1,142 +1,103 @@
-// data/library.js - the Biblical Library for Phase 1 (Genesis 1-5).
-//
-// Every entry has a label so players always know where it comes from:
-//   scripture  - what the Bible says
-//   tradition  - an ancient writing that is not Scripture (here: the Book of Jubilees,
-//                R.H. Charles translation, public domain)
-//   history    - archaeology and historical records
-//   game       - the game's own reconstruction where nothing is known
-//
-// "unlock" is the story chapter that discovers the entry (see story.js).
-// Scripture quotes are KJV (public domain).
+// learning.js - the Biblical Library and search challenges.
+// What a player has discovered follows the story; answers are checked here on the server.
 
-const ENTRIES = [
-  // ---------- People ----------
-  {
-    id: 'adam', cat: 'people', title: 'Adam', label: 'scripture', refs: 'Genesis 2:7, 19–20; 3:17–23; 5:1–5', unlock: 'eden',
-    explore: 'The first man. God “formed man of the dust of the ground, and breathed into his nostrils the breath of life” (Genesis 2:7). Adam named the animals, and after leaving Eden he worked the ground.',
-    deeper: 'The Hebrew word adam means “man” or “mankind,” and it sounds like adamah, “ground” — fitting for one made from the dust and sent “to till the ground from whence he was taken” (3:23). Adam lived 930 years (Genesis 5:5).',
-  },
-  {
-    id: 'eve', cat: 'people', title: 'Eve', label: 'scripture', refs: 'Genesis 2:21–23; 3:20; 4:1, 25', unlock: 'eden',
-    explore: 'The first woman, made from Adam’s rib. “Adam called his wife’s name Eve; because she was the mother of all living” (Genesis 3:20).',
-    deeper: 'The name Eve (Hebrew Chavah) is close to the word for “living.” Genesis records her words at the births of Cain (4:1) and Seth (4:25).',
-  },
-  {
-    id: 'cain', cat: 'people', title: 'Cain', label: 'scripture', refs: 'Genesis 4:1–17; 1 John 3:12; Jude 1:11', unlock: 'cain',
-    explore: 'The first son of Adam and Eve, “a tiller of the ground” (Genesis 4:2). After killing his brother Abel, he was sent away and lived in the land of Nod.',
-    deeper: 'Genesis 4:17 says Cain built a city and named it after his son Enoch (not the same Enoch who “walked with God” in Genesis 5). Scripture does not name Cain’s wife; the Book of Jubilees (4:9), which is not Scripture, says she was his sister Awan.',
-  },
-  {
-    id: 'abel', cat: 'people', title: 'Abel', label: 'scripture', refs: 'Genesis 4:2–10; Hebrews 11:4; Matthew 23:35', unlock: 'abel',
-    explore: 'The second son of Adam and Eve, “a keeper of sheep” (Genesis 4:2). He brought the firstlings of his flock as an offering to the LORD.',
-    deeper: '“By faith Abel offered unto God a more excellent sacrifice than Cain” (Hebrews 11:4). Jesus called him “righteous Abel” (Matthew 23:35).',
-  },
-  {
-    id: 'awan', cat: 'people', title: 'Awan', label: 'tradition', refs: 'Genesis 5:4; Jubilees 4:1, 9', unlock: 'brothers',
-    explore: 'A daughter of Adam and Eve. Genesis says Adam had “sons and daughters” (5:4) but does not name them. The name Awan comes from the Book of Jubilees, an ancient Jewish writing that is not Scripture.',
-    deeper: 'Jubilees 4:1 places Awan’s birth in years 78–84 after creation, and 4:9 says she later became Cain’s wife. The Book of Jubilees is part of the Bible of the Ethiopian Orthodox Church, but not of Protestant or Catholic Bibles.',
-  },
-  {
-    id: 'seth', cat: 'people', title: 'Seth', label: 'scripture', refs: 'Genesis 4:25–26; 5:3–8; Luke 3:38', unlock: 'seth',
-    explore: 'Born when Adam was 130 years old. Eve said God “hath appointed me another seed instead of Abel” (Genesis 4:25).',
-    deeper: 'Seth lived 912 years (Genesis 5:8). His son was Enos, and “then began men to call upon the name of the LORD” (4:26). Luke traces Jesus’ family line back through Seth to Adam (Luke 3:38).',
-  },
-  {
-    id: 'azura', cat: 'people', title: 'Azura', label: 'tradition', refs: 'Genesis 5:4; Jubilees 4:8, 11', unlock: 'families',
-    explore: 'A daughter of Adam and Eve, born after Seth. Her name comes from the Book of Jubilees, not from Scripture.',
-    deeper: 'Jubilees 4:8 places her birth in years 134–140 after creation, and 4:11 says she later became Seth’s wife and the mother of Enos.',
-  },
+const lib = require('./data/library');
+const story = require('./story');
+const bible = require('./data/genesis.json');
+const ethiopian = require('./data/ethiopian.json');
+const ETH_BOOKS = ['jubilees', 'enoch'];
 
-  // ---------- Places ----------
-  {
-    id: 'eden', cat: 'places', title: 'The garden of Eden', label: 'scripture', refs: 'Genesis 2:8–15; 3:23–24', unlock: 'eden',
-    explore: '“The LORD God planted a garden eastward in Eden” (Genesis 2:8). A river went out of Eden and parted into four: Pison, Gihon, Hiddekel and Euphrates.',
-    deeper: 'Two of the four rivers are known today: Hiddekel is the Tigris, and the Euphrates keeps its name — both flow through modern Iraq. No one knows where Eden was; ideas range from Mesopotamia to Armenia, and some think the Flood changed the land. After the Fall, cherubims and a flaming sword kept the way to the tree of life (3:24).',
-  },
-  {
-    id: 'nod', cat: 'places', title: 'The land of Nod', label: 'scripture', refs: 'Genesis 4:16', unlock: 'offerings',
-    explore: 'Where Cain went to live, “on the east of Eden” (Genesis 4:16).',
-    deeper: 'Nod sounds like the Hebrew word for “wandering,” which fits the LORD’s words that Cain would be “a fugitive and a vagabond” (4:12). Its location is unknown.',
-  },
-  {
-    id: 'valley', cat: 'places', title: 'Your river valley', label: 'game', refs: 'Genesis 3:23', unlock: 'eden',
-    explore: 'The valley in this game is the game’s own picture of a place east of Eden, with forest to the north, farmland to the south, hills to the west and a river on the east.',
-    deeper: 'Scripture does not describe where Adam and Eve lived after Eden. Each player’s valley is made up, so no two are the same.',
-  },
+// Index of the chapter the player has reached (games without the story see everything).
+function reached(game) {
+  if (!game.story || !game.story.stage) return Infinity;
+  const s = story.byId[game.story.stage];
+  return s ? s.index : Infinity;
+}
 
-  // ---------- Daily life ----------
-  {
-    id: 'mist', cat: 'life', title: 'The mist', label: 'scripture', refs: 'Genesis 2:5–6; 7:11–12', unlock: 'eden',
-    explore: '“The LORD God had not caused it to rain upon the earth… But there went up a mist from the earth, and watered the whole face of the ground” (Genesis 2:5–6).',
-    deeper: 'Readers differ on whether this describes all the time before the Flood or only the days before plants and people were made. This game follows the first view: no rain until the Flood (Genesis 7:11–12).',
-  },
-  {
-    id: 'farming', cat: 'life', title: 'Working the ground', label: 'scripture', refs: 'Genesis 2:15; 3:17–19, 23', unlock: 'eden',
-    explore: 'In Eden, Adam was put in the garden “to dress it and to keep it” (2:15). Outside the garden the work became hard: “Thorns also and thistles shall it bring forth to thee… In the sweat of thy face shalt thou eat bread” (3:18–19).',
-    deeper: 'Archaeology finds that barley and wheat were among the very first crops people farmed in the Near East — the grains you grow in this game. (History label: this part is from archaeology, not Scripture.)',
-  },
-  {
-    id: 'flocks', cat: 'life', title: 'Sheep and goats', label: 'scripture', refs: 'Genesis 3:21; 4:2, 4', unlock: 'abel',
-    explore: 'Abel was “a keeper of sheep” (4:2). God made “coats of skins” to clothe Adam and Eve (3:21).',
-    deeper: 'In the ancient Near East, goats gave most of the milk and sheep gave wool for cloth — which is how the flock works in this game. (History label for this part.)',
-  },
-  {
-    id: 'calendar', cat: 'life', title: 'The farming calendar', label: 'history', refs: 'Gezer Calendar (about 10th century BC); Genesis 1:14; 8:22', unlock: 'eden',
-    explore: 'The game’s months come from the Gezer Calendar, a small limestone tablet found at Gezer in Israel in 1908. It lists a farming year: olive harvest, sowing, late sowing, hoeing flax, barley harvest, wheat harvest and feasting, vine tending and summer fruit.',
-    deeper: 'The Gezer Calendar is from much later — Israel in about the 10th century BC — so the game borrows its months as a picture of farm life, not as Adam’s own calendar. Genesis 1:14 says the lights in the sky were for “seasons, and for days, and years.”',
-  },
-  {
-    id: 'offerings', cat: 'life', title: 'Offerings', label: 'scripture', refs: 'Genesis 4:3–7; Hebrews 11:4; 1 John 3:12', unlock: 'offerings',
-    explore: 'Cain brought “of the fruit of the ground,” and Abel brought “of the firstlings of his flock and of the fat thereof.” The LORD had respect to Abel’s offering but not to Cain’s (Genesis 4:3–5).',
-    deeper: 'Genesis does not say exactly why. Hebrews 11:4 says Abel offered “by faith,” and 1 John 3:12 says Cain’s “own works were evil.” Some readers point to Abel bringing the firstlings and the fat — the best of his flock. Christians and Jews have discussed this question for centuries.',
-  },
-  {
-    id: 'timeline-adam', cat: 'timeline', title: 'From Adam to Seth', label: 'scripture', refs: 'Genesis 4–5; Jubilees 4', unlock: 'eden',
-    explore: 'Genesis gives Adam’s age when Seth was born and how long Adam lived. For the years in between, the game follows the Book of Jubilees, which is not Scripture.',
-    deeper: 'Years are counted from creation (A.M., “year of the world”). Jubilees counts in “jubilees” of 49 years and “weeks” of 7 years.',
-  },
-];
+const unlocked = (game, stageId) => {
+  const s = story.byId[stageId];
+  return !s || s.index <= reached(game);
+};
 
-// Year-by-year: what Scripture says, and what Jubilees adds.
-const TIMELINE = [
-  { year: '1', event: 'Adam and Eve leave the garden', scripture: 'Genesis 3:23 (no year given)', tradition: '—', unlock: 'eden' },
-  { year: '64–70', event: 'Cain is born', scripture: 'Genesis 4:1 (no year given)', tradition: 'Jubilees 4:1', unlock: 'cain' },
-  { year: '71–77', event: 'Abel is born', scripture: 'Genesis 4:2 (no year given)', tradition: 'Jubilees 4:1', unlock: 'abel' },
-  { year: '78–84', event: 'Awan is born', scripture: 'Genesis 5:4 (“daughters,” no names)', tradition: 'Jubilees 4:1', unlock: 'brothers' },
-  { year: '99', event: 'Cain kills Abel', scripture: 'Genesis 4:8 (no year given)', tradition: 'Jubilees 4:2', unlock: 'offerings' },
-  { year: '130', event: 'Seth is born', scripture: 'Genesis 5:3', tradition: 'Jubilees 4:7 (agrees)', unlock: 'seth' },
-  { year: '134–140', event: 'Azura is born', scripture: 'Genesis 5:4 (“daughters,” no names)', tradition: 'Jubilees 4:8', unlock: 'families' },
-  { year: '235', event: 'Enos is born to Seth', scripture: 'Genesis 5:6 (Seth was 105)', tradition: 'Jubilees 4:11', unlock: 'families' },
-  { year: '930', event: 'Adam dies', scripture: 'Genesis 5:5', tradition: 'Jubilees 4:29–30', unlock: 'families' },
-];
+function ensure(game) {
+  if (!game.learning) game.learning = { points: 0, answered: {}, tries: {} };
+  return game.learning;
+}
 
-// Search challenges: look up the answer in the Library or your own Bible.
-// "answer" is the index of the right choice; it never leaves the server.
-const CHALLENGES = [
-  { id: 'c1', unlock: 'eden', ref: 'Genesis 1:9–13', q: 'On which day did God gather the waters, make the dry land appear, and make grass and fruit trees?', choices: ['The first day', 'The third day', 'The fifth day', 'The seventh day'], answer: 1, reward: { wood: 3 } },
-  { id: 'c2', unlock: 'eden', ref: 'Genesis 2:5–6', q: 'Before there was rain, what watered the ground?', choices: ['A river from the mountains', 'Dew from the stars', 'A mist from the earth', 'Rain from the clouds'], answer: 2, reward: { wood: 3 } },
-  { id: 'c3', unlock: 'eden', ref: 'Genesis 2:7', q: 'What did God form the man from?', choices: ['A rock', 'The dust of the ground', 'A tree', 'The waters'], answer: 1, reward: { stone: 2 } },
-  { id: 'c4', unlock: 'eden', ref: 'Genesis 2:10–14', q: 'Which of these is one of the four rivers of Eden?', choices: ['Jordan', 'Nile', 'Euphrates', 'Danube'], answer: 2, reward: { stone: 2 } },
-  { id: 'c5', unlock: 'eden', ref: 'Genesis 2:19–20', q: 'What did Adam do when God brought the animals to him?', choices: ['He counted them', 'He gave them names', 'He built pens for them', 'He drew pictures of them'], answer: 1, reward: { wood: 3 } },
-  { id: 'c6', unlock: 'eden', ref: 'Genesis 3:20', q: 'Why did Adam call his wife Eve?', choices: ['She was the mother of all living', 'She was made from a rib', 'She was the first to speak', 'She lived in the garden'], answer: 0, reward: { barley: 2 } },
-  { id: 'c7', unlock: 'eden', ref: 'Genesis 3:18', q: 'What did God say the ground would bring forth outside the garden?', choices: ['Roses and lilies', 'Thorns and thistles', 'Gold and silver', 'Figs and dates'], answer: 1, reward: { wood: 3 } },
-  { id: 'c8', unlock: 'eden', ref: 'Genesis 3:21', q: 'What did God make for Adam and Eve to wear?', choices: ['Fig-leaf aprons', 'Coats of skins', 'Linen robes', 'Woolen cloaks'], answer: 1, reward: { stone: 2 } },
-  { id: 'c9', unlock: 'cain', ref: 'Genesis 4:1', q: 'What did Eve say when Cain was born?', choices: ['“The LORD hath blessed me”', '“I have gotten a man from the LORD”', '“This is my firstborn”', '“He shall till the ground”'], answer: 1, reward: { barley: 2 } },
-  { id: 'c10', unlock: 'abel', ref: 'Genesis 4:2', q: 'What was Abel’s work?', choices: ['A tiller of the ground', 'A builder of cities', 'A keeper of sheep', 'A maker of tools'], answer: 2, reward: { wheat: 2 } },
-  { id: 'c11', unlock: 'abel', ref: 'Genesis 4:2', q: 'What was Cain’s work?', choices: ['A tiller of the ground', 'A keeper of sheep', 'A hunter', 'A fisherman'], answer: 0, reward: { barley: 2 } },
-  { id: 'c12', unlock: 'offerings', ref: 'Genesis 4:4', q: 'What did Abel bring as his offering?', choices: ['The fruit of the ground', 'The firstlings of his flock and the fat thereof', 'Bread and wine', 'Olive oil'], answer: 1, reward: { stone: 3 } },
-  { id: 'c13', unlock: 'offerings', ref: 'Genesis 4:7', q: 'The LORD warned Cain that if he did not do well, what “lieth at the door”?', choices: ['A lion', 'Sin', 'His brother', 'A curse'], answer: 1, reward: { wood: 4 } },
-  { id: 'c14', unlock: 'offerings', ref: 'Genesis 4:16', q: 'Where did Cain go to live?', choices: ['The land of Nod, on the east of Eden', 'The land of Egypt', 'The land of Ur', 'The garden of Eden'], answer: 0, reward: { stone: 3 } },
-  { id: 'c15', unlock: 'offerings', ref: 'Genesis 4:17', q: 'Cain built a city. What did he name it?', choices: ['Babel', 'Nod', 'Enoch, after his son', 'Eden'], answer: 2, reward: { wood: 4 } },
-  { id: 'c16', unlock: 'seth', ref: 'Genesis 5:3', q: 'How old was Adam when Seth was born?', choices: ['100', '130', '500', '930'], answer: 1, reward: { wheat: 3 } },
-  { id: 'c17', unlock: 'seth', ref: 'Genesis 4:26', q: 'What began in the days of Seth’s son Enos?', choices: ['Men began to build cities', 'Men began to call upon the name of the LORD', 'Men began to farm', 'The first rain fell'], answer: 1, reward: { barley: 3 } },
-  { id: 'c18', unlock: 'families', ref: 'Genesis 5:5', q: 'How many years did Adam live in all?', choices: ['130', '800', '930', '969'], answer: 2, reward: { stone: 4 } },
-  { id: 'c19', unlock: 'families', ref: 'Genesis 5:24', q: 'Who “walked with God: and he was not; for God took him”?', choices: ['Seth', 'Enoch', 'Methuselah', 'Noah'], answer: 1, reward: { wood: 5 } },
-  { id: 'c20', unlock: 'families', ref: 'Genesis 5:27', q: 'Who lived the longest of anyone in Genesis 5?', choices: ['Adam', 'Jared', 'Methuselah', 'Lamech'], answer: 2, reward: { wheat: 3 } },
-  { id: 'c21', unlock: 'brothers', ref: 'Jubilees 4:1 (not Scripture)', tradition: true, q: 'According to the Book of Jubilees (not Scripture), what was the name of the daughter born after Abel?', choices: ['Azura', 'Awan', 'Naamah', 'Adah'], answer: 1, reward: { wood: 3 } },
-];
+// Everything the Library page shows, with locked entries hidden.
+function library(game) {
+  const L = ensure(game);
+  return {
+    entries: lib.ENTRIES.map((e) => (unlocked(game, e.unlock)
+      ? { ...e, locked: false }
+      : { id: e.id, cat: e.cat, label: e.label, locked: true })),
+    timeline: lib.TIMELINE.map((t) => (unlocked(game, t.unlock) ? { ...t, locked: false } : { locked: true })),
+    challenges: lib.CHALLENGES.map((c) => {
+      const open = unlocked(game, c.unlock);
+      if (!open) return { id: c.id, locked: true };
+      const { answer, ...rest } = c; // never send the answer
+      return { ...rest, locked: false, solved: !!L.answered[c.id], tries: L.tries[c.id] || 0, correct: L.answered[c.id] ? c.choices[answer] : undefined };
+    }),
+    points: L.points,
+  };
+}
 
-const POINTS = { first: 10, retry: 5 }; // knowledge points: right the first time, or after a wrong try
+// A short summary friends can see later (Step 7).
+function summary(game) {
+  const L = ensure(game);
+  return {
+    points: L.points,
+    discovered: lib.ENTRIES.filter((e) => unlocked(game, e.unlock)).length,
+    totalEntries: lib.ENTRIES.length,
+    solved: Object.keys(L.answered).length,
+    totalChallenges: lib.CHALLENGES.length,
+  };
+}
 
-module.exports = { ENTRIES, TIMELINE, CHALLENGES, POINTS };
+// Returns { error } or { correct, reward, points }.
+function answer(game, id, choice) {
+  const L = ensure(game);
+  const c = lib.CHALLENGES.find((x) => x.id === id);
+  if (!c || !unlocked(game, c.unlock)) return { error: 'That challenge is not open yet.' };
+  if (L.answered[id]) return { error: 'You already answered this one.' };
+  if (!Number.isInteger(choice) || choice < 0 || choice >= c.choices.length) return { error: 'Pick an answer.' };
+  if (choice !== c.answer) {
+    L.tries[id] = (L.tries[id] || 0) + 1;
+    return { correct: false, hint: `Not quite. Look it up in ${c.ref} and try again.` };
+  }
+  const first = !L.tries[id];
+  const points = first ? lib.POINTS.first : lib.POINTS.retry;
+  L.answered[id] = true;
+  L.points += points;
+  // Right the first time: the full reward. After a wrong try: half (at least 1).
+  const reward = {};
+  for (const [k, v] of Object.entries(c.reward)) {
+    reward[k] = first ? v : Math.max(1, Math.floor(v / 2));
+    game.resources[k] = (game.resources[k] || 0) + reward[k];
+  }
+  return { correct: true, reward, points, ref: c.ref };
+}
+
+// Books of the Ethiopian Orthodox Bible that KJV and WEB do not have.
+function ethChapter(book, n) {
+  const key = ETH_BOOKS.includes(book) ? book : 'jubilees';
+  const b = ethiopian[key];
+  const verses = b.chapters[String(n)];
+  if (!verses) return null;
+  return {
+    version: 'ETH', bookKey: key, book: b.name, chapter: Number(n), verses,
+    chapters: Object.keys(b.chapters).map(Number),
+    books: ETH_BOOKS.map((k) => ({ key: k, name: ethiopian[k].name })),
+    name: 'R. H. Charles translation (public domain)',
+  };
+}
+
+function chapter(version, n, book) {
+  if (version === 'ETH') return ethChapter(book, n);
+  const v = bible[version] || bible.KJV;
+  const verses = v.chapters[String(n)];
+  if (!verses) return null;
+  return { version: version in bible ? version : 'KJV', name: v.name, book: v.book, chapter: Number(n), verses, chapters: Object.keys(v.chapters).map(Number) };
+}
+
+module.exports = { library, summary, answer, chapter, ensure };
