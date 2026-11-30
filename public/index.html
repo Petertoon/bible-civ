@@ -108,6 +108,7 @@
             <button class="spd" data-speed="2">2×</button>
             <button class="spd" data-speed="4">4×</button>
           </div>
+          <button class="sound-btn" id="sound-btn" type="button" aria-label="Sound on or off">🔊</button>
         </div>
         <div class="map-wrap">
           <canvas id="map" aria-label="Map of your river valley"></canvas>
@@ -281,6 +282,13 @@
             <select name="theme"><option value="ranch">Ranch</option><option value="dark">Dark</option></select></label>
           <label>Bible text
             <select name="bibleVersion"><option value="KJV">King James Version (KJV)</option><option value="WEB">World English Bible (WEB)</option></select></label>
+          <fieldset class="sound-set">
+            <legend>Sound</legend>
+            <label class="inline"><input type="checkbox" name="sound"> Sound effects and music</label>
+            <label>Volume<span class="range-row"><input type="range" name="volume" min="0" max="100" step="5"><output id="vol-out">70</output></span></label>
+            <label class="inline"><input type="checkbox" name="readAloud"> Read verses and story cards aloud</label>
+            <small id="no-voice" class="hidden">This device has no reading voice, so Read aloud is not available here.</small>
+          </fieldset>
           <label class="adult-only">Backup email<input name="backupEmail" type="email">
             <small>Used for password recovery if you lose access to your main email.</small></label>
           <button class="btn primary" type="submit">Save</button>
@@ -327,12 +335,14 @@
       <div class="story-kicker" id="modal-refs"></div>
       <h2 id="modal-title"></h2>
       <div id="modal-text" class="modal-text"></div>
+      <button class="read-btn" id="modal-read" type="button">🔊 Read aloud</button>
       <button class="btn primary" id="modal-ok" type="button">Continue</button>
     </div>
   </div>
 
   <footer class="foot">Biblical Civilization <span id="ver"></span></footer>
   <script src="/map.js"></script>
+  <script src="/sound.js"></script>
   <script src="/creation.js"></script>
   <script src="/app.js"></script>
 </body>
