@@ -426,3 +426,20 @@ a.ref { color: var(--accent); font-weight: 600; text-decoration: underline dotte
 .cr-dots button.on { background: #ffd879; border-color: #ffd879; }
 .lib-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
 .cr-dots button.later { margin-left: 8px; border-style: dashed; }
+
+/* ---------- sound buttons ---------- */
+.cr-top-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.cr-top-btns .cr-skip.on { background: #ffd879; color: #2b2210; border-color: #ffd879; }
+.cr-top-btns .hidden { display: none; }
+.sound-btn { font: inherit; min-width: 40px; min-height: 36px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); cursor: pointer; }
+.read-btn { font: inherit; padding: 6px 12px; min-height: 38px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); cursor: pointer; }
+.read-btn.on { background: var(--primary); color: var(--primary-text); border-color: var(--primary); }
+.range-row { display: flex; align-items: center; gap: 10px; }
+.range-row input[type=range] { flex: 1; }
+@media (max-width: 600px) { .cr-top-btns [data-cr=read] { font-size: 13px; } }
+fieldset.sound-set { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+fieldset.sound-set legend { font-weight: 700; padding: 0 4px; }
+#modal-read { margin: 4px 0 8px; }
+.hud .sound-btn { margin-left: 4px; }
+.reader-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.verses span.reading { background: rgba(255, 216, 121, .55); border-radius: 3px; }
