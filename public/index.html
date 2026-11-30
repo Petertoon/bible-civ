@@ -88,7 +88,7 @@
         </div>
         <ul id="story-tasks" class="story-tasks"></ul>
       </div>
-      <div class="card map-card">
+      <div class="card settle-card">
         <div class="map-head">
           <div>
             <h1 id="settle-name">Your Settlement</h1>
@@ -110,6 +110,23 @@
           </div>
           <button class="sound-btn" id="sound-btn" type="button" aria-label="Sound on or off">🔊</button>
         </div>
+        <nav class="viewbar" aria-label="Settlement views">
+          <div class="views" id="home-views">
+            <button type="button" data-hv="people">👪 People<span class="badge hidden" id="idle-badge"></span></button>
+            <button type="button" data-hv="map">🗺 Map</button>
+          </div>
+        </nav>
+      </div>
+
+      <!-- 👪 People: a card for each person, in a column for each place (like the Farm Game's equipment board) -->
+      <div class="card people-card" id="people-view">
+        <div class="counts" id="crew-counts"></div>
+        <div class="tool-tray" id="tool-tray"></div>
+        <div class="board" id="crew-board"></div>
+        <p class="muted board-help">Drag a person to a place (on a phone: press and hold, then drag), or use <b>Move to</b> on their card. Drag a tool onto a person to hand it over. Then pick their work on the card.</p>
+      </div>
+
+      <div class="card map-card" id="map-view">
         <div class="map-wrap">
           <canvas id="map" aria-label="Map of your river valley"></canvas>
           <div id="mist" class="mist-layer hidden" aria-hidden="true"></div>
@@ -149,7 +166,7 @@
       <div class="card two-col">
         <div>
           <h3>Work underway</h3>
-          <div id="work-list" class="work-list"><p class="muted">No one is working yet. Tap a tree or rock to gather, or pick a building below the map.</p></div>
+          <div id="work-list" class="work-list"><p class="muted">No one is working yet. Open 👪 People, move someone to a place and pick their work.</p></div>
         </div>
         <div>
           <h3>Recent events</h3>
