@@ -1,0 +1,157 @@
+/* style.css - Biblical Civilization
+   Two looks shared with your other programs: Ranch (green, tan, burgundy) and Dark.
+   If your theme handover has exact colors, swap them into the two blocks below. */
+
+:root, [data-theme="ranch"] {
+  --bg: #efe6d2;          /* tan */
+  --surface: #fbf7ee;
+  --surface-2: #f3ead6;
+  --text: #2b2418;
+  --muted: #6f6450;
+  --primary: #2f5d3a;     /* green */
+  --primary-text: #ffffff;
+  --accent: #7a1f2b;      /* burgundy */
+  --border: #d8cbb0;
+  --ok: #2f7a43;
+  --error: #9b2230;
+  --topbar: #2f5d3a;
+  --topbar-text: #f6efdf;
+}
+
+[data-theme="dark"] {
+  --bg: #121212;
+  --surface: #1d1d1d;
+  --surface-2: #262626;
+  --text: #ece7dc;
+  --muted: #a39b8c;
+  --primary: #c9a24a;     /* gold */
+  --primary-text: #1a1a1a;
+  --accent: #b23a48;      /* burgundy, lifted for dark */
+  --border: #343434;
+  --ok: #5fb376;
+  --error: #e0626f;
+  --topbar: #0b0b0b;
+  --topbar-text: #ece7dc;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.hidden { display: none !important; }
+
+/* top bar */
+.topbar {
+  background: var(--topbar);
+  color: var(--topbar-text);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  padding-top: max(10px, env(safe-area-inset-top));
+}
+.brand { display: flex; gap: 10px; align-items: center; }
+.brand-mark { font-size: 26px; color: var(--topbar-text); }
+.brand-name { font-weight: 700; font-size: 18px; }
+.brand-sub { font-size: 12px; opacity: .8; }
+.nav { display: flex; flex-wrap: wrap; gap: 4px; }
+.navbtn {
+  background: transparent; color: var(--topbar-text);
+  border: 1px solid transparent; border-radius: 8px;
+  padding: 8px 12px; font-size: 15px; cursor: pointer; min-height: 40px;
+}
+.navbtn:hover, .navbtn.active { border-color: var(--topbar-text); }
+
+/* layout */
+main { flex: 1; width: 100%; max-width: 760px; margin: 0 auto; padding: 16px; }
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 14px; padding: 18px; margin-bottom: 16px;
+}
+.card.narrow { max-width: 420px; margin: 24px auto; }
+h1 { margin: 0 0 6px; font-size: 26px; }
+h2 { margin: 0 0 10px; font-size: 21px; }
+h3 { margin: 0 0 10px; font-size: 18px; }
+.lead { color: var(--muted); margin-top: 0; }
+.note { color: var(--muted); font-size: 14px; margin: 0; }
+
+/* forms */
+.form { display: flex; flex-direction: column; gap: 12px; }
+label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 15px; }
+label small { font-weight: 400; color: var(--muted); }
+label.inline { flex-direction: row; align-items: center; gap: 6px; font-weight: 400; }
+input, select {
+  font: inherit; font-weight: 400; padding: 10px 12px; min-height: 44px;
+  border-radius: 10px; border: 1px solid var(--border);
+  background: var(--surface-2); color: var(--text);
+}
+input:focus, select:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
+fieldset.age { border: 1px solid var(--border); border-radius: 10px; display: flex; gap: 18px; padding: 8px 12px; }
+fieldset.age legend { font-weight: 600; padding: 0 4px; }
+
+.btn {
+  font: inherit; font-weight: 600; cursor: pointer;
+  padding: 10px 16px; min-height: 44px; border-radius: 10px;
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+}
+.btn.primary { background: var(--primary); color: var(--primary-text); border-color: var(--primary); }
+.btn.danger { color: var(--error); border-color: var(--error); background: transparent; }
+.btn.small { min-height: 34px; padding: 4px 10px; font-size: 14px; }
+.btn:disabled { opacity: .6; cursor: default; }
+.link { background: none; border: 0; color: var(--accent); cursor: pointer; font: inherit; padding: 4px; align-self: flex-start; }
+
+.tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+.tab {
+  flex: 1; font: inherit; font-weight: 600; padding: 10px; min-height: 44px; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--text);
+}
+.tab.active { background: var(--primary); color: var(--primary-text); border-color: var(--primary); }
+
+/* messages */
+.msg { border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; font-weight: 600; }
+.msg.ok { background: color-mix(in srgb, var(--ok) 15%, var(--surface)); color: var(--ok); border: 1px solid var(--ok); }
+.msg.error { background: color-mix(in srgb, var(--error) 12%, var(--surface)); color: var(--error); border: 1px solid var(--error); }
+
+/* home */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-top: 12px; }
+.stat { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 4px; }
+.stat span { color: var(--muted); font-size: 13px; }
+.stat strong { font-size: 20px; letter-spacing: .5px; }
+.stat .btn { align-self: flex-start; }
+.checklist { list-style: none; padding: 0; margin: 0; }
+.checklist li { padding: 6px 0 6px 28px; position: relative; border-bottom: 1px solid var(--border); }
+.checklist li:last-child { border-bottom: 0; }
+.checklist li::before { content: "○"; position: absolute; left: 4px; color: var(--muted); }
+.checklist li.done::before { content: "✔"; color: var(--ok); }
+
+/* family list */
+.list { display: flex; flex-direction: column; gap: 10px; }
+.child { border: 1px solid var(--border); border-radius: 12px; padding: 12px; background: var(--surface-2); }
+.child-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.child-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.muted { color: var(--muted); }
+
+.bigcode { font-size: 34px; font-weight: 800; letter-spacing: 6px; margin-top: 12px; color: var(--accent); }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin-top: 12px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; word-break: break-word; }
+
+.foot { text-align: center; color: var(--muted); font-size: 13px; padding: 14px; padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+
+@media (max-width: 520px) {
+  .topbar { padding: 8px 12px; }
+  .nav { width: 100%; justify-content: space-between; }
+  .navbtn { padding: 6px 8px; font-size: 14px; }
+  main { padding: 12px; }
+  .card { padding: 14px; }
+}
