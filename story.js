@@ -7,9 +7,22 @@
 // Labels used on people and notes:
 //   scripture       - named or described in the Bible
 //   tradition       - from an ancient writing that is not Scripture (here, the Book of Jubilees)
+//
+// Timing: Genesis gives Adam's age at Seth's birth (130) and at his death (930).
+// For the years between, the story follows the Book of Jubilees chapter 4
+// (R.H. Charles translation): Cain 64-70, Abel 71-77, Awan 78-84, Abel's death 99,
+// Seth 130, Azura 134-140 (years after creation).
 //   reconstruction  - the game's own best guess where Scripture is silent
 
 const YEAR_DAYS = 60;
+
+// Jump ahead until Adam is the given age.
+function toAdamAge(g, api, age) {
+  const adam = api.person(g, 'Adam');
+  const years = Math.max(0, age - (adam ? adam.age : age));
+  api.passYears(g, years);
+  return years;
+}
 
 const STAGES = [
   {
@@ -32,12 +45,14 @@ const STAGES = [
     refs: 'Genesis 4:1',
     text: [
       '“And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD.” (Genesis 4:1)',
-      'A child is on the way. Bring in your first harvest so the family has food for the year ahead.',
+      'Bring in your first harvest. Then the years pass: Genesis does not say when Cain was born, but the Book of Jubilees (not Scripture) puts it in years 64–70 after creation.',
     ],
     tasks: [
       { label: 'Reap your first harvest', check: (g) => g.stats.reaped >= 1 },
     ],
     done: (g, api) => {
+      const years = toAdamAge(g, api, 64);
+      if (years) api.log(g, `${years} years pass (timing from Jubilees 4:1).`);
       api.addPerson(g, { name: 'Cain', sex: 'm', age: 0, label: 'scripture', ref: 'Genesis 4:1', note: 'The first son of Adam and Eve.' });
       api.log(g, 'Cain, the first son, was born. Eve said, “I have gotten a man from the LORD.” (Genesis 4:1)');
     },
@@ -57,6 +72,8 @@ const STAGES = [
       { label: 'Grow the flock to 6 animals', check: (g) => g.flock.sheep + g.flock.goats >= 6, have: (g) => g.flock.sheep + g.flock.goats, need: 6 },
     ],
     done: (g, api) => {
+      const years = toAdamAge(g, api, 71);
+      if (years) api.log(g, `${years} years pass (timing from Jubilees 4:1).`);
       api.addPerson(g, { name: 'Abel', sex: 'm', age: 0, label: 'scripture', ref: 'Genesis 4:2', note: 'The second son of Adam and Eve.' });
       api.log(g, 'Abel was born, a brother for Cain. (Genesis 4:2)');
     },
@@ -65,15 +82,15 @@ const STAGES = [
     id: 'brothers',
     title: 'A keeper of sheep and a tiller of the ground',
     refs: 'Genesis 4:2; 5:4',
-    // When this chapter begins, years pass until Cain is grown.
+    // When this chapter begins, years pass until Adam is 96 (Cain about 32, Abel about 25).
     start: (g, api) => {
-      const cain = api.person(g, 'Cain');
-      const years = Math.max(0, 18 - (cain ? cain.age : 0));
-      api.passYears(g, years);
+      const years = toAdamAge(g, api, 96);
+      const adam = api.person(g, 'Adam');
       api.addPerson(g, {
-        name: 'Awan', sex: 'f', age: Math.max(0, years - 4), label: 'tradition', ref: 'Genesis 5:4',
-        note: 'Genesis 5:4 says Adam “begat sons and daughters” but does not name them. The name Awan comes from the Book of Jubilees (4:1), an ancient Jewish writing that is not Scripture.',
+        name: 'Awan', sex: 'f', age: Math.max(0, (adam ? adam.age : 96) - 78), label: 'tradition', ref: 'Genesis 5:4; Jubilees 4:1',
+        note: 'Genesis 5:4 says Adam “begat sons and daughters” but does not name them. The name Awan, and her birth in years 78–84, come from the Book of Jubilees (4:1), an ancient Jewish writing that is not Scripture.',
       });
+      const cain = api.person(g, 'Cain');
       const abel = api.person(g, 'Abel');
       if (cain) cain.role = 'Tiller of the ground';
       if (abel) abel.role = 'Keeper of sheep';
@@ -81,7 +98,7 @@ const STAGES = [
     },
     text: [
       '“And Abel was a keeper of sheep, but Cain was a tiller of the ground.” (Genesis 4:2)',
-      'Years have passed. Cain works the fields and Abel watches the flock. Adam and Eve also have a daughter: Scripture says Adam “begat sons and daughters” (Genesis 5:4). Grow the farm, grow the flock, and build an altar.',
+      'Years have passed. Cain works the fields and Abel watches the flock. Adam and Eve also have a daughter: Scripture says Adam “begat sons and daughters” (Genesis 5:4), and the Book of Jubilees (not Scripture) names her Awan. Grow the farm, grow the flock, and build an altar.',
     ],
     tasks: [
       { label: 'Have 3 fields', check: (g, f) => f(g, 'field') >= 3, have: (g, f) => f(g, 'field'), need: 3 },
@@ -101,9 +118,10 @@ const STAGES = [
       { label: 'Bring the offerings at the altar (5 grain and 1 sheep)', check: (g) => g.stats.offerings >= 1 },
     ],
     done: (g, api) => {
+      toAdamAge(g, api, 99); // Jubilees 4:2: the first year of the third jubilee
       api.removePerson(g, 'Abel', 'Abel was killed by his brother Cain. “The voice of thy brother’s blood crieth unto me from the ground.” (Genesis 4:8–10). “By faith Abel offered unto God a more excellent sacrifice than Cain” (Hebrews 11:4).');
       api.removePerson(g, 'Cain', 'Cain “went out from the presence of the LORD, and dwelt in the land of Nod, on the east of Eden.” (Genesis 4:16)');
-      api.log(g, 'Abel is gone, and Cain has gone away to the land of Nod. (Genesis 4:8–16)');
+      api.log(g, 'Abel is gone, and Cain has gone away to the land of Nod. (Genesis 4:8–16; the year 99 is from Jubilees 4:2)');
     },
     // A second story card shown after the offerings, in Scripture's own words.
     after: {
@@ -138,9 +156,10 @@ const STAGES = [
       { label: 'Have 2 family shelters', check: (g, f) => f(g, 'shelter') >= 2, have: (g, f) => f(g, 'shelter'), need: 2 },
     ],
     done: (g, api) => {
+      toAdamAge(g, api, 134);
       api.addPerson(g, {
-        name: 'Azura', sex: 'f', age: 0, label: 'tradition', ref: 'Genesis 5:4',
-        note: 'Genesis 5:4 says Adam “begat sons and daughters” but does not name them. The name Azura comes from the Book of Jubilees (4:8), an ancient Jewish writing that is not Scripture.',
+        name: 'Azura', sex: 'f', age: 0, label: 'tradition', ref: 'Genesis 5:4; Jubilees 4:8',
+        note: 'Genesis 5:4 says Adam “begat sons and daughters” but does not name them. The name Azura, and her birth in years 134–140, come from the Book of Jubilees (4:8), an ancient Jewish writing that is not Scripture.',
       });
       api.log(g, 'A daughter, Azura, was born to Adam and Eve.');
     },
