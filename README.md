@@ -1,8 +1,20 @@
-[README (27).md](https://github.com/user-attachments/files/35638887/README.27.md)
+[README (28).md](https://github.com/user-attachments/files/35639154/README.28.md)
 # Biblical Civilization (bible-civ)
 
 Learn Bible history and world history by building a community through the ages.
 Phase 1: **Genesis: The First Settlement**.
+
+## Version 0.7.0 — The Biblical Library
+
+- New **Library** page with six tabs: Scripture, People, Places, Timeline, Daily life, Challenges
+- Scripture: Genesis 1–5 in the KJV and the World English Bible (both public domain), with verse numbers; tap any reference anywhere in the Library to open that passage highlighted
+- Every entry is labeled: **Bible** (Scripture), **Tradition** (an ancient writing that is not Scripture — the Book of Jubilees, R.H. Charles translation), **History** (archaeology), or **Game** (the game's own picture)
+- Each entry has an Explore part and a Study deeper part
+- Entries are discovered as the story goes on; locked ones show 🔒
+- Timeline from Adam to Seth: what Scripture says beside what Jubilees adds
+- 21 search challenges (20 from Genesis, 1 from Jubilees, clearly labeled): look up the answer, get wood, stone or grain; right the first time = full reward + 10 knowledge points, after a wrong try = half + 5; answers are checked on the server
+- 📜 knowledge points shown at the top of the game
+- Story timing now follows Jubilees 4 where Genesis gives no years: Cain born year 64, Abel 71, Awan 78, Abel's death 99, Seth 130 (Genesis 5:3), Azura 134
 
 ## Version 0.6.0 — The Genesis story (Adam and Eve to Seth)
 
@@ -99,6 +111,9 @@ Each chapter opens with a story card (KJV quotes) and has tasks; finishing them 
 | `mapgen.js` | Makes each player's river valley map |
 | `game.js` | Game rules: clock, seasons, buildings, gathering, crops, flock, households |
 | `story.js` | The Genesis story chapters, story cards and tasks |
+| `learning.js` | The Library and search challenges |
+| `data/library.js` | Library entries, timeline and challenges (with source labels) |
+| `data/genesis.json` | Genesis 1–5, KJV and WEB (public domain) |
 | `public/index.html` | The screens |
 | `public/style.css` | Ranch and Dark looks; works on phone, tablet and PC |
 | `public/app.js` | Screen logic |
@@ -119,4 +134,4 @@ Web Service: build `npm install`, start `npm start`.
 
 ## Coming next
 
-Step 6: the Library and search challenges (Genesis chapters 1–4, KJV and WEB).
+Step 7: friends and visiting (friend codes, read-only visits, comparing discoveries).
