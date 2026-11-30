@@ -27,7 +27,7 @@ const createMapView = () => {
 
   let canvas, ctx, map, onSelect;
   let game = null, season = 'rainy';
-  let buildingAt = new Map(), jobAt = new Map(), herdAt = new Map();
+  let buildingAt = new Map(), jobAt = new Map(), herdAt = new Map(), peopleAt = new Map();
   let lived = new Set(); // shelters with a family living in them
   let placing = null; // function (x, y) -> true if the chosen building can go there
   let zoom = 1, offX = 0, offY = 0, dpr = 1, cw = 0, ch = 0;
@@ -222,6 +222,37 @@ const createMapView = () => {
     list.forEach((kind, k) => drawAnimal(kind, px + spots[k][0] * zoom, top + spots[k][1] * zoom - 4 * zoom));
   }
 
+  // A person (or a household) standing on a tile, with their name when zoomed in.
+  function drawPeople(list, px, top) {
+    const z = Math.max(zoom, 0.7);
+    list.forEach((p, k) => {
+      const x = px + (k - (list.length - 1) / 2) * 11 * z + 8 * z, y = top - 2 * z;
+      const s = p.young ? 0.8 : 1;
+      if (p.kind === 'team') { // a household: three small figures
+        for (let i = -1; i <= 1; i++) figure(x + i * 4 * z, y + Math.abs(i) * z, 0.75 * s, i ? '#9a7b55' : '#7a5a3a');
+      } else figure(x, y, s, p.sex === 'f' ? '#a06a8a' : '#5f7a9a');
+      if (zoom >= 0.9) {
+        ctx.font = `${Math.round(9 * z)}px system-ui, sans-serif`; ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(0,0,0,.55)';
+        const label = p.kind === 'team' ? p.name.replace(/^House of /, '') : p.name;
+        const tw = ctx.measureText(label).width;
+        ctx.fillRect(x - tw / 2 - 2, y - 27 * z, tw + 4, 11 * z);
+        ctx.fillStyle = p.working ? '#d9f99d' : '#fde68a';
+        ctx.fillText(label, x, y - 18.5 * z);
+        ctx.textAlign = 'start';
+      }
+    });
+  }
+  function figure(x, y, s, robe) {
+    const z = Math.max(zoom, 0.7) * s;
+    ctx.fillStyle = 'rgba(0,0,0,.25)';
+    ctx.beginPath(); ctx.ellipse(x, y + 1 * z, 4 * z, 1.6 * z, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = robe;
+    ctx.beginPath(); ctx.moveTo(x - 3.2 * z, y); ctx.lineTo(x - 2 * z, y - 9 * z); ctx.lineTo(x + 2 * z, y - 9 * z); ctx.lineTo(x + 3.2 * z, y); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#c79a72';
+    ctx.beginPath(); ctx.arc(x, y - 11 * z, 2.3 * z, 0, Math.PI * 2); ctx.fill();
+  }
+
   function drawBuilding(type, px, top, w, h, b) {
     const z = zoom;
     if (type === 'field') { drawField(b, px, top, w, h); return; }
@@ -335,6 +366,7 @@ const createMapView = () => {
           ctx.globalAlpha = 1;
         } else if (f && f !== '.') drawFeature(f, tile.px, tile.top, tile.w, tile.h);
         if (herdAt.has(i)) drawHerd(herdAt.get(i), tile.px, tile.top);
+        if (peopleAt.has(i)) drawPeople(peopleAt.get(i), tile.px, tile.top);
         if (job) bar(tile.px, tile.top, job.progress);
         if (selected && selected.x === x && selected.y === y) {
           ctx.strokeStyle = '#f2c14e';
@@ -530,6 +562,16 @@ const createMapView = () => {
     redraw();
   }
 
+  function setPeople(list) {
+    peopleAt = new Map();
+    if (map) for (const p of list || []) {
+      const i = idx(p.x, p.y);
+      if (!peopleAt.has(i)) peopleAt.set(i, []);
+      peopleAt.get(i).push(p);
+    }
+    redraw();
+  }
+
   function setPlacing(fn) {
     placing = fn;
     redraw();
@@ -544,6 +586,7 @@ const createMapView = () => {
     mount,
     setGame,
     setPlacing,
+    setPeople,
     clearSelection,
     describe: (x, y) => describe(x, y),
     get map() { return map; },
