@@ -4,6 +4,8 @@
 const lib = require('./data/library');
 const story = require('./story');
 const bible = require('./data/genesis.json');
+const ethiopian = require('./data/ethiopian.json');
+const ETH_BOOKS = ['jubilees', 'enoch'];
 
 // Index of the chapter the player has reached (games without the story see everything).
 function reached(game) {
@@ -76,7 +78,22 @@ function answer(game, id, choice) {
   return { correct: true, reward, points, ref: c.ref };
 }
 
-function chapter(version, n) {
+// Books of the Ethiopian Orthodox Bible that KJV and WEB do not have.
+function ethChapter(book, n) {
+  const key = ETH_BOOKS.includes(book) ? book : 'jubilees';
+  const b = ethiopian[key];
+  const verses = b.chapters[String(n)];
+  if (!verses) return null;
+  return {
+    version: 'ETH', bookKey: key, book: b.name, chapter: Number(n), verses,
+    chapters: Object.keys(b.chapters).map(Number),
+    books: ETH_BOOKS.map((k) => ({ key: k, name: ethiopian[k].name })),
+    name: 'R. H. Charles translation (public domain)',
+  };
+}
+
+function chapter(version, n, book) {
+  if (version === 'ETH') return ethChapter(book, n);
   const v = bible[version] || bible.KJV;
   const verses = v.chapters[String(n)];
   if (!verses) return null;
