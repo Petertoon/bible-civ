@@ -5,6 +5,7 @@
 // Step 3: game clock and seasons, buildings, gathering wood and stone.
 // Step 4: barley and wheat fields, sheep and goats.
 // Step 5: households and families.
+// Genesis story chapters: Adam and Eve, Cain and Abel, Seth (story.js).
 
 const express = require('express');
 const session = require('express-session');
@@ -17,7 +18,7 @@ const { pool, init } = require('./db');
 const { generate } = require('./mapgen');
 const game = require('./game');
 
-const VERSION = '0.5.0';
+const VERSION = '0.6.0';
 const PORT = process.env.PORT || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
@@ -415,7 +416,12 @@ function publicSettlement(s) {
 function publicGame(g, map) {
   if (!g) return null;
   const { lastTick, nextId, ...rest } = g;
-  return { ...rest, calendar: game.calendar(g.day, g.climate), status: map ? game.flockStatus(g, map) : null };
+  return {
+    ...rest,
+    calendar: game.calendar(g.day, g.climate),
+    status: map ? game.flockStatus(g, map) : null,
+    storyTasks: map ? game.storyTasks(g, map) : null,
+  };
 }
 
 async function createSettlement(uid) {
@@ -465,6 +471,13 @@ app.get('/api/settlement', requireLogin, wrap(async (req, res) => {
   res.json({ settlement: publicSettlement(row), rules: game.rules() });
 }));
 
+// Start over: a new valley and a new game from the beginning of the story.
+app.post('/api/settlement/reset', requireLogin, wrap(async (req, res) => {
+  await pool.query('DELETE FROM settlements WHERE user_id=$1', [req.session.userId]);
+  await createSettlement(req.session.userId);
+  res.json({ ok: true });
+}));
+
 app.post('/api/settlement/name', requireLogin, wrap(async (req, res) => {
   const name = clean(req.body.name, 40);
   if (!name) return res.status(400).json({ error: 'Enter a name for your settlement.' });
@@ -484,6 +497,7 @@ function gameRoute(action) {
     const { row, result } = await withSettlement(req.session.userId, (data) => {
       const mapChanged = game.advance(data.game, data.map);
       error = action ? action(data, req.body || {}) : null;
+      game.checkStory(data.game, data.map);
       return { mapChanged };
     });
     const g = publicGame(row.data.game, row.data.map);
@@ -504,6 +518,8 @@ app.post('/api/game/build', requireLogin, gameRoute((d, b) => game.build(d.game,
 app.post('/api/game/gather', requireLogin, gameRoute((d, b) => game.gather(d.game, d.map, num(b.x), num(b.y))));
 app.post('/api/game/field', requireLogin, gameRoute((d, b) => game.fieldWork(d.game, d.map, num(b.x), num(b.y), String(b.work || ''), String(b.crop || ''))));
 app.post('/api/game/shear', requireLogin, gameRoute((d, b) => game.shear(d.game, num(b.x), num(b.y))));
+app.post('/api/game/offer', requireLogin, gameRoute((d, b) => game.offer(d.game, d.map, num(b.x), num(b.y))));
+app.post('/api/game/story-seen', requireLogin, gameRoute((d) => game.storySeen(d.game)));
 app.post('/api/game/remove', requireLogin, gameRoute((d, b) => game.remove(d.game, num(b.x), num(b.y))));
 
 // ---------- errors and start ----------
