@@ -1,6 +1,7 @@
 // server.js - Biblical Civilization (bible-civ)
 // Step 1: accounts, login, parent/child accounts, settings, password reset,
-// and one-time support access codes.
+//         and one-time support access codes.
+// Step 2: each player's river valley map.
 
 const express = require('express');
 const session = require('express-session');
@@ -10,8 +11,9 @@ const crypto = require('crypto');
 const path = require('path');
 const nodemailer = require('nodemailer');
 const { pool, init } = require('./db');
+const { generate } = require('./mapgen');
 
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 const PORT = process.env.PORT || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
@@ -390,6 +392,47 @@ app.post('/api/admin/temp-password', requireLogin, wrap(requireAdmin), wrap(asyn
   const temp = crypto.randomBytes(5).toString('hex');
   await pool.query('UPDATE users SET password_hash=$1 WHERE id=$2', [await bcrypt.hash(temp, 10), target.id]);
   res.json({ tempPassword: temp });
+}));
+
+// ---------- settlement (Step 2: the river valley map) ----------
+
+function publicSettlement(s) {
+  return {
+    id: s.id,
+    name: s.name,
+    era: s.era,
+    saveVersion: s.save_version,
+    map: s.data.map,
+    updatedAt: s.updated_at,
+  };
+}
+
+// Returns the player's settlement, making it (and its map) the first time.
+app.get('/api/settlement', requireLogin, wrap(async (req, res) => {
+  const uid = req.session.userId;
+  let r = await pool.query('SELECT * FROM settlements WHERE user_id=$1', [uid]);
+  if (!r.rowCount) {
+    const u = await getUser(uid);
+    const data = { map: generate(crypto.randomInt(1, 2 ** 31)) };
+    r = await pool.query(
+      `INSERT INTO settlements (user_id, name, data) VALUES ($1,$2,$3)
+       ON CONFLICT (user_id) DO NOTHING RETURNING *`,
+      [uid, `${u.display_name}'s Settlement`.slice(0, 40), data]
+    );
+    if (!r.rowCount) r = await pool.query('SELECT * FROM settlements WHERE user_id=$1', [uid]);
+  }
+  res.json({ settlement: publicSettlement(r.rows[0]) });
+}));
+
+app.post('/api/settlement/name', requireLogin, wrap(async (req, res) => {
+  const name = clean(req.body.name, 40);
+  if (!name) return res.status(400).json({ error: 'Enter a name for your settlement.' });
+  const r = await pool.query(
+    'UPDATE settlements SET name=$1, updated_at=now() WHERE user_id=$2 RETURNING *',
+    [name, req.session.userId]
+  );
+  if (!r.rowCount) return res.status(404).json({ error: 'Settlement not found.' });
+  res.json({ settlement: publicSettlement(r.rows[0]) });
 }));
 
 // ---------- errors and start ----------
