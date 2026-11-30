@@ -2,6 +2,7 @@
 // Step 1: accounts.  Step 2: the river valley map.
 // Step 3: clock and seasons, gathering, buildings.
 // Step 4: barley and wheat fields, sheep and goats.
+// Step 5: households and families.
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -243,19 +244,22 @@ function renderHud() {
   const dur = g.speed ? `${rules.dayMs / g.speed / 1000}s` : '';
   if (dur && mist.style.animationDuration !== dur) mist.style.animationDuration = dur;
   const r = g.resources, f = g.flock || { sheep: 0, goats: 0 };
-  const chip = (title, label, value) => `<span class="res" title="${title}">${label} <b>${value}</b></span>`;
+  const chip = (title, label, value, alert) => `<span class="res ${alert ? 'alert' : ''}" title="${title}">${label} <b>${value}</b></span>`;
+  const st = g.status || {};
   $('#hud-res').innerHTML = [
-    chip('Wood', '🪵', r.wood || 0),
-    chip('Stone', '🪨', r.stone || 0),
-    chip('Barley', 'Barley', r.barley || 0),
-    chip('Wheat', 'Wheat', r.wheat || 0),
+    chip(st.hungry ? 'People (hungry!)' : 'People', st.hungry ? '⚠️👪' : '👪', st.people || 0, st.hungry),
+    chip('Wood', '🪵', Math.floor(r.wood || 0)),
+    chip('Stone', '🪨', Math.floor(r.stone || 0)),
+    chip('Barley', 'Barley', Math.floor(r.barley || 0)),
+    chip('Wheat', 'Wheat', Math.floor(r.wheat || 0)),
     chip('Milk', '🥛', Math.floor(r.milk || 0)),
-    chip('Wool', '🧶', r.wool || 0),
+    chip('Wool', '🧶', Math.floor(r.wool || 0)),
     chip('Sheep', '🐑', f.sheep),
     chip('Goats', '🐐', f.goats),
     chip('Workers busy / total', '👷', `${Math.min(g.jobs.length, g.workers)}/${g.workers}`),
   ].join('');
   renderFarm();
+  renderPeople();
   $$('.spd').forEach((b) => b.classList.toggle('active', Number(b.dataset.speed) === g.speed));
 }
 
@@ -280,6 +284,33 @@ function sowingText() {
     return rules.lateSowMonths.includes(c.monthIndex) ? 'Late sowing now (a smaller harvest)' : 'Sowing time now';
   }
   return `Sowing time begins in ${daysUntilMonth(rules.sowMonths[0])} days`;
+}
+
+function renderPeople() {
+  const g = gameState, st = g.status;
+  if (!g.households) return;
+  const homeName = (h) => {
+    if (h.home === 'camp') return 'Lives in the tent at the camp. Build a family shelter for a real home.';
+    const b = g.buildings.find((x) => x.id === h.home);
+    return b ? `Lives in a family shelter (spot ${b.x + 1}, ${b.y + 1})` : 'Home';
+  };
+  const grown = rules.grownAge;
+  const cards = g.households.map((h) => `
+    <div class="house">
+      <h4>${esc(h.name)}</h4>
+      <div class="home">${esc(homeName(h))}</div>
+      <ul>${h.members.slice().sort((a, b) => b.age - a.age).map((m) => `
+        <li><span>${esc(m.name)}, ${m.age}</span>
+          <span class="tag ${m.age >= grown ? 'work' : ''}">${m.age >= grown ? (m.parent ? 'parent · works' : 'works') : 'child'}</span></li>`).join('')}
+      </ul>
+    </div>`).join('');
+  const days = st.eatPerDay ? Math.floor((Math.max(0, st.grain - st.seedReserve) + (g.resources.milk || 0) * rules.milkFood) / st.eatPerDay) : 0;
+  const note = `${st.people} people, ${st.adults} working. They eat about ${st.eatPerDay.toFixed(1)} food a day: milk first, then barley, then wheat. ` +
+    `${st.seedReserve} grain is kept back as seed for your fields. Food on hand lasts about ${days} days. ` +
+    (st.freeShelters ? `There is an empty shelter: after the harvest, a grown child may marry and move in.` :
+      `Build another family shelter so a grown child can marry and start a household.`) +
+    ` Children grow up and start working at ${grown}.`;
+  $('#households').innerHTML = cards + `<div class="people-note">${st.hungry ? '<strong style="color:var(--error)">Your people are hungry! Work goes at half speed.</strong> ' : ''}${esc(note)}</div>`;
 }
 
 function renderFarm() {
@@ -408,7 +439,8 @@ function showTile(t) {
   if (t.building && t.building.done && t.building.type === 'pen') return showPen(t, where);
   if (t.building) {
     const b = rules.buildings[t.building.type];
-    const status = t.building.done ? 'Finished' : `Being built: ${Math.floor((t.job ? t.job.progress : 0) * 100)}%`;
+    const family = (gameState.households || []).find((h) => h.home === t.building.id);
+    const status = family ? `Home of the ${family.name}` : t.building.done ? 'Finished' : `Being built: ${Math.floor((t.job ? t.job.progress : 0) * 100)}%`;
     box.innerHTML = `<strong>${esc(b.name)}</strong><span>${esc(b.note)}</span><span class="muted">${status} · on ${esc(t.terrain.toLowerCase())}</span>${where}`;
     actions.innerHTML = t.building.done
       ? `<button class="btn small danger" data-act="remove" type="button">Take down (half the materials back)</button>`
