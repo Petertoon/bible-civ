@@ -1,8 +1,20 @@
-[README (20).md](https://github.com/user-attachments/files/35630717/README.20.md)
+[README (21).md](https://github.com/user-attachments/files/35633455/README.21.md)
 # Biblical Civilization (bible-civ)
 
 Learn Bible history and world history by building a community through the ages.
 Phase 1: **Genesis: The First Settlement**.
+
+## Version 0.3.0 — Step 3: buildings, gathering, the clock
+
+- Game clock: 1 game day = 10 seconds at 1×; speeds pause, 1×, 2×, 4×
+- The clock only runs while the game is open (the server keeps time, so it can't be cheated)
+- Calendar months follow the Gezer Calendar (ancient Israel, about the 10th century BC); rainy and dry seasons, and the land turns golden in the dry season
+- 4 family workers (replaced by real households in Step 5); extra jobs wait their turn
+- Gather: cut trees (+5 wood, 2 days), clear brush (+1 wood, 1 day), quarry rocks (+4 stone, 3 days); olive trees are kept for fruit
+- Build: family shelter, field, sheep and goat pen, well, storehouse, altar; each has a cost, build time and allowed ground
+- While placing, spots where the building can't go are darkened
+- Stop work anytime; unfinished buildings give all materials back, finished ones half
+- Work underway list and recent events log
 
 ## Version 0.2.0 — Step 2: the river valley map
 
@@ -32,6 +44,7 @@ Phase 1: **Genesis: The First Settlement**.
 | `server.js` | The server and all account routes |
 | `db.js` | Database connection; creates the tables on first start |
 | `mapgen.js` | Makes each player's river valley map |
+| `game.js` | Game rules: clock, seasons, buildings, gathering |
 | `public/index.html` | The screens |
 | `public/style.css` | Ranch and Dark looks; works on phone, tablet and PC |
 | `public/app.js` | Screen logic |
@@ -52,4 +65,4 @@ Web Service: build `npm install`, start `npm start`.
 
 ## Coming next
 
-Step 3: buildings, wood and stone, and the game clock.
+Step 4: wheat and barley in the fields, sheep and goats in the pens.
