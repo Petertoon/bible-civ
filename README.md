@@ -1,8 +1,20 @@
-[README (33).md](https://github.com/user-attachments/files/35645189/README.33.md)
+[README (34).md](https://github.com/user-attachments/files/35645327/README.34.md)
 # Biblical Civilization (bible-civ)
 
 Learn Bible history and world history by building a community through the ages.
 Phase 1: **Genesis: The First Settlement**.
+
+## Version 0.10.0 — 👪 People cards (the Farm Game way)
+
+- Home now has two views (remembered per browser): **👪 People** and **🗺 Map**. The settlement name, date, supplies and speed sit above both.
+- **👪 People** is a board like the Farm Game's 🚜 Equipment: a column for each place (🏕 Camp, 🌲 Woods, 🪨 Stony ground, each field, each pen, each building site) and a card for each person. Adam's family each have their own card; every later household (like the House of Tavor) shares one card that works as a team.
+- **Move** a card by dragging it to a column (on a phone: press and hold, then drag), or with **📍 Move to** on the card.
+- **Tools** take the place of the Farm Game's implements: 🪓 stone axe (cutting wood), ⛏ digging stick (plowing), 🌙 flint sickle (reaping and shearing), 🦯 shepherd's staff (keeping the flock). Drag a tool from **🧰 Tools at the camp** onto a person, or use **🔗 Take**; ✕ puts it back. One tool each; handing over a second swaps them. Make more tools at the camp (wood and stone).
+- **Work is chosen on the card**, from what can be done at that place with that tool: cut wood or clear brush (keeps going tree after tree until you stop it), quarry stone, build, plow, sow barley or wheat, reap, shear, keep the flock (more milk and lambs), make tools. ▶ starts it; ✕ Stop stops it. Each card does one job at a time; children help from age 8 at half pace; a household card works as fast as its working members together.
+- **Field, pen and tile panels on the map have no work buttons** (like the Farm Game): they show the cards of the people there, and **Send here** buttons for everyone else. Placing new buildings is still done from the map.
+- People are drawn on the map where they are, with their names when zoomed in.
+- In the story, Abel gets a shepherd's staff and Cain a digging stick when they grow up (Genesis 4:2).
+- Saved games are updated automatically: everyone gets a card, three tools are handed out, and work already underway is given to free people.
 
 ## Version 0.9.0 — Sound and reading aloud
 
