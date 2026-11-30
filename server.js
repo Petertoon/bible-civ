@@ -4,6 +4,7 @@
 // Step 2: each player's river valley map.
 // Step 3: game clock and seasons, buildings, gathering wood and stone.
 // Step 4: barley and wheat fields, sheep and goats.
+// Step 5: households and families.
 
 const express = require('express');
 const session = require('express-session');
@@ -16,7 +17,7 @@ const { pool, init } = require('./db');
 const { generate } = require('./mapgen');
 const game = require('./game');
 
-const VERSION = '0.4.1';
+const VERSION = '0.5.0';
 const PORT = process.env.PORT || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
