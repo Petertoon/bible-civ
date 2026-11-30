@@ -26,6 +26,7 @@ const MapView = (() => {
   let canvas, ctx, map, onSelect;
   let game = null, season = 'rainy';
   let buildingAt = new Map(), jobAt = new Map(), herdAt = new Map();
+  let lived = new Set(); // shelters with a family living in them
   let placing = null; // function (x, y) -> true if the chosen building can go there
   let zoom = 1, offX = 0, offY = 0, dpr = 1, cw = 0, ch = 0;
   let selected = null;
@@ -226,6 +227,13 @@ const MapView = (() => {
       box(px, top, 0.62, 12, '#b89a6a', '#8f7a52');
       ctx.fillStyle = '#4a3523';
       ctx.fillRect(px + 4 * z, top + 1 * z - 9 * z, 4 * z, 7 * z);
+      if (b && lived.has(b.id)) {
+        // cooking-fire smoke from a home where a family lives
+        ctx.fillStyle = 'rgba(235,235,235,0.75)';
+        for (const [dx, dy, r] of [[-3, -24, 3], [-1, -30, 4], [2, -37, 5]]) {
+          ctx.beginPath(); ctx.arc(px + dx * z, top + dy * z, r * z, 0, Math.PI * 2); ctx.fill();
+        }
+      }
     } else if (type === 'pen') {
       ctx.strokeStyle = '#6b4a2b';
       ctx.lineWidth = Math.max(1.5, 2 * z);
@@ -495,6 +503,7 @@ const MapView = (() => {
     if (g && map) {
       for (const b of g.buildings) buildingAt.set(idx(b.x, b.y), b);
       for (const j of g.jobs) jobAt.set(idx(j.x, j.y), j);
+      lived = new Set((g.households || []).map((h) => h.home).filter((h) => h !== 'camp'));
       // Show a few animals at each finished pen; the rest graze by the camp.
       herdAt = new Map();
       if (g.flock) {
