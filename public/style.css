@@ -152,7 +152,9 @@ fieldset.age legend { font-weight: 600; padding: 0 4px; }
 
 @media (max-width: 520px) {
   .topbar { padding: 8px 12px; }
-  .nav { width: 100%; justify-content: space-between; }
+  .nav { width: 100%; flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; scrollbar-width: none; }
+  .nav::-webkit-scrollbar { display: none; }
+  .navbtn { flex: 0 0 auto; }
   .navbtn { padding: 6px 8px; font-size: 14px; }
   main { padding: 12px; }
   .card { padding: 14px; }
@@ -302,3 +304,52 @@ main { max-width: 1100px; }
 .house li + .person-note { margin-top: -2px; }
 .remembered { margin-top: 8px; font-size: 13px; color: var(--muted); }
 .remembered b { color: var(--text); }
+
+/* ---------- Biblical Library ---------- */
+.lib-tabs { display: flex; gap: 6px; overflow-x: auto; margin: 12px 0 8px; padding-bottom: 2px; }
+.lib-tab { flex: 0 0 auto; font: inherit; font-weight: 600; padding: 8px 14px; min-height: 40px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text); cursor: pointer; }
+.lib-tab.active { background: var(--primary); color: var(--primary-text); border-color: var(--primary); }
+.labels-key { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.tag.history { color: #2f6f9f; border-color: #2f6f9f; }
+.tag.game { border-style: dotted; }
+.lib-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.entry { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+.entry.locked { opacity: .6; border-style: dashed; display: flex; align-items: center; justify-content: center; min-height: 90px; color: var(--muted); }
+.entry h3 { margin: 4px 0 2px; }
+.entry .refs { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+.entry p { margin: 0 0 8px; line-height: 1.55; }
+.entry details summary { cursor: pointer; font-weight: 600; color: var(--accent); padding: 4px 0; }
+.reader { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+.reader-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.chap-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.chap-btns button, .ver-btns button { font: inherit; padding: 6px 12px; min-height: 38px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); cursor: pointer; }
+.chap-btns button.active, .ver-btns button.active { background: var(--primary); color: var(--primary-text); border-color: var(--primary); }
+.ver-btns { display: flex; gap: 4px; }
+.verses { font-family: Georgia, "Times New Roman", serif; font-size: 18px; line-height: 1.75; }
+.verses sup { font-family: system-ui, sans-serif; font-size: 11px; color: var(--accent); font-weight: 700; margin: 0 3px 0 6px; }
+.verses .hl { background: color-mix(in srgb, #f2c14e 35%, transparent); border-radius: 3px; }
+.reader .src { font-size: 12px; color: var(--muted); margin-top: 10px; }
+.tl { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--surface); border-radius: 14px; overflow: hidden; }
+.tl th, .tl td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.tl th { background: var(--surface-2); font-size: 13px; }
+.tl td.yr { font-weight: 700; white-space: nowrap; }
+.tl tr.locked td { color: var(--muted); font-style: italic; }
+.chal { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+.chal.solved { border-color: var(--ok); }
+.chal .q { font-weight: 600; margin: 4px 0 8px; }
+.chal .choices { display: flex; flex-direction: column; gap: 6px; }
+.chal .choices button { text-align: left; font: inherit; padding: 9px 12px; min-height: 42px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); cursor: pointer; }
+.chal .choices button:hover { border-color: var(--primary); }
+.chal .result { margin-top: 8px; font-size: 14px; }
+.chal .result.bad { color: var(--error); }
+.chal .result.good { color: var(--ok); font-weight: 600; }
+.chal .look { font-size: 13px; }
+.tl td .jub { display: none; font-size: 12px; color: var(--muted); }
+@media (max-width: 520px) {
+  .verses { font-size: 17px; }
+  .tl { font-size: 13px; }
+  .tl th:nth-child(4), .tl td:nth-child(4) { display: none; } /* Jubilees column folds into the Scripture one */
+  .tl td .jub { display: block; }
+}
+a.ref { color: var(--accent); font-weight: 600; text-decoration: underline dotted; }
