@@ -17,6 +17,7 @@
     </div>
     <nav id="nav" class="nav hidden">
       <button data-view="home" class="navbtn">Home</button>
+      <button data-view="library" class="navbtn">Library</button>
       <button data-view="family" class="navbtn" id="nav-family">Family</button>
       <button data-view="settings" class="navbtn">Settings</button>
       <button data-view="admin" class="navbtn hidden" id="nav-admin">Admin</button>
@@ -169,10 +170,37 @@
           <li class="done">Buildings, wood and stone, seasons</li>
           <li class="done">Wheat, barley, sheep and goats</li>
           <li class="done">Households and families</li>
-          <li>The Library and search challenges</li>
+          <li class="done">The Library and search challenges</li>
           <li>Friends and visiting</li>
         </ul>
       </div>
+    </section>
+
+    <!-- Library -->
+    <section id="view-library" class="view hidden">
+      <div class="card">
+        <div class="lib-head">
+          <div>
+            <h2>The Biblical Library</h2>
+            <div class="muted" id="lib-progress"></div>
+          </div>
+        </div>
+        <div class="lib-tabs" role="tablist">
+          <button class="lib-tab active" data-tab="scripture">Scripture</button>
+          <button class="lib-tab" data-tab="people">People</button>
+          <button class="lib-tab" data-tab="places">Places</button>
+          <button class="lib-tab" data-tab="timeline">Timeline</button>
+          <button class="lib-tab" data-tab="life">Daily life</button>
+          <button class="lib-tab" data-tab="challenges">Challenges</button>
+        </div>
+        <div class="labels-key">
+          <span class="tag scripture">Bible</span> what Scripture says
+          <span class="tag tradition">Tradition</span> an ancient writing that is not Scripture
+          <span class="tag history">History</span> archaeology and records
+          <span class="tag game">Game</span> the game’s own picture
+        </div>
+      </div>
+      <div id="lib-body"></div>
     </section>
 
     <!-- Family -->
