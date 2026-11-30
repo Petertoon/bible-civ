@@ -1,8 +1,27 @@
-[README (26).md](https://github.com/user-attachments/files/35638424/README.26.md)
+[README (27).md](https://github.com/user-attachments/files/35638887/README.27.md)
 # Biblical Civilization (bible-civ)
 
 Learn Bible history and world history by building a community through the ages.
 Phase 1: **Genesis: The First Settlement**.
+
+## Version 0.6.0 — The Genesis story (Adam and Eve to Seth)
+
+New games begin with Adam and Eve east of Eden and follow Genesis 3–5 as story chapters.
+Each chapter opens with a story card (KJV quotes) and has tasks; finishing them moves the story on.
+
+1. East of Eden (Gen 3:17–24): build a shelter, gather 10 wood, sow a field
+2. The first son (Gen 4:1): reap the first harvest, and Cain is born
+3. His brother Abel (Gen 4:2): a second harvest, 20 grain, a pen, 6 animals; Abel is born
+4. A keeper of sheep and a tiller of the ground (Gen 4:2; 5:4): years pass until Cain is grown; a daughter, Awan; 3 fields, 12 animals, an altar
+5. The offerings (Gen 4:3–16): bring offerings at the altar; the story of Cain and Abel is told in Scripture's words (nothing shown on the map); Abel is remembered, Cain goes to the land of Nod
+6. Another seed (Gen 4:25; 5:3): years pass until Adam is 130; Seth is born; build a second shelter; a daughter, Azura
+7. Sons and daughters (Gen 5:4): the House of Tavor, a made-up family of Adam's descendants, joins; normal play continues
+
+- "Years pass" jumps keep the Bible's timeline: everyone ages, the flock grows
+- People are labeled: Bible, name from tradition (Awan and Azura, from the Book of Jubilees, not Scripture), or game family
+- Story births follow the chapters; chance births and weddings only happen in the made-up families
+- Settings → Start over: a new valley from the beginning of the story
+- Games saved before this version keep playing without the story (use Start over to play it)
 
 ## Version 0.5.0 — Step 5: households and families
 
@@ -78,7 +97,8 @@ Phase 1: **Genesis: The First Settlement**.
 | `server.js` | The server and all account routes |
 | `db.js` | Database connection; creates the tables on first start |
 | `mapgen.js` | Makes each player's river valley map |
-| `game.js` | Game rules: clock, seasons, buildings, gathering, crops, flock |
+| `game.js` | Game rules: clock, seasons, buildings, gathering, crops, flock, households |
+| `story.js` | The Genesis story chapters, story cards and tasks |
 | `public/index.html` | The screens |
 | `public/style.css` | Ranch and Dark looks; works on phone, tablet and PC |
 | `public/app.js` | Screen logic |
