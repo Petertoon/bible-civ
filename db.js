@@ -82,6 +82,8 @@ CREATE TABLE IF NOT EXISTS friendships (
 
 async function init() {
   await pool.query(SCHEMA);
+  // Added in 0.9.0: per-player sound settings { sound, volume, readAloud }.
+  await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS prefs JSONB NOT NULL DEFAULT '{}'::jsonb");
   // Whoever signs up with ADMIN_EMAIL is the admin.
   if (process.env.ADMIN_EMAIL) {
     await pool.query(
