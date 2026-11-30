@@ -1,4 +1,5 @@
-// map.js - draws a player's river valley in the tilted 2.5D (isometric) view.
+// map.js - draws a player's river valley in the tilted 2.5D (isometric) view,
+// with buildings, work in progress, and dry-season colors.
 // Pan: drag with mouse or one finger.  Zoom: mouse wheel, pinch, or the + / - buttons.
 // Tap or click a tile to see what's there.
 
@@ -23,6 +24,9 @@ const MapView = (() => {
   };
 
   let canvas, ctx, map, onSelect;
+  let game = null, season = 'rainy';
+  let buildingAt = new Map(), jobAt = new Map();
+  let placing = null; // function (x, y) -> true if the chosen building can go there
   let zoom = 1, offX = 0, offY = 0, dpr = 1, cw = 0, ch = 0;
   let selected = null;
   let centered = false;
@@ -59,6 +63,13 @@ const MapView = (() => {
     const r = f(n >> 16), g = f((n >> 8) & 255), b = f(n & 255);
     return `rgb(${r},${g},${b})`;
   }
+
+  function mix(hexA, hexB, a) {
+    const p = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+    const A = p(hexA), B = p(hexB);
+    return '#' + A.map((v, k) => Math.round(v * (1 - a) + B[k] * a).toString(16).padStart(2, '0')).join('');
+  }
+  const DRY = { G: 0.45, F: 0.3, H: 0.35, B: 0.25 };
 
   // Small, repeatable variation so the ground isn't flat color.
   const jitter = (x, y) => {
@@ -98,8 +109,9 @@ const MapView = (() => {
       ctx.lineTo(px, py + h / 2); ctx.lineTo(px + w / 2, py); ctx.closePath(); ctx.fill();
     }
 
+    const base = season === 'dry' && DRY[t] ? mix(info.top, '#c8ae6e', DRY[t]) : info.top;
     diamond(px, top, w + 0.6, h + 0.6);
-    ctx.fillStyle = shade(info.top, jitter(x, y));
+    ctx.fillStyle = shade(base, jitter(x, y));
     ctx.fill();
 
     if (t === 'W') {
@@ -149,6 +161,83 @@ const MapView = (() => {
     }
   }
 
+  // An isometric box: footprint k (0-1 of a tile), height hgt in pixels at zoom 1.
+  function box(px, top, k, hgt, wall, roof) {
+    const z = zoom, hw = (TW / 2) * k * z, hh = (TH / 2) * k * z, H = hgt * z;
+    ctx.fillStyle = shade(wall, 0.75);
+    ctx.beginPath();
+    ctx.moveTo(px - hw, top); ctx.lineTo(px, top + hh); ctx.lineTo(px, top + hh - H); ctx.lineTo(px - hw, top - H);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = shade(wall, 0.9);
+    ctx.beginPath();
+    ctx.moveTo(px + hw, top); ctx.lineTo(px, top + hh); ctx.lineTo(px, top + hh - H); ctx.lineTo(px + hw, top - H);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = roof;
+    ctx.beginPath();
+    ctx.moveTo(px, top - hh - H); ctx.lineTo(px + hw, top - H); ctx.lineTo(px, top + hh - H); ctx.lineTo(px - hw, top - H);
+    ctx.closePath(); ctx.fill();
+  }
+
+  function drawBuilding(type, px, top, w, h) {
+    const z = zoom;
+    if (type === 'shelter') {
+      box(px, top, 0.62, 12, '#b89a6a', '#8f7a52');
+      ctx.fillStyle = '#4a3523';
+      ctx.fillRect(px + 4 * z, top + 1 * z - 9 * z, 4 * z, 7 * z);
+    } else if (type === 'field') {
+      diamond(px, top, w * 0.9, h * 0.9);
+      ctx.fillStyle = season === 'dry' ? '#a07c45' : '#7d5a34';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,240,200,0.35)';
+      ctx.lineWidth = Math.max(1, z);
+      for (let k = -2; k <= 2; k++) {
+        ctx.beginPath();
+        ctx.moveTo(px - w * 0.36 + k * w * 0.09, top - h * 0.0 + k * h * 0.09 - h * 0.18);
+        ctx.lineTo(px + k * w * 0.09 + w * 0.0, top + k * h * 0.09 + h * 0.0);
+        ctx.stroke();
+      }
+    } else if (type === 'pen') {
+      ctx.strokeStyle = '#6b4a2b';
+      ctx.lineWidth = Math.max(1.5, 2 * z);
+      const hw = w * 0.4, hh = h * 0.4;
+      for (const lift of [3, 7]) {
+        ctx.beginPath();
+        ctx.moveTo(px, top - hh - lift * z); ctx.lineTo(px + hw, top - lift * z);
+        ctx.lineTo(px, top + hh - lift * z); ctx.lineTo(px - hw, top - lift * z); ctx.closePath();
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#5a3d24';
+      for (const [dx, dy] of [[0, -hh], [hw, 0], [0, hh], [-hw, 0]]) ctx.fillRect(px + dx - 1.5 * z, top + dy - 9 * z, 3 * z, 9 * z);
+    } else if (type === 'well') {
+      ctx.fillStyle = '#8b867c';
+      ctx.beginPath(); ctx.ellipse(px, top - 3 * z, 11 * z, 6 * z, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#a7a297';
+      ctx.fillRect(px - 11 * z, top - 9 * z, 22 * z, 6 * z);
+      ctx.beginPath(); ctx.ellipse(px, top - 9 * z, 11 * z, 6 * z, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#2f6f9f';
+      ctx.beginPath(); ctx.ellipse(px, top - 9 * z, 7 * z, 3.6 * z, 0, 0, Math.PI * 2); ctx.fill();
+    } else if (type === 'storehouse') {
+      box(px, top, 0.8, 16, '#a88a5c', '#6f5a3a');
+      ctx.fillStyle = '#4a3523';
+      ctx.fillRect(px + 6 * z, top - 8 * z, 6 * z, 9 * z);
+    } else if (type === 'altar') {
+      box(px, top, 0.32, 8, '#9a958a', '#b5b0a5');
+      ctx.fillStyle = '#e8902f';
+      ctx.beginPath();
+      ctx.moveTo(px - 3 * z, top - 11 * z); ctx.quadraticCurveTo(px, top - 22 * z, px + 3 * z, top - 11 * z);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+
+  function bar(px, top, p) {
+    const z = Math.max(zoom, 0.6);
+    const bw = 30 * z, bh = 5 * z, y = top - 30 * z;
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fillRect(px - bw / 2 - 1, y - 1, bw + 2, bh + 2);
+    ctx.fillStyle = '#f2c14e';
+    ctx.fillRect(px - bw / 2, y, bw * p, bh);
+  }
+
   function drawCamp(px, top) {
     // The family's starting camp: a simple tent and a flag.
     const z = zoom;
@@ -188,9 +277,24 @@ const MapView = (() => {
         const { px, py } = toScreen(sx, sy);
         if (px < -margin || px > cw + margin || py < -margin || py > ch + margin) continue;
         const tile = drawTile(x, y);
-        const f = map.features[idx(x, y)];
+        const i = idx(x, y);
+        const f = map.features[i];
+        const b = buildingAt.get(i);
+        const job = jobAt.get(i);
+        if (placing) {
+          // Darken spots where the building can't go, so the good spots stand out.
+          const ok = placing(x, y);
+          ctx.fillStyle = ok ? 'rgba(255,250,210,0.22)' : 'rgba(20,20,20,0.38)';
+          diamond(tile.px, tile.top, tile.w + 0.6, tile.h + 0.6);
+          ctx.fill();
+        }
         if (map.start && x === map.start.x && y === map.start.y) drawCamp(tile.px, tile.top);
-        else if (f && f !== '.') drawFeature(f, tile.px, tile.top, tile.w, tile.h);
+        else if (b) {
+          if (!b.done) ctx.globalAlpha = 0.45;
+          drawBuilding(b.type, tile.px, tile.top, tile.w, tile.h);
+          ctx.globalAlpha = 1;
+        } else if (f && f !== '.') drawFeature(f, tile.px, tile.top, tile.w, tile.h);
+        if (job) bar(tile.px, tile.top, job.progress);
         if (selected && selected.x === x && selected.y === y) {
           ctx.strokeStyle = '#f2c14e';
           ctx.lineWidth = Math.max(2, 2.5 * zoom);
@@ -318,6 +422,11 @@ const MapView = (() => {
     const isCamp = map.start && map.start.x === x && map.start.y === y;
     return {
       x, y,
+      terrainCode: map.terrain[i],
+      featureCode: map.features[i],
+      isCamp,
+      building: buildingAt.get(i) || null,
+      job: jobAt.get(i) || null,
       terrain: t.name,
       terrainNote: t.note,
       height: heightAt(x, y),
@@ -346,8 +455,36 @@ const MapView = (() => {
     resize();
   }
 
+  function setGame(g, features) {
+    game = g;
+    if (features && map) map.features = features;
+    season = g && g.calendar ? g.calendar.season : 'rainy';
+    buildingAt = new Map();
+    jobAt = new Map();
+    if (g && map) {
+      for (const b of g.buildings) buildingAt.set(idx(b.x, b.y), b);
+      for (const j of g.jobs) jobAt.set(idx(j.x, j.y), j);
+    }
+    redraw();
+  }
+
+  function setPlacing(fn) {
+    placing = fn;
+    redraw();
+  }
+
+  function clearSelection() {
+    selected = null;
+    redraw();
+  }
+
   return {
     mount,
+    setGame,
+    setPlacing,
+    clearSelection,
+    describe: (x, y) => describe(x, y),
+    get map() { return map; },
     zoomIn: () => setZoom(zoom * 1.25),
     zoomOut: () => setZoom(zoom / 1.25),
     home: () => map && centerOn(map.start.x, map.start.y),
