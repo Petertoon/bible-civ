@@ -443,3 +443,69 @@ fieldset.sound-set legend { font-weight: 700; padding: 0 4px; }
 .hud .sound-btn { margin-left: 4px; }
 .reader-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .verses span.reading { background: rgba(255, 216, 121, .55); border-radius: 3px; }
+
+/* ---------- 👪 People board (the Farm Game's card board, in this game's colors) ---------- */
+.settle-card .viewbar { display: flex; margin-top: 12px; }
+.views { display: flex; gap: 3px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 3px; }
+.views button { font: inherit; font-weight: 700; padding: 8px 16px; border: 0; border-radius: 8px; background: transparent; color: var(--text); cursor: pointer; }
+.views button.on { background: var(--primary); color: var(--primary-text); }
+.views .badge { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px; background: #d97706; color: #fff; font-size: .75em; line-height: 18px; text-align: center; }
+.views .badge.hidden { display: none; }
+.people-card { padding-bottom: 10px; }
+.counts { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.counts span { border: 1px solid var(--border); border-radius: 7px; padding: 3px 9px; font-size: 13px; font-weight: 700; background: var(--surface-2); }
+.counts .cnt-orange { border-color: #d97706; color: #b45309; }
+.counts .cnt-ok { border-color: #16a34a; color: #15803d; }
+.tool-tray { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 8px; border: 1px dashed var(--border); border-radius: 10px; margin-bottom: 10px; }
+.tray-label { font-weight: 700; font-size: 14px; margin-right: 4px; }
+.tc.toolc { min-width: 150px; flex: 0 0 auto; padding: 6px 10px; }
+.tc.toolc .t { font-size: 14px; }
+.board { display: flex; gap: 10px; overflow-x: auto; align-items: flex-start; padding: 2px 2px 12px; }
+.col { flex: 1 1 0; min-width: 250px; max-width: 340px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; display: flex; flex-direction: column; }
+.col.drop { outline: 3px dashed #4ade80; }
+.colhead { background: var(--c); color: #fff; border-radius: 9px 9px 0 0; padding: 9px 12px; }
+.colhead b { display: block; font-size: 15px; letter-spacing: .02em; }
+.colhead small { opacity: .92; font-size: 12.5px; }
+.cards { padding: 8px; display: flex; flex-direction: column; gap: 8px; min-height: 60px; }
+.empty { opacity: .6; text-align: center; padding: 14px 0; font-size: 14px; }
+.tc { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-left: 4px solid var(--c); border-radius: 9px; padding: 9px 10px 10px; cursor: grab;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.tc.dragging { opacity: .4; }
+.tc.drop { outline: 3px dashed #4ade80; }
+.tc.ghost { position: fixed; z-index: 90; pointer-events: none; opacity: .92; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+.tc .t { font-weight: 800; font-size: 16px; line-height: 1.3; }
+.tc .d { color: var(--muted); font-size: 13.5px; margin-top: 2px; }
+.tc .m { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.tmr { font-size: 11.5px; font-weight: 800; border-radius: 5px; padding: 2px 6px; background: #14532d; color: #bbf7d0; }
+.tmr.t-orange { background: #7c2d12; color: #fed7aa; }
+.tmr.t-grey { background: #475569; color: #e2e8f0; }
+.tc .hitch { margin-top: 7px; font-size: 13.5px; font-weight: 700; background: var(--surface-2); border: 1px dashed #94a3b8; border-radius: 7px; padding: 5px 7px; display: flex; align-items: center; gap: 6px; }
+.tc .hitch.empty { font-weight: 500; color: var(--muted); }
+.tc .hitch button { margin-left: auto; font: inherit; font-size: 12px; padding: 1px 7px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+.jobline { display: flex; align-items: center; gap: 6px; margin-top: 7px; font-size: 13.5px; font-weight: 700; flex-wrap: wrap; }
+.jobline > span:first-child { flex: 1 1 100%; }
+.dbar { flex: 1; height: 8px; background: rgba(0,0,0,.12); border-radius: 4px; overflow: hidden; min-width: 60px; }
+.dbar i { display: block; height: 100%; background: #16a34a; }
+.wpct { font-size: 12px; min-width: 34px; }
+.jobline button, .mjob button { font: inherit; border-radius: 7px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); cursor: pointer; }
+.jobline button { padding: 3px 9px; font-size: 12.5px; }
+.mjobs { display: flex; flex-direction: column; gap: 5px; margin-top: 7px; }
+.mjob { display: flex; gap: 5px; }
+.mjob button { flex: 1; text-align: left; padding: 7px 9px; font-size: 13.5px; }
+.mjob button.primary { background: var(--primary); color: var(--primary-text); border-color: var(--primary); font-weight: 700; }
+.mjob button:disabled { opacity: .55; cursor: default; }
+.mjob small { opacity: .85; font-weight: 500; }
+.mhint { font-size: 12.5px; color: var(--muted); margin: -1px 2px 2px; }
+.pickers { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; font-size: 13px; }
+.pickers label { display: flex; align-items: center; gap: 4px; margin: 0; flex-direction: row; font-weight: 600; }
+.pickers select { font: inherit; font-size: 13px; padding: 3px 4px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); max-width: 170px; }
+.board-help { font-size: 13px; margin: 6px 2px 0; }
+.tile-crew { flex-basis: 100%; display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.tile-crew-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+.tile-crew .tc { cursor: default; }
+.send-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 14px; }
+.send-row > span { font-weight: 700; }
+@media (max-width: 600px) {
+  .col { min-width: 82vw; }
+  .views button { padding: 8px 12px; }
+}
