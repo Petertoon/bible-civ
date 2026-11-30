@@ -68,7 +68,8 @@ async function init() {
   // Whoever signs up with ADMIN_EMAIL is the admin.
   if (process.env.ADMIN_EMAIL) {
     await pool.query(
-      'UPDATE users SET is_admin = (lower(email) = lower($1))',
+      // COALESCE: child accounts have no email, so the match would be empty (null).
+      'UPDATE users SET is_admin = COALESCE(lower(email) = lower($1), false)',
       [process.env.ADMIN_EMAIL]
     );
   }
