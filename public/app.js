@@ -56,7 +56,8 @@ function show(view) {
   $$('.view').forEach((v) => v.classList.add('hidden'));
   $(`#view-${view}`).classList.remove('hidden');
   $$('.navbtn[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
-  if (view === 'family') loadChildren();
+  if (view === 'family') { loadChildren(); loadFamilyFriends(); }
+  if (view === 'friends') { closeVisit(); loadFriends(); }
   if (view === 'settings') fillSettings();
   if (view === 'library') loadLibrary();
 }
@@ -79,8 +80,10 @@ function signedIn(user) {
   $('#welcome').textContent = `Welcome, ${user.displayName}. Genesis era.`;
   $('#home-code').textContent = user.friendCode;
   $('#home-bible').textContent = user.bibleVersion;
+  $$('.child-only').forEach((el) => el.classList.toggle('hidden', user.accountType !== 'child'));
   show('home');
   loadSettlement();
+  refreshBadges();
 }
 
 function signedOut() {
@@ -322,7 +325,29 @@ function renderStory() {
   }
   // Show the next unread story card.
   const next = g.story && g.story.cards && g.story.cards[0];
+  // A brand-new game starts with the Creation scene, then the first story card.
+  if (next === 'eden' && !g.seenCreation) {
+    if (!Creation.isOpen()) playCreation(true);
+    return;
+  }
   if (next && modalOpen !== next) openStory(next);
+}
+
+// The seven days of Genesis 1 (creation.js).
+function playCreation(first) {
+  Creation.play({
+    version: me && me.bibleVersion,
+    onDone: first ? async () => {
+      try { applyGame(await api('/api/game/creation-seen', { method: 'POST' })); } catch (e) { /* shows again next time */ }
+    } : null,
+    onRead: (ch, from, to) => {
+      reader.version = (me && me.bibleVersion) || null;
+      reader.chapter = ch;
+      reader.hl = [from, to];
+      libTab = 'scripture';
+      show('library');
+    },
+  });
 }
 
 function openStory(id, rereading) {
@@ -759,21 +784,26 @@ $('.lib-tabs').addEventListener('click', (e) => {
   renderLibrary();
 });
 
+// Point the Scripture reader at a reference link (Genesis, Jubilees or 1 Enoch).
+function pointReader(ref) {
+  const span = [Number(ref.dataset.v1), Number(ref.dataset.v2)];
+  if (ref.dataset.book) {
+    if (reader.version !== 'ETH') reader.prev = reader.version;
+    reader.version = 'ETH';
+    reader.eth = { book: ref.dataset.book, chapter: Number(ref.dataset.ch), hl: span };
+  } else {
+    if (reader.version === 'ETH') reader.version = reader.prev || null;
+    reader.chapter = Number(ref.dataset.ch);
+    reader.hl = span;
+  }
+  libTab = 'scripture';
+}
+
 $('#lib-body').addEventListener('click', async (e) => {
   const ref = e.target.closest('a.ref');
   if (ref) {
     e.preventDefault();
-    const span = [Number(ref.dataset.v1), Number(ref.dataset.v2)];
-    if (ref.dataset.book) {
-      if (reader.version !== 'ETH') reader.prev = reader.version;
-      reader.version = 'ETH';
-      reader.eth = { book: ref.dataset.book, chapter: Number(ref.dataset.ch), hl: span };
-    } else {
-      if (reader.version === 'ETH') reader.version = reader.prev || null;
-      reader.chapter = Number(ref.dataset.ch);
-      reader.hl = span;
-    }
-    libTab = 'scripture';
+    pointReader(ref);
     renderLibrary();
     return;
   }
@@ -988,3 +1018,250 @@ $('#lib-body').addEventListener('change', (e) => {
   reader.eth.hl = null;
   renderReader();
 });
+
+
+// ---------- friends and visiting (Step 7) ----------
+
+let friendsData = null;
+let visitMap = null;
+let visitData = null;
+
+function badge(id, n) {
+  const b = $(id);
+  b.textContent = n || '';
+  b.classList.toggle('hidden', !n);
+}
+
+async function refreshBadges() {
+  try {
+    const f = await api('/api/friends');
+    badge('#friends-badge', f.incoming.filter((r) => r.canAccept).length);
+    if (me && me.accountType === 'adult') {
+      const fam = await api('/api/family/friends');
+      badge('#family-badge', fam.approve.length);
+    }
+  } catch (e) { /* not important */ }
+}
+setInterval(() => { if (me && !document.hidden) refreshBadges(); }, 60000);
+
+async function loadFriends() {
+  $('#fr-list').innerHTML = '<div class="card"><p class="muted">Loading…</p></div>';
+  try {
+    friendsData = await api('/api/friends');
+    renderFriends();
+  } catch (err) { $('#fr-list').innerHTML = ''; say(err.message, 'error'); }
+}
+
+function renderFriends() {
+  const f = friendsData;
+  $('#fr-code').textContent = f.code;
+  $('#fr-count').textContent = `${f.friends.length} of ${f.limit}`;
+  badge('#friends-badge', f.incoming.filter((r) => r.canAccept).length);
+  const reqs = [
+    ...f.incoming.map((r) => `
+      <div class="fr-req" data-id="${r.id}">
+        <div><strong>${esc(r.name)}</strong> wants to be friends${r.waitingFor ? ` <span class="muted">· waiting for ${esc(r.waitingFor)} to approve</span>` : ''}</div>
+        <div class="acts">${r.canAccept ? '<button class="btn small primary" data-act="accept">Accept</button>' : ''}<button class="btn small" data-act="remove" data-msg="decline">Decline</button></div>
+      </div>`),
+    ...f.outgoing.map((r) => `
+      <div class="fr-req" data-id="${r.id}">
+        <div>Request to <strong>${esc(r.name)}</strong> <span class="muted">· waiting for ${esc(r.waitingFor)}</span></div>
+        <div class="acts"><button class="btn small" data-act="remove" data-msg="cancel">Cancel</button></div>
+      </div>`),
+  ];
+  $('#fr-requests').innerHTML = reqs.length ? `<div class="card"><h3>Requests</h3><div class="list">${reqs.join('')}</div></div>` : '';
+  $('#fr-list').innerHTML = `<div class="card"><h3>Your friends</h3>${f.friends.length
+    ? `<div class="fr-grid">${f.friends.map((p) => `
+        <div class="fr-card" data-id="${p.id}" data-user="${p.userId}">
+          <div><h3>${esc(p.name)}</h3><div class="muted">${p.settlement ? esc(p.settlement) : 'No settlement yet'}${p.year ? ` · Year ${p.year}` : ''}</div></div>
+          ${p.chapter ? `<div class="muted">Story: ${esc(p.chapter)}</div>` : ''}
+          <div class="nums">
+            <div><strong>${p.points ?? 0}</strong><span>points</span></div>
+            <div><strong>${p.discovered ?? 0}/${p.totalEntries ?? 0}</strong><span>discovered</span></div>
+            <div><strong>${p.solved ?? 0}/${p.totalChallenges ?? 0}</strong><span>challenges</span></div>
+          </div>
+          <div class="acts">
+            <button class="btn small primary" data-act="visit" ${p.settlement ? '' : 'disabled'}>Visit</button>
+            <button class="btn small danger" data-act="remove" data-msg="unfriend">Remove</button>
+          </div>
+        </div>`).join('')}</div>`
+    : '<p class="muted">No friends yet. Share your friend code, or type in a friend\'s code above.</p>'}</div>`;
+}
+
+$('#form-friend').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target; busy(f, true);
+  try {
+    const r = await api('/api/friends', { body: { code: f.code.value } });
+    f.reset();
+    say(r.message);
+    loadFriends();
+  } catch (err) { say(err.message, 'error'); }
+  busy(f, false);
+});
+
+$('#fr-copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(me.friendCode); say('Friend code copied.'); }
+  catch (e) { say('Could not copy. Your code is ' + me.friendCode, 'error'); }
+});
+
+$('#view-friends').addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-act]');
+  if (!btn) return;
+  const box = btn.closest('[data-id]');
+  const id = box.dataset.id;
+  const name = box.querySelector('strong, h3').textContent;
+  try {
+    if (btn.dataset.act === 'accept') {
+      await api(`/api/friends/${id}/accept`, { method: 'POST' });
+      say(`You and ${name} are now friends.`);
+    } else if (btn.dataset.act === 'remove') {
+      const ask = { decline: `Decline the request from ${name}?`, cancel: `Cancel your request to ${name}?`, unfriend: `Remove ${name} from your friends? You can add each other again later.` }[btn.dataset.msg];
+      if (!confirm(ask)) return;
+      await api(`/api/friends/${id}`, { method: 'DELETE' });
+    } else if (btn.dataset.act === 'visit') {
+      return openVisit(box.dataset.user);
+    }
+    loadFriends();
+  } catch (err) { say(err.message, 'error'); }
+});
+
+// ----- visiting -----
+
+function closeVisit() {
+  $('#visit').classList.add('hidden');
+  $('#friends-home').classList.remove('hidden');
+  visitData = null;
+}
+
+async function openVisit(userId) {
+  try {
+    visitData = await api(`/api/visit/${userId}`);
+  } catch (err) { say(err.message, 'error'); return; }
+  const v = visitData, s = v.settlement, g = s.game, c = g.calendar;
+  $('#friends-home').classList.add('hidden');
+  $('#visit').classList.remove('hidden');
+  window.scrollTo(0, 0);
+  $('#visit-title').textContent = `Visiting ${s.name}`;
+  $('#visit-sub').textContent = `${v.name}'s settlement · Year ${c.year} · ${c.month}`;
+  $('#visit-tile').innerHTML = '<strong>Tap the map to look around</strong><span class="muted">You can look, but not change anything.</span>';
+  if (!visitMap) visitMap = createMapView();
+  visitMap.mount($('#visit-map'), s.map, showVisitTile);
+  visitMap.setGame(g);
+  renderVisitBody();
+}
+
+function showVisitTile(x, y) {
+  const t = visitMap.describe(x, y);
+  const parts = [`<strong>${esc(t.terrain)}</strong>`];
+  if (t.building) {
+    const b = t.building;
+    const label = rules && rules.buildings[b.type] ? rules.buildings[b.type].name : b.type;
+    parts.push(`<span>${esc(label)}${b.done ? '' : ' (being built)'}${b.crop && b.crop.type ? ` · ${esc(b.crop.type)}, ${esc(b.crop.stage)}` : ''}</span>`);
+  } else if (t.isCamp) {
+    parts.push(`<span>${esc(visitData.name)}'s family camp</span>`);
+  } else if (t.feature) {
+    parts.push(`<span>${esc(t.feature)}</span>`);
+  }
+  parts.push(`<span class="muted">${esc(t.terrainNote)}</span>`);
+  $('#visit-tile').innerHTML = parts.join('');
+}
+
+function renderVisitBody() {
+  const v = visitData, g = v.settlement.game, p = v.profile, mine = v.mine || {};
+  const people = (g.households || []).flatMap((h) => h.members || []);
+  const built = (g.buildings || []).filter((b) => b.done);
+  const count = (type) => built.filter((b) => b.type === type).length;
+  const row = (label, a, b) => `<tr><td>${label}</td><td class="${a > b ? 'lead' : ''}">${a}</td><td class="${b > a ? 'lead' : ''}">${b}</td></tr>`;
+  const groups = [['people', 'People'], ['places', 'Places'], ['life', 'Daily life'], ['timeline', 'Timeline']];
+  const entries = (cat) => p.entries.filter((e) => e.cat === cat);
+  $('#visit-body').innerHTML = `
+    <div class="card">
+      <h3>The settlement</h3>
+      <div class="stats">
+        <div class="stat"><span>People</span><strong>${people.length}</strong></div>
+        <div class="stat"><span>Households</span><strong>${(g.households || []).length}</strong></div>
+        <div class="stat"><span>Homes · fields · pens</span><strong>${count('shelter')} · ${count('field')} · ${count('pen')}</strong></div>
+        <div class="stat"><span>Flock</span><strong>🐑 ${g.flock ? g.flock.sheep : 0} · 🐐 ${g.flock ? g.flock.goats : 0}</strong></div>
+        <div class="stat"><span>Story chapter</span><strong>${esc(v.chapter || '—')}</strong></div>
+      </div>
+      ${people.length ? `<p class="muted" style="margin-top:10px">Living here: ${people.map((m) => esc(m.name)).join(', ')}</p>` : ''}
+    </div>
+    <div class="card">
+      <h3>Bible history: you and ${esc(v.name)}</h3>
+      <table class="compare">
+        <thead><tr><th></th><th>You</th><th>${esc(v.name)}</th></tr></thead>
+        <tbody>
+          ${row('Knowledge points', mine.points || 0, p.points)}
+          ${row(`Discovered (of ${p.totalEntries})`, mine.discovered || 0, p.discovered)}
+          ${row(`Challenges solved (of ${p.totalChallenges})`, mine.solved || 0, p.solved)}
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h3>What ${esc(v.name)} has discovered</h3>
+      <p class="muted">Tap a reference to read it in your Library.</p>
+      ${groups.map(([cat, label]) => entries(cat).length ? `
+        <h4>${label}</h4>
+        <div class="found-list">${entries(cat).map((e) => `
+          <div class="found"><span class="tag ${e.label}">${LABEL_NAME[e.label]}</span><strong>${esc(e.title)}</strong><div class="refs">${linkRefs(e.refs)}</div></div>`).join('')}</div>` : '').join('')}
+      ${p.timeline.length ? `
+        <h4>Their timeline</h4>
+        <table class="visit-tl"><tbody>${p.timeline.map((t) => `
+          <tr><td class="yr">Year ${esc(t.year)}</td><td>${esc(t.event)}<div class="muted">${linkRefs(t.scripture)}${t.tradition && t.tradition !== '—' ? ` · ${linkRefs(t.tradition)}` : ''}</div></td></tr>`).join('')}</tbody></table>` : ''}
+    </div>`;
+}
+
+$('#visit-back').addEventListener('click', () => { closeVisit(); loadFriends(); });
+$('#vzoom-in').addEventListener('click', () => visitMap && visitMap.zoomIn());
+$('#vzoom-out').addEventListener('click', () => visitMap && visitMap.zoomOut());
+$('#vmap-home').addEventListener('click', () => visitMap && visitMap.home());
+$('#visit-body').addEventListener('click', (e) => {
+  const ref = e.target.closest('a.ref');
+  if (!ref) return;
+  e.preventDefault();
+  pointReader(ref);
+  show('library');
+});
+
+// ----- parents approve their children's friends -----
+
+async function loadFamilyFriends() {
+  const box = $('#family-friends');
+  box.innerHTML = '<p class="muted">Loading…</p>';
+  try {
+    const { approve, active } = await api('/api/family/friends');
+    badge('#family-badge', approve.length);
+    const items = [
+      ...approve.map((r) => `
+        <div class="fr-req" data-id="${r.id}">
+          <div>${r.sent ? `<strong>${esc(r.child)}</strong> wants to add <strong>${esc(r.other)}</strong>` : `<strong>${esc(r.other)}</strong> wants to be friends with <strong>${esc(r.child)}</strong>`}</div>
+          <div class="acts"><button class="btn small primary" data-act="approve">Approve</button><button class="btn small" data-act="deny">Say no</button></div>
+        </div>`),
+      ...active.map((r) => `
+        <div class="fr-req" data-id="${r.id}">
+          <div><strong>${esc(r.child)}</strong> and <strong>${esc(r.other)}</strong> are friends</div>
+          <div class="acts"><button class="btn small danger" data-act="deny">Remove</button></div>
+        </div>`),
+    ];
+    box.innerHTML = items.length ? items.join('') : '<p class="muted">No friend requests for your children.</p>';
+  } catch (err) { box.innerHTML = ''; say(err.message, 'error'); }
+}
+
+$('#family-friends').addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-act]');
+  if (!btn) return;
+  const id = btn.closest('[data-id]').dataset.id;
+  try {
+    if (btn.dataset.act === 'approve') {
+      const r = await api(`/api/family/friends/${id}/approve`, { method: 'POST' });
+      say(r.message);
+    } else {
+      if (!confirm('Remove this friend request or friendship?')) return;
+      await api(`/api/friends/${id}`, { method: 'DELETE' });
+    }
+    loadFamilyFriends();
+  } catch (err) { say(err.message, 'error'); }
+});
+
+$('#watch-creation').addEventListener('click', () => playCreation(false));
