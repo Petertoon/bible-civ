@@ -84,6 +84,23 @@
           </div>
           <button class="btn small" id="rename" type="button">Rename</button>
         </div>
+        <div class="hud">
+          <div class="hud-date">
+            <strong id="hud-date">—</strong>
+            <span id="hud-season" class="season">—</span>
+          </div>
+          <div class="hud-res">
+            <span class="res" title="Wood">🪵 <b id="res-wood">0</b></span>
+            <span class="res" title="Stone">🪨 <b id="res-stone">0</b></span>
+            <span class="res" title="Workers busy / total">👷 <b id="res-workers">0/0</b></span>
+          </div>
+          <div class="speed" role="group" aria-label="Game speed">
+            <button class="spd" data-speed="0" title="Pause" aria-label="Pause">❚❚</button>
+            <button class="spd" data-speed="1">1×</button>
+            <button class="spd" data-speed="2">2×</button>
+            <button class="spd" data-speed="4">4×</button>
+          </div>
+        </div>
         <div class="map-wrap">
           <canvas id="map" aria-label="Map of your river valley"></canvas>
           <div class="map-tools">
@@ -92,17 +109,33 @@
             <button class="btn small" id="map-home" type="button" aria-label="Back to camp">⌂</button>
           </div>
           <div id="map-loading" class="map-loading">Preparing your valley…</div>
+          <div id="place-banner" class="place-banner hidden">
+            <span id="place-text">Tap a bright spot</span>
+            <button class="btn small" id="place-cancel" type="button">Cancel</button>
+          </div>
         </div>
+        <div class="build-bar" id="build-bar"></div>
         <div id="tile-info" class="tile-info">
           <strong>Tap or click any spot on the map</strong>
           <span class="muted">Drag to move around. Pinch, scroll, or use + and − to zoom.</span>
         </div>
+        <div id="tile-actions" class="tile-actions"></div>
         <div class="legend">
           <span><i style="background:#3d7fb3"></i>River</span>
           <span><i style="background:#7c9a3c"></i>Fertile soil</span>
           <span><i style="background:#9cb85a"></i>Grassland</span>
           <span><i style="background:#a89a63"></i>Hills</span>
           <span><i style="background:#a39d90"></i>Stony ground</span>
+        </div>
+      </div>
+      <div class="card two-col">
+        <div>
+          <h3>Work underway</h3>
+          <div id="work-list" class="work-list"><p class="muted">No one is working yet. Tap a tree or rock to gather, or pick a building below the map.</p></div>
+        </div>
+        <div>
+          <h3>Recent events</h3>
+          <ul id="log" class="log"><li class="muted">Your family has just arrived in the valley.</li></ul>
         </div>
       </div>
       <div class="card">
@@ -118,7 +151,7 @@
         <ul class="checklist">
           <li class="done">Accounts and family logins</li>
           <li class="done">The river valley map</li>
-          <li>Buildings, wood and stone</li>
+          <li class="done">Buildings, wood and stone, seasons</li>
           <li>Wheat, barley, sheep and goats</li>
           <li>Households and families</li>
           <li>The Library and search challenges</li>
