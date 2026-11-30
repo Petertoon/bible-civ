@@ -22,7 +22,7 @@ const Creation = (() => {
   let root, canvas, ctx, w = 0, h = 0, dpr = 1;
   let scene = 0, start = 0, paused = false, pauseAt = 0, raf = 0, open = false;
   let verses = {};      // "1:3" -> text
-  let onDone = null, onRead = null;
+  let onDone = null, onRead = null, onPrefs = null;
 
   // ---------- helpers ----------
   const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
@@ -362,21 +362,49 @@ const Creation = (() => {
     ctx.restore();
   }
 
+  // The serpent, coiled around the trunk of the tree (x, y = foot of the trunk),
+  // its head reaching out toward the woman.
   function serpent(x, y, S, t) {
-    // coiled along a branch, then hanging down toward the woman
-    const len = 26 * S, wig = Math.sin(t * 2) * 1.2 * S;
+    const body = '#8a9f2c', belly = '#e4d36a', edge = '#2f3a12', W = 1.7 * S;   // colors that stand out on bark and leaves
+    const half = 2 * S;                                       // half the trunk's width
     ctx.save(); ctx.lineCap = 'round';
-    ctx.strokeStyle = '#4d6b2a'; ctx.lineWidth = 2.6 * S;
-    ctx.beginPath(); ctx.moveTo(x + 10 * S, y - 6 * S);
-    ctx.bezierCurveTo(x + 2 * S, y - 10 * S, x - 6 * S + wig, y - 2 * S, x - 2 * S, y + len * 0.35);
-    ctx.bezierCurveTo(x + 2 * S - wig, y + len * 0.6, x - 6 * S, y + len * 0.7, x - 4 * S, y + len * 0.8);
-    ctx.stroke();
-    ctx.strokeStyle = '#8aa64a'; ctx.lineWidth = 0.8 * S; ctx.setLineDash([1.5 * S, 2.5 * S]); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = '#4d6b2a';
-    ctx.beginPath(); ctx.ellipse(x - 4 * S, y + len * 0.82, 2.4 * S, 1.7 * S, 0.5, 0, Math.PI * 2); ctx.fill();
+    // coils: bands crossing the front of the trunk, each a little higher
+    const coils = [-2.5, -6.5, -10.5];   // the trunk shows below the leaves
+    coils.forEach((cy, i) => {
+      const y0 = y + cy * S, rise = 3 * S;
+      // back of the coil peeking out at the sides
+      ctx.strokeStyle = '#55661c'; ctx.lineWidth = W;
+      ctx.beginPath(); ctx.moveTo(x - half - 0.4 * S, y0 - rise * 0.2); ctx.lineTo(x - half - 0.4 * S, y0 + rise * 0.3); ctx.stroke();
+      // front of the coil (dark edge first, then the body)
+      ctx.beginPath(); ctx.moveTo(x - half - 0.6 * S, y0 + rise * 0.5);
+      ctx.quadraticCurveTo(x, y0 + rise * 0.15, x + half + 0.6 * S, y0 - rise * 0.5);
+      ctx.strokeStyle = edge; ctx.lineWidth = W + 0.6 * S; ctx.stroke();
+      ctx.strokeStyle = body; ctx.lineWidth = W; ctx.stroke();
+      ctx.strokeStyle = belly; ctx.lineWidth = 0.5 * S; ctx.setLineDash([0.9 * S, 1.4 * S]);
+      ctx.stroke(); ctx.setLineDash([]);
+      if (i === 0) { // the tail tip at the bottom
+        ctx.strokeStyle = body; ctx.lineWidth = W * 0.6;
+        ctx.beginPath(); ctx.moveTo(x - half - 0.6 * S, y0 + rise * 0.5); ctx.quadraticCurveTo(x - half - 2.5 * S, y0 + 2.2 * S, x - half - 1 * S, y0 + 3.2 * S); ctx.stroke();
+      }
+    });
+    // the neck rises from the top coil and leans out toward the woman
+    const sway = Math.sin(t * 1.6) * 0.8 * S;
+    const topY = y + coils[coils.length - 1] * S - 1.5 * S;
+    const hx = x - 6.5 * S + sway, hy = y - 19 * S + Math.cos(t * 1.6) * 0.5 * S;
+    ctx.beginPath(); ctx.moveTo(x + half + 0.6 * S, topY);
+    ctx.bezierCurveTo(x + 3.5 * S, topY - 4 * S, x - 1 * S, hy + 2 * S, hx + 1.5 * S, hy);
+    ctx.strokeStyle = edge; ctx.lineWidth = W + 0.6 * S; ctx.stroke();
+    ctx.strokeStyle = body; ctx.lineWidth = W; ctx.stroke();
+    ctx.strokeStyle = belly; ctx.lineWidth = 0.5 * S; ctx.setLineDash([0.9 * S, 1.4 * S]); ctx.stroke(); ctx.setLineDash([]);
+    // head
+    ctx.fillStyle = body; ctx.strokeStyle = edge; ctx.lineWidth = 0.3 * S;
+    ctx.beginPath(); ctx.ellipse(hx, hy, 2.3 * S, 1.5 * S, -0.15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    circle(hx - 1 * S, hy - 0.5 * S, 0.4 * S, '#1d1d10');
     if (Math.sin(t * 5) > 0.3) { // flicking tongue
-      ctx.strokeStyle = '#c0392b'; ctx.lineWidth = 0.6 * S;
-      ctx.beginPath(); ctx.moveTo(x - 5 * S, y + len * 0.86); ctx.lineTo(x - 6 * S, y + len * 0.93); ctx.stroke();
+      ctx.strokeStyle = '#c0392b'; ctx.lineWidth = 0.35 * S;
+      ctx.beginPath(); ctx.moveTo(hx - 2.2 * S, hy + 0.2 * S); ctx.lineTo(hx - 3.6 * S, hy + 0.1 * S);
+      ctx.moveTo(hx - 3.6 * S, hy + 0.1 * S); ctx.lineTo(hx - 4.2 * S, hy - 0.4 * S);
+      ctx.moveTo(hx - 3.6 * S, hy + 0.1 * S); ctx.lineTo(hx - 4.2 * S, hy + 0.6 * S); ctx.stroke();
     }
     ctx.restore();
   }
@@ -401,7 +429,7 @@ const Creation = (() => {
     if (t > 7 && t < 13) circle(ex + 9 * P, ty - 26 * P, 2.2 * P, '#e8b23a');   // the fruit in her hand
     if (t > 9 && t < 13) circle(ax - 9 * P, ty - 26 * P, 2.2 * P, '#e8b23a');  // "and he did eat"
     ctx.restore();
-    if (t < 16) { ctx.save(); ctx.globalAlpha = 1 - ramp(t, 13, 16); serpent(tx - 12 * S, ty - 34 * S, S * 0.9, t); ctx.restore(); }
+    if (t < 16) { ctx.save(); ctx.globalAlpha = 1 - ramp(t, 13, 16); serpent(tx, ty, S, t); ctx.restore(); }
     // a flaming sword which turned every way, to keep the way of the tree of life
     const flame = ramp(t, 23, 25);
     if (flame > 0) {
@@ -417,10 +445,20 @@ const Creation = (() => {
 
   function now() { return (paused ? pauseAt : performance.now()) / 1000; }
 
+  let lastFrame = 0;
   function frame() {
     if (!open) return;
-    const t = now() - start;
     const d = DAYS[scene];
+    // Reading aloud: wait for the voice to finish a verse before moving on.
+    const real = performance.now() / 1000, dt = lastFrame ? Math.min(0.1, real - lastFrame) : 0;
+    lastFrame = real;
+    if (!paused && narrate() && Sound.speaking()) {
+      const tt = now() - start, n = d.show.length;
+      const shown = Math.min(n - 1, Math.floor(clamp(tt / secs(), 0, 0.999) * n));
+      const slotEnd = ((shown + 1) / n) * secs();
+      if (tt + dt >= slotEnd - 0.05) start += dt;
+    }
+    const t = now() - start;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     // On tall phone screens the words and buttons cover the bottom, so draw the
     // scene in the part above them and stretch its bottom edge down underneath.
@@ -443,6 +481,7 @@ const Creation = (() => {
       const v = d.show[which];
       vEl.classList.remove('in'); void vEl.offsetWidth; vEl.classList.add('in');
       vEl.innerHTML = `<sup>${d.ch}:${v}</sup> ${esc(verses[`${d.ch}:${v}`] || '')}`;
+      if (narrate() && !paused) Sound.speak(verses[`${d.ch}:${v}`] || '');
     }
     if (!paused && t >= secs()) {
       if (scene < DAYS.length - 1) go(scene + 1);
@@ -453,9 +492,13 @@ const Creation = (() => {
 
   function esc(s) { return String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
 
+  const narrate = () => typeof Sound !== 'undefined' && Sound.prefs.readAloud && Sound.canSpeak();
+
   function go(n) {
     scene = clamp(n, 0, DAYS.length - 1);
     start = now();
+    if (typeof Sound !== 'undefined') { Sound.stopSpeaking(); Sound.creationScene(scene); }
+    if (root) root.querySelector('.cr-verse').dataset.k = '';
     const d = DAYS[scene];
     root.querySelector('.cr-day').textContent = d.kicker || (scene === 0 ? 'Genesis 1' : `Day ${scene + 1} of 7`);
     root.querySelector('.cr-title').textContent = d.title;
@@ -467,8 +510,8 @@ const Creation = (() => {
 
   function pause(on) {
     if (on === paused) return;
-    if (on) { pauseAt = performance.now(); paused = true; }
-    else { const was = now() - start; paused = false; start = now() - was; }
+    if (on) { pauseAt = performance.now(); paused = true; if (typeof Sound !== 'undefined') Sound.stopSpeaking(); }
+    else { const was = now() - start; paused = false; start = now() - was; root.querySelector('.cr-verse').dataset.k = ''; }
     root.querySelector('[data-cr=pause]').textContent = paused ? '▶ Play' : '❚❚ Pause';
   }
 
@@ -487,7 +530,11 @@ const Creation = (() => {
       <canvas></canvas>
       <div class="cr-top">
         <div><div class="cr-day"></div><div class="cr-title"></div><div class="cr-ref"></div></div>
-        <button class="cr-skip" data-cr="close" type="button">Skip ✕</button>
+        <div class="cr-top-btns">
+          <button class="cr-skip" data-cr="sound" type="button" aria-label="Sound on or off">🔊</button>
+          <button class="cr-skip" data-cr="read" type="button" aria-label="Read the verses aloud">🗣 Read aloud</button>
+          <button class="cr-skip" data-cr="close" type="button">Skip ✕</button>
+        </div>
       </div>
       <div class="cr-bottom">
         <p class="cr-verse"></p>
@@ -502,7 +549,7 @@ const Creation = (() => {
           <button data-cr="pause" type="button">❚❚ Pause</button>
           <button data-cr="next" type="button">Next ›</button>
         </div>
-        <button class="cr-read" data-cr="read" type="button">Read this day in the Library</button>
+        <button class="cr-read" data-cr="library" type="button">Read this day in the Library</button>
       </div>`;
     document.body.appendChild(root);
     canvas = root.querySelector('canvas');
@@ -518,7 +565,13 @@ const Creation = (() => {
       if (act === 'back') go(scene - 1);
       if (act === 'pause') pause(!paused);
       if (act === 'close') close(true);
-      if (act === 'read' && onRead) { const d = DAYS[scene]; close(true); onRead(d.ch, d.from, d.to); }
+      if (act === 'library' && onRead) { const d = DAYS[scene]; close(true); onRead(d.ch, d.from, d.to); }
+      if (act === 'sound' && onPrefs) onPrefs({ sound: !Sound.prefs.sound });
+      if (act === 'read' && onPrefs) {
+        const on = !Sound.prefs.readAloud;
+        onPrefs({ readAloud: on });
+        if (on) root.querySelector('.cr-verse').dataset.k = ''; // read the verse on screen now
+      }
     });
     document.addEventListener('keydown', (e) => {
       if (!open) return;
@@ -547,6 +600,8 @@ const Creation = (() => {
     if (open) return;
     onDone = opts.onDone || null;
     onRead = opts.onRead || null;
+    onPrefs = opts.onPrefs || null;
+    showPrefs();
     open = true;
     root.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
@@ -564,11 +619,24 @@ const Creation = (() => {
     if (!open) return;
     open = false;
     cancelAnimationFrame(raf);
+    if (typeof Sound !== 'undefined') { Sound.stopAmbient(); Sound.stopSpeaking(); }
     root.classList.add('hidden');
     document.body.style.overflow = '';
     const done = onDone; onDone = null;
     if (finished && done) done();
   }
+
+  function showPrefs() {
+    if (!root || typeof Sound === 'undefined') return;
+    root.querySelector('[data-cr=sound]').textContent = Sound.prefs.sound ? '🔊' : '🔇';
+    const r = root.querySelector('[data-cr=read]');
+    r.classList.toggle('on', Sound.prefs.readAloud);
+    r.classList.toggle('hidden', !Sound.canSpeak());
+  }
+  if (typeof Sound !== 'undefined') Sound.onChange(() => {
+    showPrefs();
+    if (open && Sound.prefs.sound) Sound.creationScene(scene);
+  });
 
   return { play, close, isOpen: () => open };
 })();
