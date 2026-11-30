@@ -7,6 +7,7 @@
 // Step 5: households and families.
 // Genesis story chapters: Adam and Eve, Cain and Abel, Seth (story.js).
 // Biblical Library and search challenges (learning.js, data/).
+// Step 7: friends and visiting (friends.js).
 
 const express = require('express');
 const session = require('express-session');
@@ -19,8 +20,9 @@ const { pool, init } = require('./db');
 const { generate } = require('./mapgen');
 const game = require('./game');
 const learning = require('./learning');
+const story = require('./story');
 
-const VERSION = '0.7.1';
+const VERSION = '0.8.1';
 const PORT = process.env.PORT || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
@@ -523,6 +525,7 @@ app.post('/api/game/field', requireLogin, gameRoute((d, b) => game.fieldWork(d.g
 app.post('/api/game/shear', requireLogin, gameRoute((d, b) => game.shear(d.game, num(b.x), num(b.y))));
 app.post('/api/game/offer', requireLogin, gameRoute((d, b) => game.offer(d.game, d.map, num(b.x), num(b.y))));
 app.post('/api/game/story-seen', requireLogin, gameRoute((d) => game.storySeen(d.game)));
+app.post('/api/game/creation-seen', requireLogin, gameRoute((d) => { d.game.seenCreation = true; return null; }));
 // ---------- Biblical Library ----------
 
 app.get('/api/library', requireLogin, wrap(async (req, res) => {
@@ -549,6 +552,8 @@ app.post('/api/library/answer', requireLogin, wrap(async (req, res) => {
 app.post('/api/game/remove', requireLogin, gameRoute((d, b) => game.remove(d.game, num(b.x), num(b.y))));
 
 // ---------- errors and start ----------
+
+require('./friends')(app, { pool, getUser, wrap, requireLogin, tooMany, game, learning, story, publicGame });
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));
 
