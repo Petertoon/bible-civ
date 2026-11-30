@@ -3,7 +3,9 @@
 // Pan: drag with mouse or one finger.  Zoom: mouse wheel, pinch, or the + / - buttons.
 // Tap or click a tile to see what's there.
 
-const MapView = (() => {
+// createMapView() makes one map on one canvas. The home map and a friend's map
+// (when visiting) are two separate copies.
+const createMapView = () => {
   const TW = 64;    // tile width in pixels at zoom 1
   const TH = 32;    // tile height
   const LIFT = 10;  // how much each hill level rises
@@ -550,4 +552,6 @@ const MapView = (() => {
     home: () => map && centerOn(map.start.x, map.start.y),
     redraw,
   };
-})();
+};
+
+const MapView = createMapView();
