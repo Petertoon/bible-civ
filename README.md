@@ -1,4 +1,4 @@
-[README (32).md](https://github.com/user-attachments/files/35644209/README.32.md)
+[README (33).md](https://github.com/user-attachments/files/35645189/README.33.md)
 # Biblical Civilization (bible-civ)
 
 Learn Bible history and world history by building a community through the ages.
@@ -12,6 +12,7 @@ Phase 1: **Genesis: The First Settlement**.
 - **Controls**: 🔊/🔇 on the map and in the Creation scene; 🗣 Read aloud in the Creation scene; Settings → Sound has sound on/off, volume, and "read aloud automatically". Saved for each player (new `prefs` column, added automatically).
 - Sound starts after the first tap or click (a browser rule). Phones on silent may stay quiet.
 - "Years later" scene: the serpent is now coiled around the trunk of the tree of the knowledge of good and evil, its head reaching toward Eve.
+- New last scene, **"East of Eden"** (Genesis 3:22–24): the garden behind, with the tree of life on its hill; two cherubim made of light with great wings stand at the way in, and the flaming sword turns every way between them. Adam and Eve, in coats of skins, walk down the path away from the garden as evening falls, past thorns and thistles. "Years later" now ends as they turn to go.
 
 ## Version 0.8.3 — The tree of life, and "Years later"
 
