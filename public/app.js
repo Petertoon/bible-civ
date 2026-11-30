@@ -234,8 +234,14 @@ function renderHud() {
   const g = gameState, c = g.calendar;
   $('#hud-date').textContent = `Year ${c.year} · ${c.month}, day ${c.dayOfMonth}`;
   const se = $('#hud-season');
-  se.textContent = c.season === 'rainy' ? 'Rainy season' : 'Dry season';
+  se.textContent = c.season === 'mist' ? rules.climates.mist.label : c.season === 'rainy' ? 'Rainy season' : 'Dry season';
   se.className = `season ${c.season}`;
+  // Morning mist before the Flood: one mist cycle per game day, matched to the speed.
+  const mist = $('#mist');
+  mist.classList.toggle('hidden', c.season !== 'mist');
+  mist.classList.toggle('paused', !g.speed);
+  const dur = g.speed ? `${rules.dayMs / g.speed / 1000}s` : '';
+  if (dur && mist.style.animationDuration !== dur) mist.style.animationDuration = dur;
   const r = g.resources, f = g.flock || { sheep: 0, goats: 0 };
   const chip = (title, label, value) => `<span class="res" title="${title}">${label} <b>${value}</b></span>`;
   $('#hud-res').innerHTML = [
@@ -283,8 +289,10 @@ function renderFarm() {
   const fields = gameState.buildings.filter((b) => b.type === 'field' && b.done);
   const count = (stage) => fields.filter((b) => b.crop && b.crop.stage === stage).length;
   const animals = st.sheep + st.goats;
+  const climate = rules.climates[gameState.climate || 'mist'];
   $('#farm-status').innerHTML = [
     box('Seasons', sowingText()),
+    box('Watering', climate.note + (climate.study ? ` <span class="muted">${climate.study}</span>` : '')),
     box('Fields', fields.length
       ? `${fields.length} field${fields.length > 1 ? 's' : ''}: ${count('unplowed')} to plow, ${count('plowed')} ready to sow, ${count('sown')} growing, ${count('ripe')} ripe`
       : 'No fields yet. Build one on fertile soil near the river.'),
@@ -466,7 +474,7 @@ function showPen(t, where) {
   else shearText = `Shearing time is the harvest months, in about ${daysUntilMonth(rules.shearMonths[0])} days.`;
   box.innerHTML = `<strong>Sheep and goat pen</strong>
     <span>Your flock: ${st.sheep} sheep and ${st.goats} goats. Goats give most of the milk; sheep give wool.</span>
-    <span class="muted">${esc(shearText)} Lambs and kids are born late in the rainy season when there is room, pasture and water.</span>${where}`;
+    <span class="muted">${esc(shearText)} Lambs and kids are born each year in the ${esc(rules.months[rules.birthMonth].name)} month when there is room, pasture and water.</span>${where}`;
   const buttons = [];
   if (t.job) buttons.push('<button class="btn small" data-act="remove" type="button">Stop this work</button>');
   else if (inSeason && !done && st.sheep > 0) buttons.push(`<button class="btn small primary" data-act="shear" type="button">Shear the sheep (1 day, +${st.sheep} wool)</button>`);
