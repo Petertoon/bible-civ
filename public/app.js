@@ -636,8 +636,8 @@ $('#rename').addEventListener('click', async () => {
 
 let libData = null;
 let libTab = 'scripture';
-let reader = { version: null, chapter: 1, hl: null };
-const LABEL_NAME = { scripture: 'Bible', tradition: 'Tradition', history: 'History', game: 'Game' };
+let reader = { version: null, chapter: 1, hl: null, eth: { book: 'jubilees', chapter: 4, hl: null } };
+const LABEL_NAME = { scripture: 'Bible', tradition: 'Ethiopian Bible', history: 'History', game: 'Game' };
 
 async function loadLibrary() {
   if (!reader.version) reader.version = (me && me.bibleVersion) || 'KJV';
@@ -650,7 +650,9 @@ async function loadLibrary() {
 // Turn "Genesis 2:5–6" into a link that opens the reader at that passage.
 function linkRefs(text) {
   return esc(text).replace(/Genesis (\d+):(\d+)(?:[–-](\d+))?/g, (m, c, a, b) =>
-    Number(c) <= 5 ? `<a href="#" class="ref" data-ch="${c}" data-v1="${a}" data-v2="${b || a}">${m}</a>` : m);
+    Number(c) <= 5 ? `<a href="#" class="ref" data-ch="${c}" data-v1="${a}" data-v2="${b || a}">${m}</a>` : m)
+    .replace(/(Jubilees|1 Enoch) (\d+):(\d+)(?:[–-](\d+))?/g, (m, bk, c, a, b) =>
+      `<a href="#" class="ref" data-book="${bk === 'Jubilees' ? 'jubilees' : 'enoch'}" data-ch="${c}" data-v1="${a}" data-v2="${b || a}">${m}</a>`);
 }
 
 function renderLibrary() {
@@ -680,20 +682,33 @@ async function renderReader() {
   const body = $('#lib-body');
   body.innerHTML = '<div class="reader"><p class="muted">Opening the scroll…</p></div>';
   try {
-    const c = await api(`/api/bible/${reader.version}/${reader.chapter}`);
-    const hl = reader.hl;
+    const eth = reader.version === 'ETH';
+    const c = eth
+      ? await api(`/api/bible/ETH/${reader.eth.chapter}?book=${reader.eth.book}`)
+      : await api(`/api/bible/${reader.version}/${reader.chapter}`);
+    const hl = eth ? reader.eth.hl : reader.hl;
+    const verBtns = `<div class="ver-btns">${[['KJV', 'KJV'], ['WEB', 'WEB'], ['ETH', 'Ethiopian Bible']].map(([k, label]) =>
+      `<button data-ver="${k}" class="${c.version === k ? 'active' : ''}">${label}</button>`).join('')}</div>`;
+    const nav = eth
+      ? `<div class="eth-nav">
+           <div class="book-btns">${c.books.map((b) => `<button data-book="${b.key}" class="${b.key === c.bookKey ? 'active' : ''}">${esc(b.name)}</button>`).join('')}</div>
+           <label>Chapter <select id="eth-ch">${c.chapters.map((n) => `<option value="${n}" ${n === c.chapter ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+           <button data-step="-1" ${c.chapter === c.chapters[0] ? 'disabled' : ''}>‹ Prev</button><button data-step="1" ${c.chapter === c.chapters[c.chapters.length - 1] ? 'disabled' : ''}>Next ›</button>
+         </div>`
+      : `<div class="chap-btns">${c.chapters.map((n) => `<button data-ch="${n}" class="${n === c.chapter ? 'active' : ''}">Genesis ${n}</button>`).join('')}</div>`;
+    const note = eth
+      ? `<div class="eth-note"><span class="tag tradition">Ethiopian Bible</span> ${esc(c.book)} is Scripture in the Ethiopian Orthodox Tewahedo Church (its Bible has 81 books). Protestant and Catholic Bibles, like the KJV and WEB, do not include it. The Ethiopian Bible's other books, like Genesis, follow the same story as the tabs beside this one.</div>`
+      : '';
     body.innerHTML = `
       <div class="reader">
-        <div class="reader-bar">
-          <div class="chap-btns">${c.chapters.map((n) => `<button data-ch="${n}" class="${n === c.chapter ? 'active' : ''}">Genesis ${n}</button>`).join('')}</div>
-          <div class="ver-btns"><button data-ver="KJV" class="${c.version === 'KJV' ? 'active' : ''}">KJV</button><button data-ver="WEB" class="${c.version === 'WEB' ? 'active' : ''}">WEB</button></div>
-        </div>
+        <div class="reader-bar">${nav}${verBtns}</div>
+        ${note}
         <h3>${esc(c.book)} ${c.chapter}</h3>
         <div class="verses">${c.verses.map(([v, t]) => {
           const on = hl && v >= hl[0] && v <= hl[1];
           return `<sup id="v${v}">${v}</sup><span class="${on ? 'hl' : ''}">${esc(t)}</span> `;
         }).join('')}</div>
-        <div class="src">${esc(c.name)}. Genesis 1–5 is in the Library now; more books come with later phases.</div>
+        <div class="src">${esc(c.name)}. ${eth ? 'English from the Ge’ez (Ethiopic) text.' : 'Genesis 1–5 is in the Library now; more books come with later phases.'}</div>
       </div>`;
     if (hl) { const el = $(`#v${hl[0]}`); if (el) el.scrollIntoView({ block: 'center' }); }
   } catch (err) { body.innerHTML = `<div class="reader">${esc(err.message)}</div>`; }
@@ -704,16 +719,16 @@ function renderTimeline() {
   const intro = libData.entries.find((e) => e.id === 'timeline-adam');
   $('#lib-body').innerHTML = `
     <div class="entry" style="margin-bottom:12px">
-      <span class="tag scripture">Bible</span> <span class="tag tradition">Tradition</span>
+      <span class="tag scripture">Bible</span> <span class="tag tradition">Ethiopian Bible</span>
       <h3>From Adam to Seth</h3>
       <p>${linkRefs(intro && !intro.locked ? intro.explore : '')}</p>
       <p class="muted">${esc(intro && !intro.locked ? intro.deeper : '')}</p>
     </div>
     <table class="tl">
-      <thead><tr><th>Year</th><th>Event</th><th>Scripture</th><th>Jubilees (not Scripture)</th></tr></thead>
+      <thead><tr><th>Year</th><th>Event</th><th>Scripture</th><th>Jubilees (Ethiopian Bible)</th></tr></thead>
       <tbody>${rows.map((r) => r.locked
         ? `<tr class="locked"><td class="yr">?</td><td colspan="3">🔒 Discover this as the story goes on</td></tr>`
-        : `<tr><td class="yr">${esc(r.year)}</td><td>${esc(r.event)}</td><td>${linkRefs(r.scripture)}<span class="jub">Jubilees: ${esc(r.tradition)}</span></td><td>${esc(r.tradition)}</td></tr>`).join('')}
+        : `<tr><td class="yr">${esc(r.year)}</td><td>${esc(r.event)}</td><td>${linkRefs(r.scripture)}<span class="jub">${r.tradition === "—" ? "" : "Jubilees: " + linkRefs(r.tradition)}</span></td><td>${linkRefs(r.tradition)}</td></tr>`).join('')}
       </tbody>
     </table>`;
 }
@@ -725,7 +740,7 @@ function renderChallenges() {
     <div class="lib-grid">${list.map((c) => {
       if (c.locked) return '<div class="entry locked">🔒 Opens as the story goes on</div>';
       return `<div class="chal ${c.solved ? 'solved' : ''}" data-id="${c.id}">
-        ${c.tradition ? '<span class="tag tradition">Tradition</span>' : '<span class="tag scripture">Bible</span>'}
+        ${c.tradition ? '<span class="tag tradition">Ethiopian Bible</span>' : '<span class="tag scripture">Bible</span>'}
         <div class="look muted">Look in ${linkRefs(c.ref)} · reward ${fmt(c.reward)}</div>
         <div class="q">${esc(c.q)}</div>
         ${c.solved
@@ -748,8 +763,16 @@ $('#lib-body').addEventListener('click', async (e) => {
   const ref = e.target.closest('a.ref');
   if (ref) {
     e.preventDefault();
-    reader.chapter = Number(ref.dataset.ch);
-    reader.hl = [Number(ref.dataset.v1), Number(ref.dataset.v2)];
+    const span = [Number(ref.dataset.v1), Number(ref.dataset.v2)];
+    if (ref.dataset.book) {
+      if (reader.version !== 'ETH') reader.prev = reader.version;
+      reader.version = 'ETH';
+      reader.eth = { book: ref.dataset.book, chapter: Number(ref.dataset.ch), hl: span };
+    } else {
+      if (reader.version === 'ETH') reader.version = reader.prev || null;
+      reader.chapter = Number(ref.dataset.ch);
+      reader.hl = span;
+    }
     libTab = 'scripture';
     renderLibrary();
     return;
@@ -757,7 +780,11 @@ $('#lib-body').addEventListener('click', async (e) => {
   const ch = e.target.closest('.chap-btns button');
   if (ch) { reader.chapter = Number(ch.dataset.ch); reader.hl = null; renderReader(); return; }
   const ver = e.target.closest('.ver-btns button');
-  if (ver) { reader.version = ver.dataset.ver; renderReader(); return; }
+  if (ver) { if (reader.version !== 'ETH') reader.prev = reader.version; reader.version = ver.dataset.ver; renderReader(); return; }
+  const bk = e.target.closest('.book-btns button');
+  if (bk) { reader.eth = { book: bk.dataset.book, chapter: 1, hl: null }; renderReader(); return; }
+  const step = e.target.closest('.eth-nav button[data-step]');
+  if (step) { reader.eth.chapter += Number(step.dataset.step); reader.eth.hl = null; renderReader(); $('#lib-body').scrollIntoView({ block: 'start' }); return; }
   const pick = e.target.closest('.chal .choices button');
   if (pick) {
     const card = pick.closest('.chal');
@@ -953,3 +980,11 @@ $('#admin-out').addEventListener('click', async (e) => {
     if (user) signedIn(user); else signedOut();
   } catch (e) { signedOut(); }
 })();
+
+// Ethiopian Bible: pick a chapter from the list.
+$('#lib-body').addEventListener('change', (e) => {
+  if (e.target.id !== 'eth-ch') return;
+  reader.eth.chapter = Number(e.target.value);
+  reader.eth.hl = null;
+  renderReader();
+});
