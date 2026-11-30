@@ -18,7 +18,8 @@
     <nav id="nav" class="nav hidden">
       <button data-view="home" class="navbtn">Home</button>
       <button data-view="library" class="navbtn">Library</button>
-      <button data-view="family" class="navbtn" id="nav-family">Family</button>
+      <button data-view="friends" class="navbtn">Friends<span class="badge hidden" id="friends-badge"></span></button>
+      <button data-view="family" class="navbtn" id="nav-family">Family<span class="badge hidden" id="family-badge"></span></button>
       <button data-view="settings" class="navbtn">Settings</button>
       <button data-view="admin" class="navbtn hidden" id="nav-admin">Admin</button>
       <button id="logout" class="navbtn">Log out</button>
@@ -163,7 +164,7 @@
         </div>
       </div>
       <div class="card">
-        <h2>Coming in Phase 1</h2>
+        <h2>Phase 1 is complete</h2>
         <ul class="checklist">
           <li class="done">Accounts and family logins</li>
           <li class="done">The river valley map</li>
@@ -171,7 +172,7 @@
           <li class="done">Wheat, barley, sheep and goats</li>
           <li class="done">Households and families</li>
           <li class="done">The Library and search challenges</li>
-          <li>Friends and visiting</li>
+          <li class="done">Friends and visiting</li>
         </ul>
       </div>
     </section>
@@ -184,6 +185,7 @@
             <h2>The Biblical Library</h2>
             <div class="muted" id="lib-progress"></div>
           </div>
+          <button class="btn small" id="watch-creation" type="button">▶ Watch the Creation</button>
         </div>
         <div class="lib-tabs" role="tablist">
           <button class="lib-tab active" data-tab="scripture">Scripture</button>
@@ -203,12 +205,60 @@
       <div id="lib-body"></div>
     </section>
 
+    <!-- Friends -->
+    <section id="view-friends" class="view hidden">
+      <div id="friends-home">
+        <div class="card">
+          <h2>Friends</h2>
+          <p>Add up to 5 friends with their friend code. When you're both friends, you can visit each other's settlement and see the Bible history each of you has discovered. Visits are look-only: nobody can change another player's settlement.</p>
+          <div class="stats">
+            <div class="stat"><span>Your friend code</span><strong id="fr-code">—</strong>
+              <button class="btn small" id="fr-copy" type="button">Copy</button></div>
+            <div class="stat"><span>Friends</span><strong id="fr-count">—</strong></div>
+          </div>
+          <form id="form-friend" class="form inline-form">
+            <label>Friend's code<input name="code" maxlength="9" placeholder="ABCD-2345" autocomplete="off" autocapitalize="characters" required></label>
+            <button class="btn primary" type="submit">Add friend</button>
+          </form>
+          <p class="muted child-only hidden">Your parent approves each new friend from their Family page.</p>
+        </div>
+        <div id="fr-requests"></div>
+        <div id="fr-list"></div>
+      </div>
+      <div id="visit" class="hidden">
+        <div class="card visit-head">
+          <button class="btn small" id="visit-back" type="button">‹ Back to friends</button>
+          <div>
+            <h2 id="visit-title">Visiting</h2>
+            <div class="muted" id="visit-sub"></div>
+          </div>
+        </div>
+        <div class="card map-card">
+          <div class="map-wrap">
+            <canvas id="visit-map" aria-label="A friend's settlement map"></canvas>
+            <div class="map-tools">
+              <button class="btn small" id="vzoom-in" type="button" aria-label="Zoom in">+</button>
+              <button class="btn small" id="vzoom-out" type="button" aria-label="Zoom out">−</button>
+              <button class="btn small" id="vmap-home" type="button" aria-label="Back to camp">⌂</button>
+            </div>
+          </div>
+          <div id="visit-tile" class="tile-info"><strong>Tap the map to look around</strong><span class="muted">You can look, but not change anything.</span></div>
+        </div>
+        <div id="visit-body"></div>
+      </div>
+    </section>
+
     <!-- Family -->
     <section id="view-family" class="view hidden">
       <div class="card">
         <h2>Family</h2>
         <p>Children under 13 play on accounts you make here. They log in with the username and password you choose. You can reset their password or remove the account any time.</p>
         <div id="children" class="list"></div>
+      </div>
+      <div class="card">
+        <h3>Your children's friends</h3>
+        <p class="muted">Children can only become friends with someone after you approve it here. Friends can visit each other's settlement and see what Bible history they have discovered. There is no chat.</p>
+        <div id="family-friends" class="list"></div>
       </div>
       <div class="card">
         <h3>Add a child</h3>
@@ -283,6 +333,7 @@
 
   <footer class="foot">Biblical Civilization <span id="ver"></span></footer>
   <script src="/map.js"></script>
+  <script src="/creation.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>
