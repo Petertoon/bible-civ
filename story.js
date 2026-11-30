@@ -6,7 +6,7 @@
 //
 // Labels used on people and notes:
 //   scripture       - named or described in the Bible
-//   tradition       - from an ancient writing that is not Scripture (here, the Book of Jubilees)
+//   tradition       - from a book in the Ethiopian Bible but not the KJV/WEB (here, Jubilees)
 //
 // Timing: Genesis gives Adam's age at Seth's birth (130) and at his death (930).
 // For the years between, the story follows the Book of Jubilees chapter 4
@@ -45,7 +45,7 @@ const STAGES = [
     refs: 'Genesis 4:1',
     text: [
       '“And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD.” (Genesis 4:1)',
-      'Bring in your first harvest. Then the years pass: Genesis does not say when Cain was born, but the Book of Jubilees (not Scripture) puts it in years 64–70 after creation.',
+      'Bring in your first harvest. Then the years pass: Genesis does not say when Cain was born, but the Book of Jubilees (in the Ethiopian Bible) puts it in years 64–70 after creation.',
     ],
     tasks: [
       { label: 'Reap your first harvest', check: (g) => g.stats.reaped >= 1 },
@@ -88,7 +88,7 @@ const STAGES = [
       const adam = api.person(g, 'Adam');
       api.addPerson(g, {
         name: 'Awan', sex: 'f', age: Math.max(0, (adam ? adam.age : 96) - 78), label: 'tradition', ref: 'Genesis 5:4; Jubilees 4:1',
-        note: 'Genesis 5:4 says Adam “begat sons and daughters” but does not name them. The name Awan, and her birth in years 78–84, come from the Book of Jubilees (4:1), an ancient Jewish writing that is not Scripture.',
+        note: 'Genesis 5:4 says Adam “begat sons and daughters” but does not name them. The name Awan, and her birth in years 78–84, come from the Book of Jubilees (4:1). Jubilees is in the Ethiopian Bible but not in the KJV or WEB.',
       });
       const cain = api.person(g, 'Cain');
       const abel = api.person(g, 'Abel');
@@ -98,7 +98,7 @@ const STAGES = [
     },
     text: [
       '“And Abel was a keeper of sheep, but Cain was a tiller of the ground.” (Genesis 4:2)',
-      'Years have passed. Cain works the fields and Abel watches the flock. Adam and Eve also have a daughter: Scripture says Adam “begat sons and daughters” (Genesis 5:4), and the Book of Jubilees (not Scripture) names her Awan. Grow the farm, grow the flock, and build an altar.',
+      'Years have passed. Cain works the fields and Abel watches the flock. Adam and Eve also have a daughter: Scripture says Adam “begat sons and daughters” (Genesis 5:4), and the Book of Jubilees (in the Ethiopian Bible) names her Awan. Grow the farm, grow the flock, and build an altar.',
     ],
     tasks: [
       { label: 'Have 3 fields', check: (g, f) => f(g, 'field') >= 3, have: (g, f) => f(g, 'field'), need: 3 },
@@ -159,7 +159,7 @@ const STAGES = [
       toAdamAge(g, api, 134);
       api.addPerson(g, {
         name: 'Azura', sex: 'f', age: 0, label: 'tradition', ref: 'Genesis 5:4; Jubilees 4:8',
-        note: 'Genesis 5:4 says Adam “begat sons and daughters” but does not name them. The name Azura, and her birth in years 134–140, come from the Book of Jubilees (4:8), an ancient Jewish writing that is not Scripture.',
+        note: 'Genesis 5:4 says Adam “begat sons and daughters” but does not name them. The name Azura, and her birth in years 134–140, come from the Book of Jubilees (4:8). Jubilees is in the Ethiopian Bible but not in the KJV or WEB.',
       });
       api.log(g, 'A daughter, Azura, was born to Adam and Eve.');
     },
