@@ -4,6 +4,7 @@
 // Step 4: barley and wheat fields, sheep and goats.
 // Step 5: households and families.
 // Genesis story chapters: story cards, chapter tasks, offerings.
+// Biblical Library: Scripture reader, people, places, timeline, daily life, challenges.
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -57,6 +58,7 @@ function show(view) {
   $$('.navbtn[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
   if (view === 'family') loadChildren();
   if (view === 'settings') fillSettings();
+  if (view === 'library') loadLibrary();
 }
 
 function authForm(name) {
@@ -258,6 +260,7 @@ function renderHud() {
     chip('Wool', '🧶', Math.floor(r.wool || 0)),
     chip('Sheep', '🐑', f.sheep),
     chip('Goats', '🐐', f.goats),
+    chip('Knowledge points', '📜', (g.learningSummary || {}).points || 0),
     chip('Workers busy / total', '👷', `${Math.min(g.jobs.length, g.workers)}/${g.workers}`),
   ].join('');
   renderFarm();
@@ -627,6 +630,155 @@ $('#rename').addEventListener('click', async () => {
     $('#settle-name').textContent = s.name;
     say('Settlement renamed.');
   } catch (err) { say(err.message, 'error'); }
+});
+
+// ---------- Biblical Library ----------
+
+let libData = null;
+let libTab = 'scripture';
+let reader = { version: null, chapter: 1, hl: null };
+const LABEL_NAME = { scripture: 'Bible', tradition: 'Tradition', history: 'History', game: 'Game' };
+
+async function loadLibrary() {
+  if (!reader.version) reader.version = (me && me.bibleVersion) || 'KJV';
+  try {
+    libData = await api('/api/library');
+    renderLibrary();
+  } catch (err) { say(err.message, 'error'); }
+}
+
+// Turn "Genesis 2:5–6" into a link that opens the reader at that passage.
+function linkRefs(text) {
+  return esc(text).replace(/Genesis (\d+):(\d+)(?:[–-](\d+))?/g, (m, c, a, b) =>
+    Number(c) <= 5 ? `<a href="#" class="ref" data-ch="${c}" data-v1="${a}" data-v2="${b || a}">${m}</a>` : m);
+}
+
+function renderLibrary() {
+  if (!libData) return;
+  const entries = libData.entries;
+  const found = entries.filter((e) => !e.locked).length;
+  const solved = libData.challenges.filter((c) => c.solved).length;
+  $('#lib-progress').textContent = `${libData.points} knowledge points · ${found} of ${entries.length} discovered · ${solved} of ${libData.challenges.length} challenges solved`;
+  $$('.lib-tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === libTab));
+  const body = $('#lib-body');
+  if (libTab === 'scripture') return renderReader();
+  if (libTab === 'timeline') return renderTimeline();
+  if (libTab === 'challenges') return renderChallenges();
+  const list = entries.filter((e) => e.cat === libTab);
+  body.innerHTML = `<div class="lib-grid">${list.map((e) => e.locked
+    ? `<div class="entry locked">🔒 Discover this as the story goes on</div>`
+    : `<div class="entry">
+        <span class="tag ${e.label}">${LABEL_NAME[e.label]}</span>
+        <h3>${esc(e.title)}</h3>
+        <div class="refs">${linkRefs(e.refs)}</div>
+        <p>${linkRefs(e.explore)}</p>
+        <details><summary>Study deeper</summary><p>${linkRefs(e.deeper)}</p></details>
+      </div>`).join('')}</div>`;
+}
+
+async function renderReader() {
+  const body = $('#lib-body');
+  body.innerHTML = '<div class="reader"><p class="muted">Opening the scroll…</p></div>';
+  try {
+    const c = await api(`/api/bible/${reader.version}/${reader.chapter}`);
+    const hl = reader.hl;
+    body.innerHTML = `
+      <div class="reader">
+        <div class="reader-bar">
+          <div class="chap-btns">${c.chapters.map((n) => `<button data-ch="${n}" class="${n === c.chapter ? 'active' : ''}">Genesis ${n}</button>`).join('')}</div>
+          <div class="ver-btns"><button data-ver="KJV" class="${c.version === 'KJV' ? 'active' : ''}">KJV</button><button data-ver="WEB" class="${c.version === 'WEB' ? 'active' : ''}">WEB</button></div>
+        </div>
+        <h3>${esc(c.book)} ${c.chapter}</h3>
+        <div class="verses">${c.verses.map(([v, t]) => {
+          const on = hl && v >= hl[0] && v <= hl[1];
+          return `<sup id="v${v}">${v}</sup><span class="${on ? 'hl' : ''}">${esc(t)}</span> `;
+        }).join('')}</div>
+        <div class="src">${esc(c.name)}. Genesis 1–5 is in the Library now; more books come with later phases.</div>
+      </div>`;
+    if (hl) { const el = $(`#v${hl[0]}`); if (el) el.scrollIntoView({ block: 'center' }); }
+  } catch (err) { body.innerHTML = `<div class="reader">${esc(err.message)}</div>`; }
+}
+
+function renderTimeline() {
+  const rows = libData.timeline;
+  const intro = libData.entries.find((e) => e.id === 'timeline-adam');
+  $('#lib-body').innerHTML = `
+    <div class="entry" style="margin-bottom:12px">
+      <span class="tag scripture">Bible</span> <span class="tag tradition">Tradition</span>
+      <h3>From Adam to Seth</h3>
+      <p>${linkRefs(intro && !intro.locked ? intro.explore : '')}</p>
+      <p class="muted">${esc(intro && !intro.locked ? intro.deeper : '')}</p>
+    </div>
+    <table class="tl">
+      <thead><tr><th>Year</th><th>Event</th><th>Scripture</th><th>Jubilees (not Scripture)</th></tr></thead>
+      <tbody>${rows.map((r) => r.locked
+        ? `<tr class="locked"><td class="yr">?</td><td colspan="3">🔒 Discover this as the story goes on</td></tr>`
+        : `<tr><td class="yr">${esc(r.year)}</td><td>${esc(r.event)}</td><td>${linkRefs(r.scripture)}<span class="jub">Jubilees: ${esc(r.tradition)}</span></td><td>${esc(r.tradition)}</td></tr>`).join('')}
+      </tbody>
+    </table>`;
+}
+
+function renderChallenges() {
+  const list = libData.challenges;
+  const fmt = (rw) => Object.entries(rw).map(([k, v]) => `+${v} ${k}`).join(', ');
+  $('#lib-body').innerHTML = `<p class="muted" style="margin:4px 2px 12px">Look up each answer in the Scripture tab or your own Bible. Right the first time: full reward and 10 points. After a wrong try: half the reward and 5 points.</p>
+    <div class="lib-grid">${list.map((c) => {
+      if (c.locked) return '<div class="entry locked">🔒 Opens as the story goes on</div>';
+      return `<div class="chal ${c.solved ? 'solved' : ''}" data-id="${c.id}">
+        ${c.tradition ? '<span class="tag tradition">Tradition</span>' : '<span class="tag scripture">Bible</span>'}
+        <div class="look muted">Look in ${linkRefs(c.ref)} · reward ${fmt(c.reward)}</div>
+        <div class="q">${esc(c.q)}</div>
+        ${c.solved
+          ? `<div class="result good">✔ ${esc(c.correct)}</div>`
+          : `<div class="choices">${c.choices.map((ch, i) => `<button data-choice="${i}" type="button">${esc(ch)}</button>`).join('')}</div>
+             <div class="result"></div>`}
+      </div>`;
+    }).join('')}</div>`;
+}
+
+$('.lib-tabs').addEventListener('click', (e) => {
+  const t = e.target.closest('.lib-tab');
+  if (!t) return;
+  libTab = t.dataset.tab;
+  if (libTab !== 'scripture') reader.hl = null;
+  renderLibrary();
+});
+
+$('#lib-body').addEventListener('click', async (e) => {
+  const ref = e.target.closest('a.ref');
+  if (ref) {
+    e.preventDefault();
+    reader.chapter = Number(ref.dataset.ch);
+    reader.hl = [Number(ref.dataset.v1), Number(ref.dataset.v2)];
+    libTab = 'scripture';
+    renderLibrary();
+    return;
+  }
+  const ch = e.target.closest('.chap-btns button');
+  if (ch) { reader.chapter = Number(ch.dataset.ch); reader.hl = null; renderReader(); return; }
+  const ver = e.target.closest('.ver-btns button');
+  if (ver) { reader.version = ver.dataset.ver; renderReader(); return; }
+  const pick = e.target.closest('.chal .choices button');
+  if (pick) {
+    const card = pick.closest('.chal');
+    const out = card.querySelector('.result');
+    $$('button', card).forEach((b) => { b.disabled = true; });
+    try {
+      const r = await api('/api/library/answer', { body: { id: card.dataset.id, choice: Number(pick.dataset.choice) } });
+      if (!r.correct) {
+        out.className = 'result bad';
+        out.textContent = r.hint;
+        $$('button', card).forEach((b) => { b.disabled = false; });
+        pick.disabled = true;
+        return;
+      }
+      libData = r.library;
+      if (r.game) applyGame(r);
+      const rw = Object.entries(r.reward).map(([k, v]) => `+${v} ${k}`).join(', ');
+      say(`Correct! ${rw}, +${r.points} knowledge points.`);
+      renderLibrary();
+    } catch (err) { say(err.message, 'error'); $$('button', card).forEach((b) => { b.disabled = false; }); }
+  }
 });
 
 // ---------- settings ----------
