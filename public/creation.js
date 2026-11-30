@@ -13,8 +13,10 @@ const Creation = (() => {
     { title: 'The fifth day', ref: 'Genesis 1:20–23', ch: 1, from: 20, to: 23, show: [20, 21], draw: day5 },
     { title: 'The sixth day', ref: 'Genesis 1:24–31', ch: 1, from: 24, to: 31, show: [24, 27, 31], draw: day6 },
     { title: 'The seventh day', ref: 'Genesis 2:1–3, 8–10', ch: 2, from: 1, to: 10, show: [2, 3, 8, 9, 10], draw: day7, seconds: 28 },
-    { kicker: 'Years later', title: 'In the garden', ref: 'Genesis 3 · the Book of Jubilees (3:17) says seven years', ch: 3, from: 1, to: 24,
-      show: [1, 6, 21, 23, 24], draw: fall, seconds: 30, dot: 'Years later' },
+    { kicker: 'Years later', title: 'In the garden', ref: 'Genesis 3 · the Book of Jubilees (3:17) says seven years', ch: 3, from: 1, to: 21,
+      show: [1, 6, 21], draw: fall, seconds: 22, dot: 'Years later' },
+    { kicker: 'East of Eden', title: 'Sent out of the garden', ref: 'Genesis 3:22–24', ch: 3, from: 22, to: 24,
+      show: [22, 23, 24], draw: eastOfEden, seconds: 27, dot: 'East of Eden' },
   ];
   const SCENE_SECONDS = 14;                 // most days; a day can set its own `seconds`
   const secs = () => DAYS[scene].seconds || SCENE_SECONDS;
@@ -416,13 +418,13 @@ const Creation = (() => {
     const { S, tx, ty } = g;
     const P = S * 0.55;                       // size of the people next to the great tree
     // 0-6 s the serpent speaks (3:1) · 6-12 she takes the fruit (3:6) · 12-18 coats of skins (3:21)
-    // 18-24 sent out of the garden (3:23) · 24-30 the flaming sword guards the tree of life (3:24)
+    // 18-22 they turn to go (the next scene shows them leaving)
     const coat = ramp(t, 13, 15);
     const robeA = mixColor('#e9dcc0', '#8a5a34', coat), robeE = mixColor('#efe3c9', '#9a6a40', coat);
-    const out = ramp(t, 18, 27);
-    const walk = out * w * 0.45;
+    const out = ramp(t, 17, 23);
+    const walk = out * w * 0.3;
     const bob = out > 0 && out < 1 ? Math.abs(Math.sin(t * 6)) * 1.2 * P : 0;
-    ctx.save(); ctx.globalAlpha = 1 - ramp(t, 25, 28);
+    ctx.save(); ctx.globalAlpha = 1 - ramp(t, 20, 22);
     const ax = tx + 15 * S + walk, ex = tx - 11 * S + walk;
     person(ex, ty - bob, P, robeE, '#4a2f1d', true);
     person(ax, ty - bob * 0.6, P * 1.05, robeA, '#3b2a1c', false);
@@ -430,15 +432,119 @@ const Creation = (() => {
     if (t > 9 && t < 13) circle(ax - 9 * P, ty - 26 * P, 2.2 * P, '#e8b23a');  // "and he did eat"
     ctx.restore();
     if (t < 16) { ctx.save(); ctx.globalAlpha = 1 - ramp(t, 13, 16); serpent(tx, ty, S, t); ctx.restore(); }
-    // a flaming sword which turned every way, to keep the way of the tree of life
-    const flame = ramp(t, 23, 25);
-    if (flame > 0) {
-      const fx = g.lifeX + 24 * g.L, fy = g.lifeY - 18 * g.L, a = t * 2.2, L = 14 * g.L;
-      glow(fx, fy, L * 2.2, 'rgba(255,150,40,1)', 0.7 * flame);
-      ctx.save(); ctx.globalAlpha = flame; ctx.strokeStyle = '#ffd36a'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(fx - Math.cos(a) * L, fy - Math.sin(a) * L); ctx.lineTo(fx + Math.cos(a) * L, fy + Math.sin(a) * L); ctx.stroke();
+  }
+
+  // A cherub: a tall figure made of light with great wings and no face drawn.
+  function cherub(x, y, s, t, flip) {
+    const H = 92 * s, flap = Math.sin(t * 1.4 + (flip ? 1 : 0)) * 0.06;
+    glow(x, y - H * 0.55, H * 0.9, 'rgba(255,244,200,1)', 0.55);
+    ctx.save(); ctx.translate(x, y); if (flip) ctx.scale(-1, 1);
+    // wings: raised up behind, layered feathers
+    for (const side of [-1, 1]) {
+      ctx.save(); ctx.translate(side * 6 * s, -H * 0.72); ctx.rotate(side * (0.35 + flap));
+      for (let f = 0; f < 4; f++) {
+        ctx.fillStyle = `rgba(255,${246 - f * 8},${222 - f * 18},${0.85 - f * 0.12})`;
+        ctx.beginPath(); ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(side * (26 + f * 6) * s, -(34 + f * 8) * s, side * (12 + f * 10) * s, -(70 + f * 6) * s);
+        ctx.quadraticCurveTo(side * (6 + f * 4) * s, -(36 + f * 4) * s, 0, 8 * s);
+        ctx.fill();
+      }
       ctx.restore();
     }
+    // the body: a long robe of light
+    const g = ctx.createLinearGradient(0, -H, 0, 0);
+    g.addColorStop(0, 'rgba(255,255,245,0.95)'); g.addColorStop(1, 'rgba(255,226,150,0.6)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(-12 * s, 0); ctx.lineTo(-7 * s, -H * 0.78); ctx.lineTo(7 * s, -H * 0.78); ctx.lineTo(12 * s, 0); ctx.closePath(); ctx.fill();
+    circle(0, -H * 0.86, 8 * s, 'rgba(255,255,240,0.95)');
+    glow(0, -H * 0.86, 22 * s, 'rgba(255,250,220,1)', 0.8);
+    ctx.restore();
+  }
+
+  // The flaming sword, turning every way.
+  function flamingSword(x, y, L, t, alpha) {
+    const a = t * 2.4;
+    glow(x, y, L * 2.4, 'rgba(255,140,30,1)', 0.75 * alpha);
+    ctx.save(); ctx.globalAlpha = alpha; ctx.lineCap = 'round';
+    const dx = Math.cos(a) * L, dy = Math.sin(a) * L;
+    ctx.strokeStyle = '#fff3c4'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x - dx, y - dy); ctx.lineTo(x + dx, y + dy); ctx.stroke();
+    // flames along the blade, flickering
+    for (let i = 0; i <= 10; i++) {
+      const k = i / 10 * 2 - 1, fl = 0.6 + 0.4 * Math.sin(t * 17 + i * 2.3);
+      circle(x + dx * k, y + dy * k - 3 * fl, (4 + 3 * fl) * (1 - Math.abs(k) * 0.4), i % 2 ? 'rgba(255,170,40,.85)' : 'rgba(255,90,20,.75)');
+    }
+    // the trail it leaves as it turns
+    ctx.strokeStyle = 'rgba(255,180,60,.25)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(x, y, L, a - 0.9, a); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, L, a + Math.PI - 0.9, a + Math.PI); ctx.stroke();
+    ctx.restore();
+  }
+
+  function thorns(x, y, s) {
+    ctx.strokeStyle = '#5a4a2a'; ctx.lineWidth = 1.6 * s; ctx.beginPath();
+    for (let i = 0; i < 7; i++) {
+      const a = -Math.PI / 2 + (i - 3) * 0.32, r = (12 + rnd(i + x) * 8) * s;
+      ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+      ctx.moveTo(x + Math.cos(a) * r * 0.6, y + Math.sin(a) * r * 0.6); ctx.lineTo(x + Math.cos(a + 0.6) * r * 0.75, y + Math.sin(a + 0.6) * r * 0.75);
+    }
+    ctx.stroke();
+    if (rnd(x) > 0.5) circle(x + 3 * s, y - 14 * s, 2.6 * s, '#9c6fb4'); // a thistle flower
+  }
+
+  // East of Eden: cherubims and a flaming sword keep the way of the tree of life,
+  // and Adam and Eve walk out into the world (Genesis 3:22-24).
+  function eastOfEden(t) {
+    const s = Math.min(w, h) / 560;
+    const dusk = ramp(t, 0, 24);
+    sky(mixColor('#c58a6a', '#4a3a5e', dusk), mixColor('#f1c48c', '#c27a5a', dusk), 0, h);
+    stars(40, ramp(t, 16, 27) * 0.6, t);
+    const gx = w * 0.5, gy = h * 0.6;                // the way into the garden
+    // the garden behind: a hill with the tree of life, and thick trees on either side of the way
+    land(h * 0.54, h * 0.12, mixColor('#4f7a3a', '#2f4a2a', dusk * 0.7), 0.9);
+    const lx = w * 0.32, ly = landY(lx, h * 0.54, h * 0.12, 0.9);
+    glow(lx, ly - 28 * s, 75 * s, 'rgba(255,255,225,1)', 0.5);
+    tree(lx, ly + 2, s * 1.5, 1, 1.1, '#fff6cf');
+    // a waterfall far off
+    const wx = w * 0.72, wy = landY(wx, h * 0.54, h * 0.12, 0.9);
+    ctx.fillStyle = 'rgba(220,240,250,.8)'; ctx.fillRect(wx, wy - 2, 6 * s, gy - wy - 6);
+    // the edge of the garden: rows of trees, leaving the way open in the middle
+    const gap = 95 * s;
+    for (let row = 2; row >= 0; row--) {   // back rows first
+      for (let i = 0; i < 13; i++) {
+        const x = (i + 0.5 + (row % 2 ? 0.5 : 0)) / 13 * w;
+        if (Math.abs(x - gx) < gap) continue;
+        const y = gy - row * 12 * s + rnd(i + row * 9) * 6 * s;
+        const r = (26 + rnd(i * 3 + row) * 12) * s;
+        ctx.fillStyle = '#5a3d24'; ctx.fillRect(x - 2 * s, y - r * 0.8, 4 * s, r * 0.8);
+        circle(x, y - r * 1.2, r, mixColor(['#3b7d3c', '#2f6b34', '#285c2e'][row], '#22402a', dusk * 0.6));
+        circle(x - r * 0.5, y - r * 0.9, r * 0.7, mixColor('#367a3a', '#26462c', dusk * 0.6));
+      }
+    }
+    // outside the garden: harder ground and a path leading away
+    ctx.fillStyle = mixColor('#a99868', '#5e5440', dusk);
+    ctx.fillRect(0, gy, w, h - gy);
+    ctx.fillStyle = mixColor('#d1bb86', '#7a6a4e', dusk);
+    ctx.beginPath(); ctx.moveTo(gx - 22 * s, gy); ctx.lineTo(gx + 22 * s, gy); ctx.lineTo(w * 0.86, h); ctx.lineTo(w * 0.5, h); ctx.closePath(); ctx.fill();
+    for (let i = 0; i < 14; i++) {
+      const x = rnd(i + 40) * w, y = gy + 20 * s + rnd(i + 60) * (h - gy);
+      const onPath = x > mix(gx - 30 * s, w * 0.48, (y - gy) / (h - gy)) && x < mix(gx + 30 * s, w * 0.88, (y - gy) / (h - gy));
+      if (!onPath) thorns(x, y, s * (0.6 + (y - gy) / (h - gy)));
+    }
+    // the cherubims on either side of the way, and the flaming sword between them
+    const appear = ramp(t, 0.5, 4);
+    ctx.save(); ctx.globalAlpha = appear;
+    cherub(gx - 62 * s, gy + 6 * s, s * 1.3, t, false);
+    cherub(gx + 62 * s, gy + 6 * s, s * 1.3, t, true);
+    ctx.restore();
+    flamingSword(gx, gy - 60 * s, 44 * s, t, ramp(t, 2.5, 5));
+    // Adam and Eve walk away from the garden, down the path toward us
+    const p = ramp(t, 6, 24);
+    const px = mix(gx + 6 * s, w * 0.7, p), py = mix(gy + 18 * s, h * 0.97, p), sc = mix(0.55, 2.4, p) * s;
+    const bob = p > 0 && p < 1 ? Math.abs(Math.sin(t * 5)) * 1.5 * sc : 0;
+    ctx.save(); ctx.globalAlpha = ramp(t, 4, 6) * (1 - ramp(t, 24.5, 26.5));
+    person(px - 11 * sc, py - bob, sc, '#9a6a40', '#4a2f1d', true);
+    person(px + 11 * sc, py - bob * 0.6, sc * 1.05, '#8a5a34', '#3b2a1c', false);
+    ctx.restore();
   }
 
   // ---------- running the scene ----------
