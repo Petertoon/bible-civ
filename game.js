@@ -1,5 +1,6 @@
 // game.js - the settlement's rules: clock, seasons, buildings, gathering,
-// crops (barley and wheat), the flock (sheep and goats), and households.
+// crops (barley and wheat), the flock (sheep and goats), households, and the
+// Genesis story chapters (see story.js).
 //
 // Climate: before the Flood there is no rain; a mist goes up from the earth and
 // waters the ground (Genesis 2:5-6). Rain and the rainy/dry seasons begin with
@@ -8,6 +9,8 @@
 //
 // Time only moves while the game is open: the page checks in every few seconds,
 // and the server never moves the clock more than MAX_STEP_MS per check-in.
+
+const story = require('./story');
 
 const DAY_MS = 10000;        // 1 game day = 10 real seconds at 1x speed
 const MAX_STEP_MS = 15000;   // closed tab = paused clock
@@ -147,22 +150,38 @@ function calendar(day, climate = 'mist') {
 
 function newGame() {
   return {
-    version: 3,
+    version: 4,
     climate: 'mist',         // no rain before the Flood
     day: 2 * DAYS_PER_MONTH, // start at sowing time
     speed: 1,
     lastTick: Date.now(),
-    workers: 4,
+    workers: 2,
     hungry: false,
-    households: [startingHousehold()],
-    nextPerson: 6,
-    resources: { wood: 20, stone: 10, barley: 6, wheat: 6, milk: 0, wool: 0 },
-    flock: { sheep: 4, goats: 3 },
+    households: [adamHousehold()],
+    nextPerson: 3,
+    remembered: [],   // people who have died or gone away
+    story: { stage: 'eden', cards: ['eden'] },
+    stats: { wood: 0, stone: 0, sown: 0, reaped: 0, offerings: 0 },
+    resources: { wood: 12, stone: 6, barley: 6, wheat: 6, milk: 0, wool: 0 },
+    flock: { sheep: 2, goats: 2 },
     shearedYear: 0,
     buildings: [],  // { id, type, x, y, done }
     jobs: [],       // { id, kind: 'build'|'gather', x, y, type, days, progress, buildingId? }
     nextId: 1,
-    log: [{ day: 10, text: 'Year 1, Sowing: The House of Tavor has arrived in the valley. A mist goes up from the earth and waters the ground (Genesis 2:6).' }],
+    log: [{ day: 10, text: 'Year 1, Sowing: Adam and Eve begin their life east of Eden. A mist goes up from the earth and waters the ground (Genesis 2:6).' }],
+  };
+}
+
+function adamHousehold() {
+  return {
+    id: 1,
+    name: 'Adam and Eve',
+    home: 'camp',
+    biblical: true,
+    members: [
+      { id: 1, name: 'Adam', sex: 'm', age: 1, parent: true, created: true, label: 'scripture', ref: 'Genesis 2:7', note: 'Formed by God “of the dust of the ground” (Genesis 2:7).' },
+      { id: 2, name: 'Eve', sex: 'f', age: 1, parent: true, created: true, label: 'scripture', ref: 'Genesis 2:22; 3:20', note: '“The mother of all living” (Genesis 3:20).' },
+    ],
   };
 }
 
@@ -189,7 +208,7 @@ function pickName(game, sex) {
 }
 
 const people = (game) => game.households.flatMap((h) => h.members);
-const isGrown = (m) => m.age >= GROWN_AGE;
+const isGrown = (m) => m.created || m.age >= GROWN_AGE;
 const adults = (game) => people(game).filter(isGrown).length;
 
 // Brings games saved by older versions up to date.
@@ -211,8 +230,11 @@ function migrate(game) {
     if (home) game.households[0].home = home.id;
     addLog(game, 'Meet your family, the House of Tavor: Tavor, Lina, Oren, Noga and young Ziv.');
   }
+  if (!game.story) game.story = { stage: null, cards: [] }; // games from before the story: free play
+  if (!game.stats) game.stats = { wood: 0, stone: 0, sown: 0, reaped: 0, offerings: 0 };
+  if (!game.remembered) game.remembered = [];
   game.workers = adults(game);
-  game.version = 3;
+  game.version = 4;
   return game;
 }
 
@@ -357,6 +379,7 @@ function familyEvents(game, c) {
   // Wheat harvest and feasting: well-fed families may welcome a child.
   if (c.monthIndex === BIRTH_FEAST_MONTH && !game.hungry) {
     for (const h of game.households) {
+      if (h.biblical) continue; // biblical births follow the story, not chance
       const parents = h.members.filter((m) => m.parent);
       const kids = h.members.filter((m) => !m.parent && !isGrown(m)).length;
       if (parents.length === 2 && kids < MAX_CHILDREN && grain() >= seedReserve(game) + 5 && Math.random() < 0.6) {
@@ -373,6 +396,7 @@ function familyEvents(game, c) {
     const home = freeShelter(game);
     if (!home) return;
     for (const h of game.households) {
+      if (h.biblical) continue;
       const child = h.members.find((m) => !m.parent && m.age >= 16);
       if (!child) continue;
       h.members = h.members.filter((m) => m.id !== child.id);
@@ -482,7 +506,10 @@ function advance(game, map, now = Date.now()) {
         addLog(game, `The sheep are sheared: +${wool} wool.`);
       } else if (job.kind === 'gather') {
         const g = GATHER[job.type];
-        for (const [k, v] of Object.entries(g.gives)) game.resources[k] = (game.resources[k] || 0) + v;
+        for (const [k, v] of Object.entries(g.gives)) {
+          game.resources[k] = (game.resources[k] || 0) + v;
+          game.stats[k] = (game.stats[k] || 0) + v;
+        }
         setFeature(map, job.x, job.y, '.');
         mapChanged = true;
         addLog(game, `${g.action} done: +${costText(g.gives)}.`);
@@ -566,12 +593,14 @@ function finishFieldJob(game, job) {
     addLog(game, 'A field is plowed and ready for seed.');
   } else if (job.kind === 'sow') {
     b.crop = { stage: 'sown', type: job.crop, late: job.late };
+    game.stats.sown += 1;
     addLog(game, `A field is sown with ${job.crop}.`);
   } else if (job.kind === 'reap') {
     const crop = b.crop.type;
     const amount = Math.round(CROPS[crop].yield * job.ground * (b.crop.late ? 0.8 : 1));
     const { kept, lost } = addGrain(game, crop, amount);
     b.crop = { stage: 'unplowed' };
+    game.stats.reaped += 1;
     addLog(game, `Reaped and threshed: +${kept} ${crop}.` + (lost ? ` ${lost} was lost: no room to store it. Build a storehouse.` : ''));
   }
 }
@@ -620,6 +649,108 @@ function shear(game, x, y) {
   return null;
 }
 
+// ---------- the Genesis story ----------
+
+// Tools the story chapters use to change the game.
+const storyApi = {
+  log: addLog,
+  person: (game, name) => people(game).find((m) => m.name === name),
+  addPerson(game, p) {
+    const h = game.households.find((x) => x.biblical) || game.households[0];
+    h.members.push({ id: game.nextPerson++, ...p });
+  },
+  removePerson(game, name, note) {
+    for (const h of game.households) {
+      const m = h.members.find((x) => x.name === name);
+      if (m) {
+        h.members = h.members.filter((x) => x !== m);
+        game.remembered.push({ name: m.name, note, ref: m.ref });
+      }
+    }
+  },
+  // Many years go by at once, so the story can follow the Bible's timeline.
+  passYears(game, years) {
+    if (years <= 0) return;
+    game.day += years * story.YEAR_DAYS;
+    for (const m of people(game)) m.age += years;
+    const total = animals(game), space = animalSpace(game);
+    const grown = Math.min(space, Math.max(total, total * 2));
+    if (total > 0 && grown > total) {
+      const sheep = Math.round((game.flock.sheep / total) * grown);
+      game.flock = { sheep, goats: grown - sheep };
+    }
+    for (const b of finished(game, 'field')) if (b.crop.stage !== 'plowed') b.crop = { stage: 'unplowed' };
+    game.shearedYear = 0;
+  },
+  addTavor(game) {
+    const h = startingHousehold();
+    h.id = Math.max(...game.households.map((x) => x.id)) + 1;
+    h.note = 'A family of Adam’s descendants. Scripture does not name them; the names are the game’s own.';
+    for (const m of h.members) { m.id = game.nextPerson++; m.label = 'reconstruction'; }
+    const home = freeShelter(game);
+    h.home = home ? home.id : 'camp';
+    game.households.push(h);
+    addLog(game, 'The House of Tavor, a family of Adam’s descendants, has moved into the new shelter.');
+  },
+};
+
+function storyTasks(game, map) {
+  const stage = story.byId[game.story && game.story.stage];
+  if (!stage) return null;
+  const st = flockStatus(game, map);
+  const f = (g, type) => finished(g, type).length;
+  return stage.tasks.map((t) => ({
+    label: t.label,
+    done: !!t.check(game, f, st),
+    have: t.have ? Math.floor(t.have(game, f, st)) : undefined,
+    need: t.need,
+  }));
+}
+
+// Moves the story on when the current chapter's tasks are all done.
+function checkStory(game, map) {
+  for (let guard = 0; guard < 3; guard++) {
+    const stage = story.byId[game.story && game.story.stage];
+    if (!stage || !stage.tasks.length) return;
+    if (!storyTasks(game, map).every((t) => t.done)) return;
+    if (stage.done) stage.done(game, storyApi);
+    if (stage.after) game.story.cards.push(`after:${stage.id}`);
+    const next = story.STAGES[stage.index + 1];
+    game.story.stage = next ? next.id : null;
+    if (next) {
+      if (next.start) next.start(game, storyApi);
+      game.story.cards.push(next.id);
+    }
+    game.workers = adults(game);
+  }
+}
+
+// The player has read the story card on top.
+function storySeen(game) {
+  game.story.cards.shift();
+  return null;
+}
+
+// Genesis 4:3-4: Cain brings grain, Abel a lamb from the flock.
+function offer(game, map, x, y) {
+  if (!game.story || game.story.stage !== 'offerings') return 'Offerings are part of the story later on.';
+  const altar = game.buildings.find((b) => b.x === x && b.y === y && b.type === 'altar' && b.done);
+  if (!altar) return 'Bring offerings at a finished altar.';
+  const grain = game.resources.barley + game.resources.wheat;
+  if (grain < 5) return 'You need 5 grain for the offering of the fruit of the ground.';
+  if (game.flock.sheep < 1) return 'You need a sheep for the offering of the firstlings of the flock.';
+  let need = 5;
+  for (const crop of ['barley', 'wheat']) {
+    const take = Math.min(need, game.resources[crop]);
+    game.resources[crop] -= take;
+    need -= take;
+  }
+  game.flock.sheep -= 1;
+  game.stats.offerings += 1;
+  addLog(game, 'Cain brought of the fruit of the ground, and Abel brought of the firstlings of his flock. (Genesis 4:3–4)');
+  return null;
+}
+
 // Rules the page needs to show buttons and highlight good spots.
 function rules() {
   return {
@@ -637,10 +768,11 @@ function rules() {
     lateSowMonths: LATE_SOW_MONTHS,
     shearMonths: SHEAR_MONTHS,
     grownAge: GROWN_AGE,
+    story: story.publicStages(),
     milkFood: MILK_FOOD,
     birthFeastMonth: BIRTH_FEAST_MONTH,
     marryMonth: MARRY_MONTH,
   };
 }
 
-module.exports = { newGame, migrate, advance, setSpeed, build, gather, remove, fieldWork, shear, flockStatus, rules, calendar };
+module.exports = { newGame, migrate, advance, setSpeed, build, gather, remove, fieldWork, shear, offer, storySeen, checkStory, storyTasks, flockStatus, rules, calendar };
