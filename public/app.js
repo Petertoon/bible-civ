@@ -3,6 +3,7 @@
 // Step 3: clock and seasons, gathering, buildings.
 // Step 4: barley and wheat fields, sheep and goats.
 // Step 5: households and families.
+// Genesis story chapters: story cards, chapter tasks, offerings.
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -228,6 +229,7 @@ function applyGame(r) {
   renderWork();
   renderLog();
   renderBuildBar();
+  renderStory();
   if (selectedTile && !placingType) showTile(MapView.describe(selectedTile.x, selectedTile.y));
 }
 
@@ -286,6 +288,71 @@ function sowingText() {
   return `Sowing time begins in ${daysUntilMonth(rules.sowMonths[0])} days`;
 }
 
+// ---------- the Genesis story ----------
+
+let modalOpen = null; // id of the story card being shown
+
+function stageInfo(id) {
+  if (!id) return null;
+  if (id.startsWith('after:')) {
+    const st = rules.story.find((x) => x.id === id.slice(6));
+    return st && st.after ? { ...st.after, id } : null;
+  }
+  const i = rules.story.findIndex((x) => x.id === id);
+  return i >= 0 ? { ...rules.story[i], number: i + 1 } : null;
+}
+
+function renderStory() {
+  const g = gameState;
+  const strip = $('#story-strip');
+  const stage = g.story && stageInfo(g.story.stage);
+  if (!stage) { strip.classList.add('hidden'); }
+  else {
+    strip.classList.remove('hidden');
+    $('#story-num').textContent = stage.number;
+    $('#story-refs').textContent = stage.refs;
+    $('#story-title').textContent = stage.title;
+    const tasks = g.storyTasks || [];
+    $('#story-tasks').innerHTML = tasks.length
+      ? tasks.map((t) => `<li class="${t.done ? 'done' : ''}">${esc(t.label)}${t.need && !t.done ? ` (${t.have}/${t.need})` : ''}</li>`).join('')
+      : '<li class="done">The story continues in the next chapters.</li>';
+  }
+  // Show the next unread story card.
+  const next = g.story && g.story.cards && g.story.cards[0];
+  if (next && modalOpen !== next) openStory(next);
+}
+
+function openStory(id, rereading) {
+  const card = stageInfo(id);
+  if (!card) return;
+  modalOpen = rereading ? null : id;
+  $('#modal-refs').textContent = card.refs + (card.number ? ` · Chapter ${card.number}` : '');
+  $('#modal-title').textContent = card.title;
+  $('#modal-text').innerHTML = card.text.map((p) => `<p class="${p.startsWith('“') ? 'verse' : ''}">${esc(p)}</p>`).join('');
+  $('#modal-ok').dataset.reread = rereading ? '1' : '';
+  $('#story-modal').classList.remove('hidden');
+}
+
+$('#modal-ok').addEventListener('click', async () => {
+  $('#story-modal').classList.add('hidden');
+  if ($('#modal-ok').dataset.reread) return;
+  modalOpen = null;
+  await act('/api/game/story-seen', {});
+});
+
+$('#story-reread').addEventListener('click', () => gameState && gameState.story && openStory(gameState.story.stage, true));
+
+$('#start-over').addEventListener('click', async () => {
+  if (!confirm('Start over with Adam and Eve in a new valley? Everything in your current settlement will be gone for good.')) return;
+  try {
+    await api('/api/settlement/reset', { method: 'POST' });
+    say('A new beginning.');
+    show('home');
+    window.scrollTo(0, 0);
+    loadSettlement();
+  } catch (err) { say(err.message, 'error'); }
+});
+
 function renderPeople() {
   const g = gameState, st = g.status;
   if (!g.households) return;
@@ -299,15 +366,24 @@ function renderPeople() {
     <div class="house">
       <h4>${esc(h.name)}</h4>
       <div class="home">${esc(homeName(h))}</div>
-      <ul>${h.members.slice().sort((a, b) => b.age - a.age).map((m) => `
-        <li><span>${esc(m.name)}, ${m.age}</span>
-          <span class="tag ${m.age >= grown ? 'work' : ''}">${m.age >= grown ? (m.parent ? 'parent · works' : 'works') : 'child'}</span></li>`).join('')}
+      ${h.note ? `<div class="person-note">${esc(h.note)}</div>` : ''}
+      <ul>${h.members.slice().sort((a, b) => b.age - a.age).map((m) => {
+        const works = m.created || m.age >= grown;
+        const job = m.role || (works ? (m.parent ? 'parent · works' : 'works') : 'child');
+        const label = { scripture: 'Bible', tradition: 'name from tradition', reconstruction: 'game family' }[m.label];
+        return `
+        <li><span>${esc(m.name)}, ${m.age}${m.created ? ' <span class="muted">(created)</span>' : ''}</span>
+          <span>${label ? `<span class="tag ${m.label}" title="${esc(m.note || '')}">${label}</span> ` : ''}<span class="tag ${works ? 'work' : ''}">${esc(job)}</span></span></li>
+        ${m.label === 'tradition' && m.note ? `<li class="person-note">${esc(m.note)}</li>` : ''}`;
+      }).join('')}
       </ul>
-    </div>`).join('');
+    </div>`).join('') + ((g.remembered || []).length ? `
+    <div class="house"><h4>Remembered</h4><ul>${g.remembered.map((r) => `<li class="person-note"><span><b>${esc(r.name)}</b>: ${esc(r.note)}</span></li>`).join('')}</ul></div>` : '');
   const days = st.eatPerDay ? Math.floor((Math.max(0, st.grain - st.seedReserve) + (g.resources.milk || 0) * rules.milkFood) / st.eatPerDay) : 0;
   const note = `${st.people} people, ${st.adults} working. They eat about ${st.eatPerDay.toFixed(1)} food a day: milk first, then barley, then wheat. ` +
     `${st.seedReserve} grain is kept back as seed for your fields. Food on hand lasts about ${days} days. ` +
-    (st.freeShelters ? `There is an empty shelter: after the harvest, a grown child may marry and move in.` :
+    (!g.households.some((h) => !h.biblical) ? 'Children are born as the story unfolds.' :
+      st.freeShelters ? `There is an empty shelter: after the harvest, a grown child may marry and move in.` :
       `Build another family shelter so a grown child can marry and start a household.`) +
     ` Children grow up and start working at ${grown}.`;
   $('#households').innerHTML = cards + `<div class="people-note">${st.hungry ? '<strong style="color:var(--error)">Your people are hungry! Work goes at half speed.</strong> ' : ''}${esc(note)}</div>`;
@@ -442,9 +518,11 @@ function showTile(t) {
     const family = (gameState.households || []).find((h) => h.home === t.building.id);
     const status = family ? `Home of the ${family.name}` : t.building.done ? 'Finished' : `Being built: ${Math.floor((t.job ? t.job.progress : 0) * 100)}%`;
     box.innerHTML = `<strong>${esc(b.name)}</strong><span>${esc(b.note)}</span><span class="muted">${status} · on ${esc(t.terrain.toLowerCase())}</span>${where}`;
-    actions.innerHTML = t.building.done
+    const offering = t.building.type === 'altar' && t.building.done && gameState.story && gameState.story.stage === 'offerings'
+      ? `<button class="btn small primary" data-act="offer" type="button">Bring the offerings (5 grain and 1 sheep)</button> ` : '';
+    actions.innerHTML = offering + (t.building.done
       ? `<button class="btn small danger" data-act="remove" type="button">Take down (half the materials back)</button>`
-      : `<button class="btn small" data-act="remove" type="button">Stop building (all materials back)</button>`;
+      : `<button class="btn small" data-act="remove" type="button">Stop building (all materials back)</button>`);
     return;
   }
   if (t.job) {
@@ -522,6 +600,8 @@ $('#tile-actions').addEventListener('click', async (e) => {
     if (await act('/api/game/gather', { x, y })) say('A worker is on the way.');
   } else if (['plow', 'sow', 'reap'].includes(btn.dataset.act)) {
     await act('/api/game/field', { x, y, work: btn.dataset.act, crop: btn.dataset.crop });
+  } else if (btn.dataset.act === 'offer') {
+    await act('/api/game/offer', { x, y });
   } else if (btn.dataset.act === 'shear') {
     await act('/api/game/shear', { x, y });
   } else if (btn.dataset.act === 'remove') {
