@@ -89,11 +89,7 @@
             <strong id="hud-date">—</strong>
             <span id="hud-season" class="season">—</span>
           </div>
-          <div class="hud-res">
-            <span class="res" title="Wood">🪵 <b id="res-wood">0</b></span>
-            <span class="res" title="Stone">🪨 <b id="res-stone">0</b></span>
-            <span class="res" title="Workers busy / total">👷 <b id="res-workers">0/0</b></span>
-          </div>
+          <div class="hud-res" id="hud-res"></div>
           <div class="speed" role="group" aria-label="Game speed">
             <button class="spd" data-speed="0" title="Pause" aria-label="Pause">❚❚</button>
             <button class="spd" data-speed="1">1×</button>
@@ -128,6 +124,10 @@
           <span><i style="background:#a39d90"></i>Stony ground</span>
         </div>
       </div>
+      <div class="card">
+        <h3>Farm and flock</h3>
+        <div id="farm-status" class="farm-status"></div>
+      </div>
       <div class="card two-col">
         <div>
           <h3>Work underway</h3>
@@ -152,7 +152,7 @@
           <li class="done">Accounts and family logins</li>
           <li class="done">The river valley map</li>
           <li class="done">Buildings, wood and stone, seasons</li>
-          <li>Wheat, barley, sheep and goats</li>
+          <li class="done">Wheat, barley, sheep and goats</li>
           <li>Households and families</li>
           <li>The Library and search challenges</li>
           <li>Friends and visiting</li>
