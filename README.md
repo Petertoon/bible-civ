@@ -1,7 +1,18 @@
+[README (20).md](https://github.com/user-attachments/files/35630717/README.20.md)
 # Biblical Civilization (bible-civ)
 
 Learn Bible history and world history by building a community through the ages.
 Phase 1: **Genesis: The First Settlement**.
+
+## Version 0.2.0 — Step 2: the river valley map
+
+- Each player gets their own 40×40 river valley, made once and saved in the database
+- Forest to the north, farmland to the south, the river on the east, hills and stone to the west
+- Tilted 2.5D (isometric) view with raised hills
+- Drag to move; zoom with the mouse wheel, pinch, or the + and − buttons; ⌂ returns to the family camp
+- Tap or click any spot to see its ground (river, fertile soil, grassland, hills, stony ground) and what's on it (trees, olive trees, bushes, rocks)
+- Rename your settlement
+- Fix: the server no longer fails to start when a child account exists
 
 ## Version 0.1.0 — Step 1: accounts
 
@@ -20,9 +31,11 @@ Phase 1: **Genesis: The First Settlement**.
 | `package.json` | App name, start command, libraries |
 | `server.js` | The server and all account routes |
 | `db.js` | Database connection; creates the tables on first start |
+| `mapgen.js` | Makes each player's river valley map |
 | `public/index.html` | The screens |
 | `public/style.css` | Ranch and Dark looks; works on phone, tablet and PC |
 | `public/app.js` | Screen logic |
+| `public/map.js` | Draws the 2.5D map; pan, zoom and tap |
 
 ## Render settings
 
@@ -39,4 +52,4 @@ Web Service: build `npm install`, start `npm start`.
 
 ## Coming next
 
-Step 2: the river valley map (isometric tiles, pan and zoom by mouse or touch).
+Step 3: buildings, wood and stone, and the game clock.
