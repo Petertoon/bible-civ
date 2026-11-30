@@ -1,5 +1,9 @@
 // game.js - the settlement's rules: clock, seasons, buildings, gathering,
 // crops (barley and wheat) and the flock (sheep and goats).
+//
+// Climate: before the Flood there is no rain; a mist goes up from the earth and
+// waters the ground (Genesis 2:5-6). Rain and the rainy/dry seasons begin with
+// the Flood (Phase 3). The rain rules are kept here, switched off by climate 'mist'.
 // The server runs all of this, so every player's game follows the same rules.
 //
 // Time only moves while the game is open: the page checks in every few seconds,
@@ -29,6 +33,18 @@ const MONTHS = [
   { name: 'Vine tending', season: 'dry' },
   { name: 'Summer fruit', season: 'dry' },
 ];
+
+const CLIMATES = {
+  mist: {
+    label: 'Mist waters the ground',
+    note: 'There is no rain yet. A mist goes up from the earth each morning and waters the whole face of the ground (Genesis 2:5–6).',
+    study: 'Readers differ on whether Genesis 2:5–6 describes all the time before the Flood or only the days before plants and people were made. This game follows the first view: the first rain falls at the Flood (Genesis 7:11–12).',
+  },
+  rain: {
+    label: 'Rainy and dry seasons',
+    note: 'After the Flood: "seedtime and harvest, and cold and heat, and summer and winter" (Genesis 8:22).',
+  },
+};
 
 const BUILDINGS = {
   shelter: {
@@ -94,13 +110,13 @@ const PEN_SPACE = 10;         // each finished pen adds this
 const PASTURE_RADIUS = 5;
 const MILK = { goats: 0.5, sheep: 0.2 }; // per animal per day
 const MILK_CAP = 20;          // milk keeps only a few days
-const BIRTH_MONTH = 6;        // lambs and kids arrive late in the rainy season
+const BIRTH_MONTH = 6;        // lambs and kids arrive in the Hoeing flax month
 const SHEAR_MONTHS = [7, 8];  // sheep shearing at harvest time (Genesis 31:19)
 const WATER_RADIUS = 6;
 
 // ---------- calendar ----------
 
-function calendar(day) {
+function calendar(day, climate = 'mist') {
   const d = Math.floor(day);
   const year = Math.floor(d / DAYS_PER_YEAR) + 1;
   const dayOfYear = d % DAYS_PER_YEAR;
@@ -111,7 +127,7 @@ function calendar(day) {
     monthIndex,
     month: month.name,
     dayOfMonth: (dayOfYear % DAYS_PER_MONTH) + 1,
-    season: month.season,
+    season: climate === 'mist' ? 'mist' : month.season,
   };
 }
 
@@ -119,7 +135,8 @@ function calendar(day) {
 
 function newGame() {
   return {
-    version: 1,
+    version: 2,
+    climate: 'mist',         // no rain before the Flood
     day: 2 * DAYS_PER_MONTH, // start at sowing time
     speed: 1,
     lastTick: Date.now(),
@@ -130,12 +147,16 @@ function newGame() {
     buildings: [],  // { id, type, x, y, done }
     jobs: [],       // { id, kind: 'build'|'gather', x, y, type, days, progress, buildingId? }
     nextId: 1,
-    log: [],        // newest first, short messages
+    log: [{ day: 10, text: 'Year 1, Sowing: Your family has arrived. A mist goes up from the earth and waters the ground (Genesis 2:6).' }],
   };
 }
 
 // Brings games saved by older versions up to date.
 function migrate(game) {
+  if (!game.climate) {
+    game.climate = 'mist';
+    addLog(game, 'A mist goes up from the earth and waters the ground (Genesis 2:6).');
+  }
   if (!game.flock) game.flock = { sheep: 4, goats: 3 };
   if (game.shearedYear === undefined) game.shearedYear = 0;
   for (const k of ['barley', 'wheat']) if (game.resources[k] === undefined) game.resources[k] = 6;
@@ -146,7 +167,7 @@ function migrate(game) {
 }
 
 function addLog(game, text) {
-  const c = calendar(game.day);
+  const c = calendar(game.day, game.climate);
   game.log.unshift({ day: Math.floor(game.day), text: `Year ${c.year}, ${c.month}: ${text}` });
   game.log = game.log.slice(0, 20);
 }
@@ -196,7 +217,7 @@ function flockStatus(game, map) {
       }
     }
   }
-  const dry = calendar(game.day).season === 'dry';
+  const dry = calendar(game.day, game.climate).season === 'dry';
   const pastureFeeds = Math.floor(seen.size * (dry ? 0.5 : 1));
 
   let water = finished(game, 'well').length > 0;
@@ -275,12 +296,12 @@ function advance(game, map, now = Date.now()) {
   while (days > 0) {
     const step = Math.min(days, 0.25);
     days -= step;
-    const before = calendar(game.day);
+    const before = calendar(game.day, game.climate);
     game.day += step;
-    const after = calendar(game.day);
+    const after = calendar(game.day, game.climate);
     if (after.monthIndex !== before.monthIndex) newMonth(game, map, after);
     game.resources.milk = Math.min(MILK_CAP, (game.resources.milk || 0) + milkRate * step);
-    if (after.season !== before.season) {
+    if (game.climate === 'rain' && after.season !== before.season) {
       addLog(game, after.season === 'rainy' ? 'The early rains have come.' : 'The rains have ended. The dry season begins.');
     }
 
@@ -303,7 +324,7 @@ function advance(game, map, now = Date.now()) {
       } else if (job.kind === 'shear') {
         const wool = game.flock.sheep;
         game.resources.wool += wool;
-        game.shearedYear = calendar(game.day).year;
+        game.shearedYear = calendar(game.day, game.climate).year;
         addLog(game, `The sheep are sheared: +${wool} wool.`);
       } else if (job.kind === 'gather') {
         const g = GATHER[job.type];
@@ -403,7 +424,7 @@ function fieldWork(game, map, x, y, work, crop) {
   const b = game.buildings.find((k) => k.x === x && k.y === y && k.type === 'field');
   if (!b || !b.done) return 'There is no finished field there.';
   if (game.jobs.some((j) => j.buildingId === b.id)) return 'Someone is already working this field.';
-  const c = calendar(game.day);
+  const c = calendar(game.day, game.climate);
   if (work === 'plow') {
     if (b.crop.stage !== 'unplowed') return 'This field is already plowed.';
     game.jobs.push({ id: game.nextId++, kind: 'plow', x, y, days: FIELD_JOBS.plow.days, progress: 0, buildingId: b.id });
@@ -413,7 +434,7 @@ function fieldWork(game, map, x, y, work, crop) {
     const def = CROPS[crop];
     if (!def) return 'Choose barley or wheat.';
     if (b.crop.stage !== 'plowed') return 'Plow the field before sowing.';
-    if (!SOW_MONTHS.includes(c.monthIndex)) return 'It is not sowing time. Sow in the Sowing or Late sowing months, when the early rains have softened the ground.';
+    if (!SOW_MONTHS.includes(c.monthIndex)) return 'It is not sowing time. Sow in the Sowing or Late sowing months.';
     if ((game.resources[crop] || 0) < def.seed) return `You need ${def.seed} ${crop} for seed.`;
     game.resources[crop] -= def.seed;
     game.jobs.push({
@@ -434,7 +455,7 @@ function fieldWork(game, map, x, y, work, crop) {
 function shear(game, x, y) {
   const b = game.buildings.find((k) => k.x === x && k.y === y && k.type === 'pen' && k.done);
   if (!b) return 'Shear the sheep at a finished pen.';
-  const c = calendar(game.day);
+  const c = calendar(game.day, game.climate);
   if (!SHEAR_MONTHS.includes(c.monthIndex)) return 'Sheep are sheared at harvest time, in the Barley or Wheat harvest months.';
   if (game.shearedYear === c.year) return 'The sheep were already sheared this year.';
   if (game.flock.sheep === 0) return 'You have no sheep to shear.';
@@ -447,6 +468,8 @@ function shear(game, x, y) {
 function rules() {
   return {
     dayMs: DAY_MS,
+    climates: CLIMATES,
+    birthMonth: BIRTH_MONTH,
     daysPerMonth: DAYS_PER_MONTH,
     months: MONTHS,
     speeds: SPEEDS,
