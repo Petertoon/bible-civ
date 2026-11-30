@@ -22,7 +22,7 @@ const game = require('./game');
 const learning = require('./learning');
 const story = require('./story');
 
-const VERSION = '0.8.1';
+const VERSION = '0.8.3';
 const PORT = process.env.PORT || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
