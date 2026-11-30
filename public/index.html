@@ -76,9 +76,36 @@
 
     <!-- Home -->
     <section id="view-home" class="view hidden">
+      <div class="card map-card">
+        <div class="map-head">
+          <div>
+            <h1 id="settle-name">Your Settlement</h1>
+            <div class="muted" id="welcome">Welcome</div>
+          </div>
+          <button class="btn small" id="rename" type="button">Rename</button>
+        </div>
+        <div class="map-wrap">
+          <canvas id="map" aria-label="Map of your river valley"></canvas>
+          <div class="map-tools">
+            <button class="btn small" id="zoom-in" type="button" aria-label="Zoom in">+</button>
+            <button class="btn small" id="zoom-out" type="button" aria-label="Zoom out">−</button>
+            <button class="btn small" id="map-home" type="button" aria-label="Back to camp">⌂</button>
+          </div>
+          <div id="map-loading" class="map-loading">Preparing your valley…</div>
+        </div>
+        <div id="tile-info" class="tile-info">
+          <strong>Tap or click any spot on the map</strong>
+          <span class="muted">Drag to move around. Pinch, scroll, or use + and − to zoom.</span>
+        </div>
+        <div class="legend">
+          <span><i style="background:#3d7fb3"></i>River</span>
+          <span><i style="background:#7c9a3c"></i>Fertile soil</span>
+          <span><i style="background:#9cb85a"></i>Grassland</span>
+          <span><i style="background:#a89a63"></i>Hills</span>
+          <span><i style="background:#a39d90"></i>Stony ground</span>
+        </div>
+      </div>
       <div class="card">
-        <h1 id="welcome">Welcome</h1>
-        <p class="lead">Your settlement in the river valley is waiting. The map arrives in the next update.</p>
         <div class="stats">
           <div class="stat"><span>Your friend code</span><strong id="home-code">—</strong>
             <button class="btn small" id="copy-code" type="button">Copy</button></div>
@@ -90,7 +117,7 @@
         <h2>Coming in Phase 1</h2>
         <ul class="checklist">
           <li class="done">Accounts and family logins</li>
-          <li>The river valley map</li>
+          <li class="done">The river valley map</li>
           <li>Buildings, wood and stone</li>
           <li>Wheat, barley, sheep and goats</li>
           <li>Households and families</li>
@@ -165,6 +192,7 @@
   </main>
 
   <footer class="foot">Biblical Civilization <span id="ver"></span></footer>
+  <script src="/map.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>
