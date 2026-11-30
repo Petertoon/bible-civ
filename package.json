@@ -1,6 +1,6 @@
 {
   "name": "bible-civ",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Biblical Civilization - learn Bible history and world history by building a community through the ages",
   "main": "server.js",
   "private": true,
