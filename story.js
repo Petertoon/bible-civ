@@ -94,6 +94,8 @@ const STAGES = [
       const abel = api.person(g, 'Abel');
       if (cain) cain.role = 'Tiller of the ground';
       if (abel) abel.role = 'Keeper of sheep';
+      // Abel gets a shepherd's staff and Cain a digging stick, to fit Genesis 4:2.
+      if (api.newTool) { if (abel) api.newTool(g, 'staff', abel); if (cain) api.newTool(g, 'digger', cain); }
       api.log(g, `${years} years pass. Cain and Abel are grown, and a daughter, Awan, has joined the family.`);
     },
     text: [
