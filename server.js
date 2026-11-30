@@ -20,7 +20,7 @@ const { generate } = require('./mapgen');
 const game = require('./game');
 const learning = require('./learning');
 
-const VERSION = '0.7.0';
+const VERSION = '0.7.1';
 const PORT = process.env.PORT || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
@@ -531,7 +531,7 @@ app.get('/api/library', requireLogin, wrap(async (req, res) => {
 }));
 
 app.get('/api/bible/:version/:chapter', requireLogin, (req, res) => {
-  const c = learning.chapter(String(req.params.version).toUpperCase(), req.params.chapter);
+  const c = learning.chapter(String(req.params.version).toUpperCase(), req.params.chapter, String(req.query.book || ''));
   if (!c) return res.status(404).json({ error: 'That chapter is not in the Library yet.' });
   res.json(c);
 });
