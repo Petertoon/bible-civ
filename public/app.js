@@ -1,9 +1,11 @@
-// app.js - Biblical Civilization front end (Step 1: accounts)
+// app.js - Biblical Civilization front end
+// Step 1: accounts.  Step 2: the river valley map.
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
 let me = null;
+let settlement = null;
 
 // ---------- helpers ----------
 
@@ -69,10 +71,11 @@ function signedIn(user) {
   $('#nav-family').classList.toggle('hidden', user.accountType !== 'adult');
   $('#nav-admin').classList.toggle('hidden', !user.isAdmin);
   $$('.adult-only').forEach((el) => el.classList.toggle('hidden', user.accountType !== 'adult'));
-  $('#welcome').textContent = `Welcome, ${user.displayName}`;
+  $('#welcome').textContent = `Welcome, ${user.displayName}. Genesis era.`;
   $('#home-code').textContent = user.friendCode;
   $('#home-bible').textContent = user.bibleVersion;
   show('home');
+  loadSettlement();
 }
 
 function signedOut() {
@@ -155,6 +158,52 @@ $('#copy-code').addEventListener('click', async () => {
   catch (e) { say('Could not copy. Your code is ' + me.friendCode, 'error'); }
 });
 
+// ---------- settlement and map ----------
+
+async function loadSettlement() {
+  $('#map-loading').classList.remove('hidden');
+  try {
+    const { settlement: s } = await api('/api/settlement');
+    settlement = s;
+    $('#settle-name').textContent = s.name;
+    $('#map-loading').classList.add('hidden');
+    MapView.mount($('#map'), s.map, showTile);
+  } catch (err) {
+    $('#map-loading').textContent = 'Could not load your map. Refresh to try again.';
+    say(err.message, 'error');
+  }
+}
+
+function showTile(t) {
+  const box = $('#tile-info');
+  if (!t) {
+    box.innerHTML = '<strong>Tap or click any spot on the map</strong><span class="muted">Drag to move around. Pinch, scroll, or use + and − to zoom.</span>';
+    return;
+  }
+  const level = t.height ? ` · ${t.height === 2 ? 'High' : 'Raised'} ground` : '';
+  box.innerHTML = `
+    <strong>${esc(t.feature ? t.feature + ' on ' + t.terrain.toLowerCase() : t.terrain)}</strong>
+    <span>${esc(t.featureNote || t.terrainNote)}</span>
+    ${t.featureNote ? `<span class="muted">${esc(t.terrainNote)}</span>` : ''}
+    <span class="muted">Spot ${t.x + 1}, ${t.y + 1}${level}</span>`;
+}
+
+$('#zoom-in').addEventListener('click', () => MapView.zoomIn());
+$('#zoom-out').addEventListener('click', () => MapView.zoomOut());
+$('#map-home').addEventListener('click', () => MapView.home());
+
+$('#rename').addEventListener('click', async () => {
+  if (!settlement) return;
+  const name = prompt('Name your settlement:', settlement.name);
+  if (!name || !name.trim()) return;
+  try {
+    const { settlement: s } = await api('/api/settlement/name', { body: { name } });
+    settlement.name = s.name;
+    $('#settle-name').textContent = s.name;
+    say('Settlement renamed.');
+  } catch (err) { say(err.message, 'error'); }
+});
+
 // ---------- settings ----------
 
 function fillSettings() {
@@ -166,7 +215,7 @@ function fillSettings() {
   $('#code-out').classList.add('hidden');
 }
 
-$('#form-settings').theme.addEventListener('change', (e) => setTheme(e.target.value));
+$('#form-settings').theme.addEventListener('change', (e) => { setTheme(e.target.value); MapView.redraw(); });
 
 $('#form-settings').addEventListener('submit', async (e) => {
   e.preventDefault();
