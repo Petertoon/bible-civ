@@ -1,4 +1,5 @@
-// game.js - the settlement's rules: clock, seasons, buildings, gathering.
+// game.js - the settlement's rules: clock, seasons, buildings, gathering,
+// crops (barley and wheat) and the flock (sheep and goats).
 // The server runs all of this, so every player's game follows the same rules.
 //
 // Time only moves while the game is open: the page checks in every few seconds,
@@ -69,7 +70,33 @@ const GATHER = {
   R: { action: 'Quarry stone', days: 3, gives: { stone: 4 } },
 };
 
-const RESOURCE_NAMES = { wood: 'wood', stone: 'stone' };
+const RESOURCE_NAMES = { wood: 'wood', stone: 'stone', barley: 'barley', wheat: 'wheat', milk: 'milk', wool: 'wool' };
+
+// ---------- crops ----------
+// Sow in the Sowing or Late sowing months; the crop ripens in its harvest month.
+const SOW_MONTHS = [2, 3, 4, 5];
+const LATE_SOW_MONTHS = [4, 5];
+const CROPS = {
+  barley: { name: 'Barley', ripeMonth: 7, seed: 2, yield: 10, note: 'Ripens first, in the Barley harvest month (Ruth 1:22).' },
+  wheat: { name: 'Wheat', ripeMonth: 8, seed: 2, yield: 12, note: 'Ripens a month after barley, in the Wheat harvest (Ruth 2:23).' },
+};
+const FIELD_JOBS = {
+  plow: { action: 'Plow', days: 1 },
+  sow: { action: 'Sow', days: 1 },
+  reap: { action: 'Reap and thresh', days: 2 },
+};
+const GRAIN_BASE = 40;        // grain the family can keep without a storehouse
+const GRAIN_PER_STORE = 100;  // each storehouse adds this
+
+// ---------- flock ----------
+const CAMP_SPACE = 6;         // animals the camp can hold without a pen
+const PEN_SPACE = 10;         // each finished pen adds this
+const PASTURE_RADIUS = 5;
+const MILK = { goats: 0.5, sheep: 0.2 }; // per animal per day
+const MILK_CAP = 20;          // milk keeps only a few days
+const BIRTH_MONTH = 6;        // lambs and kids arrive late in the rainy season
+const SHEAR_MONTHS = [7, 8];  // sheep shearing at harvest time (Genesis 31:19)
+const WATER_RADIUS = 6;
 
 // ---------- calendar ----------
 
@@ -97,12 +124,25 @@ function newGame() {
     speed: 1,
     lastTick: Date.now(),
     workers: START_WORKERS,
-    resources: { wood: 20, stone: 10 },
+    resources: { wood: 20, stone: 10, barley: 6, wheat: 6, milk: 0, wool: 0 },
+    flock: { sheep: 4, goats: 3 },
+    shearedYear: 0,
     buildings: [],  // { id, type, x, y, done }
     jobs: [],       // { id, kind: 'build'|'gather', x, y, type, days, progress, buildingId? }
     nextId: 1,
     log: [],        // newest first, short messages
   };
+}
+
+// Brings games saved by older versions up to date.
+function migrate(game) {
+  if (!game.flock) game.flock = { sheep: 4, goats: 3 };
+  if (game.shearedYear === undefined) game.shearedYear = 0;
+  for (const k of ['barley', 'wheat']) if (game.resources[k] === undefined) game.resources[k] = 6;
+  for (const k of ['milk', 'wool']) if (game.resources[k] === undefined) game.resources[k] = 0;
+  for (const b of game.buildings) if (b.type === 'field' && !b.crop) b.crop = { stage: 'unplowed' };
+  game.version = 2;
+  return game;
 }
 
 function addLog(game, text) {
@@ -135,6 +175,90 @@ function costText(cost) {
   return Object.entries(cost).map(([k, v]) => `${v} ${RESOURCE_NAMES[k] || k}`).join(' and ');
 }
 
+// ---------- farm and flock status ----------
+
+const finished = (game, type) => game.buildings.filter((b) => b.type === type && b.done);
+const grainCap = (game) => GRAIN_BASE + GRAIN_PER_STORE * finished(game, 'storehouse').length;
+const animalSpace = (game) => CAMP_SPACE + PEN_SPACE * finished(game, 'pen').length;
+const animals = (game) => game.flock.sheep + game.flock.goats;
+
+function flockStatus(game, map) {
+  const centers = [map.start, ...finished(game, 'pen')];
+  const built = new Set(game.buildings.map((b) => tileIndex(map, b.x, b.y)));
+  const seen = new Set();
+  for (const c of centers) {
+    for (let y = c.y - PASTURE_RADIUS; y <= c.y + PASTURE_RADIUS; y++) {
+      for (let x = c.x - PASTURE_RADIUS; x <= c.x + PASTURE_RADIUS; x++) {
+        if (!inside(map, x, y)) continue;
+        const i = tileIndex(map, x, y);
+        const t = map.terrain[i], f = map.features[i];
+        if ((t === 'G' || t === 'H' || t === 'B') && f !== 'T' && f !== 'R' && !built.has(i)) seen.add(i);
+      }
+    }
+  }
+  const dry = calendar(game.day).season === 'dry';
+  const pastureFeeds = Math.floor(seen.size * (dry ? 0.5 : 1));
+
+  let water = finished(game, 'well').length > 0;
+  if (!water) {
+    outer: for (const c of centers) {
+      for (let y = c.y - WATER_RADIUS; y <= c.y + WATER_RADIUS; y++) {
+        for (let x = c.x - WATER_RADIUS; x <= c.x + WATER_RADIUS; x++) {
+          if (inside(map, x, y) && map.terrain[tileIndex(map, x, y)] === 'W') { water = true; break outer; }
+        }
+      }
+    }
+  }
+  const count = animals(game);
+  return {
+    sheep: game.flock.sheep,
+    goats: game.flock.goats,
+    space: animalSpace(game),
+    pastureFeeds,
+    pastureOk: count <= pastureFeeds,
+    water,
+    grain: (game.resources.barley || 0) + (game.resources.wheat || 0),
+    grainCap: grainCap(game),
+  };
+}
+
+function addGrain(game, crop, amount) {
+  const room = Math.max(0, grainCap(game) - (game.resources.barley + game.resources.wheat));
+  const kept = Math.min(room, amount);
+  game.resources[crop] += kept;
+  return { kept, lost: amount - kept };
+}
+
+// Things that happen when a new month begins.
+function newMonth(game, map, c) {
+  for (const b of finished(game, 'field')) {
+    if (b.crop.stage === 'sown' && CROPS[b.crop.type].ripeMonth === c.monthIndex) b.crop.stage = 'ripe';
+  }
+  for (const [type, def] of Object.entries(CROPS)) {
+    if (def.ripeMonth === c.monthIndex && finished(game, 'field').some((b) => b.crop.stage === 'ripe' && b.crop.type === type)) {
+      addLog(game, `The ${type} is ripe. Time to reap!`);
+    }
+  }
+  if (c.monthIndex === 2) addLog(game, 'It is sowing time. Plow and sow your fields.');
+  if (c.monthIndex === SHEAR_MONTHS[0] && game.flock.sheep > 0) addLog(game, 'It is time to shear the sheep.');
+
+  if (c.monthIndex === BIRTH_MONTH) {
+    const st = flockStatus(game, map);
+    const room = Math.max(0, st.space - animals(game));
+    if (!st.water) addLog(game, 'No lambs this year: the flock needs water nearby (the river or a well).');
+    else if (!st.pastureOk) addLog(game, 'No lambs this year: there is not enough pasture for the flock.');
+    else if (room === 0) addLog(game, 'No lambs this year: there is no room. Build a sheep and goat pen.');
+    else {
+      let lambs = Math.floor(game.flock.sheep / 2), kids = Math.floor(game.flock.goats / 2);
+      lambs = Math.min(lambs, room);
+      kids = Math.min(kids, room - lambs);
+      game.flock.sheep += lambs;
+      game.flock.goats += kids;
+      if (lambs + kids > 0) addLog(game, `New life in the flock: ${lambs} lamb${lambs === 1 ? '' : 's'} and ${kids} kid${kids === 1 ? '' : 's'} were born.`);
+    }
+  }
+}
+
 // ---------- the clock ----------
 
 function advance(game, map, now = Date.now()) {
@@ -143,6 +267,9 @@ function advance(game, map, now = Date.now()) {
   if (!game.speed) return false;
   let days = (elapsed / DAY_MS) * game.speed;
   let mapChanged = false;
+  const st = flockStatus(game, map);
+  const milkRate = (game.flock.goats * MILK.goats + game.flock.sheep * MILK.sheep) *
+    (st.water ? 1 : 0.5) * (st.pastureOk ? 1 : Math.max(0.2, st.pastureFeeds / Math.max(1, animals(game))));
 
   // Step through in small pieces so jobs finish on the right day.
   while (days > 0) {
@@ -151,6 +278,8 @@ function advance(game, map, now = Date.now()) {
     const before = calendar(game.day);
     game.day += step;
     const after = calendar(game.day);
+    if (after.monthIndex !== before.monthIndex) newMonth(game, map, after);
+    game.resources.milk = Math.min(MILK_CAP, (game.resources.milk || 0) + milkRate * step);
     if (after.season !== before.season) {
       addLog(game, after.season === 'rainy' ? 'The early rains have come.' : 'The rains have ended. The dry season begins.');
     }
@@ -166,8 +295,16 @@ function advance(game, map, now = Date.now()) {
         const b = game.buildings.find((x) => x.id === job.buildingId);
         if (b) {
           b.done = true;
+          if (b.type === 'field') b.crop = { stage: 'unplowed' };
           addLog(game, `The ${BUILDINGS[b.type].name.toLowerCase()} is finished.`);
         }
+      } else if (job.kind === 'plow' || job.kind === 'sow' || job.kind === 'reap') {
+        finishFieldJob(game, job);
+      } else if (job.kind === 'shear') {
+        const wool = game.flock.sheep;
+        game.resources.wool += wool;
+        game.shearedYear = calendar(game.day).year;
+        addLog(game, `The sheep are sheared: +${wool} wool.`);
       } else if (job.kind === 'gather') {
         const g = GATHER[job.type];
         for (const [k, v] of Object.entries(g.gives)) game.resources[k] = (game.resources[k] || 0) + v;
@@ -222,6 +359,12 @@ function gather(game, map, x, y) {
 function remove(game, x, y) {
   const job = game.jobs.find((j) => j.x === x && j.y === y);
   const b = game.buildings.find((k) => k.x === x && k.y === y);
+  if (job && job.kind !== 'build' && job.kind !== 'gather') {
+    // stop field work or shearing; seed is returned if sowing hadn't finished
+    if (job.kind === 'sow') game.resources[job.crop] += CROPS[job.crop].seed;
+    game.jobs = game.jobs.filter((j) => j.id !== job.id);
+    return null;
+  }
   if (b) {
     const def = BUILDINGS[b.type];
     const share = b.done ? 0.5 : 1;
@@ -238,6 +381,68 @@ function remove(game, x, y) {
   return 'Nothing to remove there.';
 }
 
+function finishFieldJob(game, job) {
+  const b = game.buildings.find((k) => k.id === job.buildingId);
+  if (!b) return;
+  if (job.kind === 'plow') {
+    b.crop = { stage: 'plowed' };
+    addLog(game, 'A field is plowed and ready for seed.');
+  } else if (job.kind === 'sow') {
+    b.crop = { stage: 'sown', type: job.crop, late: job.late };
+    addLog(game, `A field is sown with ${job.crop}.`);
+  } else if (job.kind === 'reap') {
+    const crop = b.crop.type;
+    const amount = Math.round(CROPS[crop].yield * job.ground * (b.crop.late ? 0.8 : 1));
+    const { kept, lost } = addGrain(game, crop, amount);
+    b.crop = { stage: 'unplowed' };
+    addLog(game, `Reaped and threshed: +${kept} ${crop}.` + (lost ? ` ${lost} was lost: no room to store it. Build a storehouse.` : ''));
+  }
+}
+
+function fieldWork(game, map, x, y, work, crop) {
+  const b = game.buildings.find((k) => k.x === x && k.y === y && k.type === 'field');
+  if (!b || !b.done) return 'There is no finished field there.';
+  if (game.jobs.some((j) => j.buildingId === b.id)) return 'Someone is already working this field.';
+  const c = calendar(game.day);
+  if (work === 'plow') {
+    if (b.crop.stage !== 'unplowed') return 'This field is already plowed.';
+    game.jobs.push({ id: game.nextId++, kind: 'plow', x, y, days: FIELD_JOBS.plow.days, progress: 0, buildingId: b.id });
+    return null;
+  }
+  if (work === 'sow') {
+    const def = CROPS[crop];
+    if (!def) return 'Choose barley or wheat.';
+    if (b.crop.stage !== 'plowed') return 'Plow the field before sowing.';
+    if (!SOW_MONTHS.includes(c.monthIndex)) return 'It is not sowing time. Sow in the Sowing or Late sowing months, when the early rains have softened the ground.';
+    if ((game.resources[crop] || 0) < def.seed) return `You need ${def.seed} ${crop} for seed.`;
+    game.resources[crop] -= def.seed;
+    game.jobs.push({
+      id: game.nextId++, kind: 'sow', x, y, crop, late: LATE_SOW_MONTHS.includes(c.monthIndex),
+      days: FIELD_JOBS.sow.days, progress: 0, buildingId: b.id,
+    });
+    return null;
+  }
+  if (work === 'reap') {
+    if (b.crop.stage !== 'ripe') return 'Nothing is ripe here yet.';
+    const ground = map.terrain[tileIndex(map, x, y)] === 'F' ? 1 : 0.6;
+    game.jobs.push({ id: game.nextId++, kind: 'reap', x, y, ground, days: FIELD_JOBS.reap.days, progress: 0, buildingId: b.id });
+    return null;
+  }
+  return 'Unknown work.';
+}
+
+function shear(game, x, y) {
+  const b = game.buildings.find((k) => k.x === x && k.y === y && k.type === 'pen' && k.done);
+  if (!b) return 'Shear the sheep at a finished pen.';
+  const c = calendar(game.day);
+  if (!SHEAR_MONTHS.includes(c.monthIndex)) return 'Sheep are sheared at harvest time, in the Barley or Wheat harvest months.';
+  if (game.shearedYear === c.year) return 'The sheep were already sheared this year.';
+  if (game.flock.sheep === 0) return 'You have no sheep to shear.';
+  if (game.jobs.some((j) => j.kind === 'shear')) return 'The sheep are already being sheared.';
+  game.jobs.push({ id: game.nextId++, kind: 'shear', x, y, days: 1, progress: 0, buildingId: b.id });
+  return null;
+}
+
 // Rules the page needs to show buttons and highlight good spots.
 function rules() {
   return {
@@ -247,7 +452,12 @@ function rules() {
     speeds: SPEEDS,
     buildings: BUILDINGS,
     gather: GATHER,
+    crops: CROPS,
+    fieldJobs: FIELD_JOBS,
+    sowMonths: SOW_MONTHS,
+    lateSowMonths: LATE_SOW_MONTHS,
+    shearMonths: SHEAR_MONTHS,
   };
 }
 
-module.exports = { newGame, advance, setSpeed, build, gather, remove, rules, calendar };
+module.exports = { newGame, migrate, advance, setSpeed, build, gather, remove, fieldWork, shear, flockStatus, rules, calendar };
