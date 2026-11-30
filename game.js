@@ -1,5 +1,5 @@
 // game.js - the settlement's rules: clock, seasons, buildings, gathering,
-// crops (barley and wheat) and the flock (sheep and goats).
+// crops (barley and wheat), the flock (sheep and goats), and households.
 //
 // Climate: before the Flood there is no rain; a mist goes up from the earth and
 // waters the ground (Genesis 2:5-6). Rain and the rainy/dry seasons begin with
@@ -15,7 +15,6 @@ const DAYS_PER_MONTH = 5;
 const MONTHS_PER_YEAR = 12;
 const DAYS_PER_YEAR = DAYS_PER_MONTH * MONTHS_PER_YEAR;
 const SPEEDS = [0, 1, 2, 4];
-const START_WORKERS = 4;
 
 // Months follow the Gezer Calendar, a farming calendar carved in limestone
 // in ancient Israel (about the 10th century BC), found at Gezer in 1908.
@@ -114,6 +113,19 @@ const BIRTH_MONTH = 6;        // lambs and kids arrive in the Hoeing flax month
 const SHEAR_MONTHS = [7, 8];  // sheep shearing at harvest time (Genesis 31:19)
 const WATER_RADIUS = 6;
 
+// ---------- households ----------
+// Player families are made up (not people named in Scripture), so the two are never confused.
+const EAT = { adult: 0.15, child: 0.1 };  // food per person per day
+const MILK_FOOD = 0.25;                   // food in one unit of milk
+const GROWN_AGE = 14;                     // children start working at this age
+const BIRTH_FEAST_MONTH = 8;              // Wheat harvest and feasting
+const MARRY_MONTH = 9;                    // new households set up after the harvest
+const MAX_CHILDREN = 4;
+const NAMES = {
+  m: ['Oren', 'Ziv', 'Amir', 'Tomer', 'Tal', 'Lavi', 'Eshel', 'Rotem', 'Nir', 'Ofer', 'Roni', 'Doron', 'Erez', 'Shai', 'Idan', 'Shaked'],
+  f: ['Noga', 'Ronit', 'Shira', 'Hadas', 'Neta', 'Rimona', 'Gali', 'Orli', 'Talya', 'Maayan', 'Ella', 'Liat', 'Yarden', 'Shani', 'Inbal', 'Dafna'],
+};
+
 // ---------- calendar ----------
 
 function calendar(day, climate = 'mist') {
@@ -135,21 +147,50 @@ function calendar(day, climate = 'mist') {
 
 function newGame() {
   return {
-    version: 2,
+    version: 3,
     climate: 'mist',         // no rain before the Flood
     day: 2 * DAYS_PER_MONTH, // start at sowing time
     speed: 1,
     lastTick: Date.now(),
-    workers: START_WORKERS,
+    workers: 4,
+    hungry: false,
+    households: [startingHousehold()],
+    nextPerson: 6,
     resources: { wood: 20, stone: 10, barley: 6, wheat: 6, milk: 0, wool: 0 },
     flock: { sheep: 4, goats: 3 },
     shearedYear: 0,
     buildings: [],  // { id, type, x, y, done }
     jobs: [],       // { id, kind: 'build'|'gather', x, y, type, days, progress, buildingId? }
     nextId: 1,
-    log: [{ day: 10, text: 'Year 1, Sowing: Your family has arrived. A mist goes up from the earth and waters the ground (Genesis 2:6).' }],
+    log: [{ day: 10, text: 'Year 1, Sowing: The House of Tavor has arrived in the valley. A mist goes up from the earth and waters the ground (Genesis 2:6).' }],
   };
 }
+
+function startingHousehold() {
+  return {
+    id: 1,
+    name: 'House of Tavor',
+    home: 'camp', // or a shelter's building id
+    members: [
+      { id: 1, name: 'Tavor', sex: 'm', age: 40, parent: true },
+      { id: 2, name: 'Lina', sex: 'f', age: 38, parent: true },
+      { id: 3, name: 'Oren', sex: 'm', age: 17 },
+      { id: 4, name: 'Noga', sex: 'f', age: 15 },
+      { id: 5, name: 'Ziv', sex: 'm', age: 9 },
+    ],
+  };
+}
+
+function pickName(game, sex) {
+  const used = new Set(game.households.flatMap((h) => h.members.map((m) => m.name)));
+  const list = NAMES[sex].filter((n) => !used.has(n));
+  const pool = list.length ? list : NAMES[sex];
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+const people = (game) => game.households.flatMap((h) => h.members);
+const isGrown = (m) => m.age >= GROWN_AGE;
+const adults = (game) => people(game).filter(isGrown).length;
 
 // Brings games saved by older versions up to date.
 function migrate(game) {
@@ -162,7 +203,16 @@ function migrate(game) {
   for (const k of ['barley', 'wheat']) if (game.resources[k] === undefined) game.resources[k] = 6;
   for (const k of ['milk', 'wool']) if (game.resources[k] === undefined) game.resources[k] = 0;
   for (const b of game.buildings) if (b.type === 'field' && !b.crop) b.crop = { stage: 'unplowed' };
-  game.version = 2;
+  if (!game.households) {
+    game.households = [startingHousehold()];
+    game.nextPerson = 6;
+    game.hungry = false;
+    const home = finished(game, 'shelter')[0];
+    if (home) game.households[0].home = home.id;
+    addLog(game, 'Meet your family, the House of Tavor: Tavor, Lina, Oren, Noga and young Ziv.');
+  }
+  game.workers = adults(game);
+  game.version = 3;
   return game;
 }
 
@@ -238,8 +288,14 @@ function flockStatus(game, map) {
     pastureFeeds,
     pastureOk: count <= pastureFeeds,
     water,
-    grain: (game.resources.barley || 0) + (game.resources.wheat || 0),
+    grain: Math.floor((game.resources.barley || 0) + (game.resources.wheat || 0)),
     grainCap: grainCap(game),
+    people: people(game).length,
+    adults: adults(game),
+    eatPerDay: people(game).reduce((n, m) => n + (isGrown(m) ? EAT.adult : EAT.child), 0),
+    seedReserve: seedReserve(game),
+    freeShelters: Math.max(0, finished(game, 'shelter').length - game.households.filter((h) => h.home !== 'camp').length),
+    hungry: !!game.hungry,
   };
 }
 
@@ -250,8 +306,102 @@ function addGrain(game, crop, amount) {
   return { kept, lost: amount - kept };
 }
 
+// ---------- households: food, homes, growing families ----------
+
+const seedReserve = (game) => 2 * finished(game, 'field').length; // grain kept back for sowing
+
+// Everyone eats a little every step: milk first (it spoils), then barley, then wheat.
+// Seed grain is only eaten when there is nothing else.
+function feed(game, step) {
+  let need = people(game).reduce((n, m) => n + (isGrown(m) ? EAT.adult : EAT.child), 0) * step;
+  const r = game.resources;
+  const fromMilk = Math.min(need, (r.milk || 0) * MILK_FOOD);
+  r.milk -= fromMilk / MILK_FOOD;
+  need -= fromMilk;
+  let reserve = seedReserve(game);
+  for (const pass of ['spare', 'seed']) {
+    for (const crop of ['barley', 'wheat']) {
+      if (need <= 0) break;
+      const keep = pass === 'spare' ? Math.min(r[crop], reserve / 2) : 0;
+      const eat = Math.min(need, Math.max(0, r[crop] - keep));
+      if (pass === 'seed' && eat > 0 && !game.ateSeed) {
+        game.ateSeed = true;
+        addLog(game, 'Food ran short, so the family ate grain that was kept for seed.');
+      }
+      r[crop] -= eat;
+      need -= eat;
+    }
+  }
+  const hungry = need > 0.0001;
+  if (hungry && !game.hungry) addLog(game, 'Your people are hungry! Work goes slowly. Milk the goats, reap grain, and build up your stores.');
+  if (!hungry && game.hungry) addLog(game, 'Your people have enough to eat again.');
+  game.hungry = hungry;
+}
+
+function freeShelter(game) {
+  const taken = new Set(game.households.map((h) => h.home));
+  return finished(game, 'shelter').find((b) => !taken.has(b.id));
+}
+
+function familyEvents(game, c) {
+  const grain = () => game.resources.barley + game.resources.wheat;
+
+  // A new year: everyone grows a year older.
+  if (c.monthIndex === 0) {
+    for (const m of people(game)) {
+      m.age += 1;
+      if (m.age === GROWN_AGE) addLog(game, `${m.name} has grown up and now works with the family.`);
+    }
+  }
+
+  // Wheat harvest and feasting: well-fed families may welcome a child.
+  if (c.monthIndex === BIRTH_FEAST_MONTH && !game.hungry) {
+    for (const h of game.households) {
+      const parents = h.members.filter((m) => m.parent);
+      const kids = h.members.filter((m) => !m.parent && !isGrown(m)).length;
+      if (parents.length === 2 && kids < MAX_CHILDREN && grain() >= seedReserve(game) + 5 && Math.random() < 0.6) {
+        const sex = Math.random() < 0.5 ? 'm' : 'f';
+        const name = pickName(game, sex);
+        h.members.push({ id: game.nextPerson++, name, sex, age: 0 });
+        addLog(game, `A ${sex === 'm' ? 'son' : 'daughter'}, ${name}, was born to the ${h.name}.`);
+      }
+    }
+  }
+
+  // After the harvest: a grown child with an empty shelter waiting marries and starts a household.
+  if (c.monthIndex === MARRY_MONTH && !game.hungry) {
+    const home = freeShelter(game);
+    if (!home) return;
+    for (const h of game.households) {
+      const child = h.members.find((m) => !m.parent && m.age >= 16);
+      if (!child) continue;
+      h.members = h.members.filter((m) => m.id !== child.id);
+      const sex = child.sex === 'm' ? 'f' : 'm';
+      const spouse = { id: game.nextPerson++, name: pickName(game, sex), sex, age: child.age + (sex === 'm' ? 2 : -1), parent: true };
+      game.households.push({
+        id: Math.max(...game.households.map((x) => x.id)) + 1,
+        name: `House of ${child.sex === 'm' ? child.name : spouse.name}`,
+        home: home.id,
+        members: [{ ...child, parent: true }, spouse],
+      });
+      addLog(game, `${child.name} married ${spouse.name}, from a neighboring family. They moved into the new shelter.`);
+      return; // one wedding a year
+    }
+  }
+}
+
+// When a shelter is finished, the family living in the camp tent moves in.
+function moveIn(game, shelter) {
+  const h = game.households.find((x) => x.home === 'camp');
+  if (h) {
+    h.home = shelter.id;
+    addLog(game, `The ${h.name} moved from the tent into their new home.`);
+  }
+}
+
 // Things that happen when a new month begins.
 function newMonth(game, map, c) {
+  familyEvents(game, c);
   for (const b of finished(game, 'field')) {
     if (b.crop.stage === 'sown' && CROPS[b.crop.type].ripeMonth === c.monthIndex) b.crop.stage = 'ripe';
   }
@@ -301,14 +451,17 @@ function advance(game, map, now = Date.now()) {
     const after = calendar(game.day, game.climate);
     if (after.monthIndex !== before.monthIndex) newMonth(game, map, after);
     game.resources.milk = Math.min(MILK_CAP, (game.resources.milk || 0) + milkRate * step);
+    feed(game, step);
+    game.workers = adults(game);
     if (game.climate === 'rain' && after.season !== before.season) {
       addLog(game, after.season === 'rainy' ? 'The early rains have come.' : 'The rains have ended. The dry season begins.');
     }
 
     // The first jobs in line get the workers.
     const working = game.jobs.slice(0, game.workers);
+    const pace = game.hungry ? 0.5 : 1; // hungry people work slowly
     for (const job of working) {
-      job.progress = Math.min(1, job.progress + step / job.days);
+      job.progress = Math.min(1, job.progress + (step * pace) / job.days);
     }
     for (const job of working.filter((j) => j.progress >= 1)) {
       game.jobs = game.jobs.filter((j) => j.id !== job.id);
@@ -317,6 +470,7 @@ function advance(game, map, now = Date.now()) {
         if (b) {
           b.done = true;
           if (b.type === 'field') b.crop = { stage: 'unplowed' };
+          if (b.type === 'shelter') moveIn(game, b);
           addLog(game, `The ${BUILDINGS[b.type].name.toLowerCase()} is finished.`);
         }
       } else if (job.kind === 'plow' || job.kind === 'sow' || job.kind === 'reap') {
@@ -387,6 +541,8 @@ function remove(game, x, y) {
     return null;
   }
   if (b) {
+    const living = game.households.find((h) => h.home === b.id);
+    if (living) return `The ${living.name} lives here. You can't take down a home that people live in.`;
     const def = BUILDINGS[b.type];
     const share = b.done ? 0.5 : 1;
     for (const [k, v] of Object.entries(def.cost)) game.resources[k] += Math.floor(v * share);
@@ -480,6 +636,10 @@ function rules() {
     sowMonths: SOW_MONTHS,
     lateSowMonths: LATE_SOW_MONTHS,
     shearMonths: SHEAR_MONTHS,
+    grownAge: GROWN_AGE,
+    milkFood: MILK_FOOD,
+    birthFeastMonth: BIRTH_FEAST_MONTH,
+    marryMonth: MARRY_MONTH,
   };
 }
 
