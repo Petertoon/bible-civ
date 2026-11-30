@@ -174,8 +174,8 @@ main { max-width: 1100px; }
   border: 1px solid var(--border);
   background: var(--surface-2);
 }
-#map { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
-#map:active { cursor: grabbing; }
+#map, #visit-map { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#map:active, #visit-map:active { cursor: grabbing; }
 .map-tools { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 6px; }
 .map-tools .btn { width: 44px; min-height: 44px; font-size: 20px; padding: 0; background: var(--surface); box-shadow: 0 1px 4px rgba(0,0,0,.15); }
 .map-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); }
@@ -358,3 +358,70 @@ main { max-width: 1100px; }
   .tl td .jub { display: block; }
 }
 a.ref { color: var(--accent); font-weight: 600; text-decoration: underline dotted; }
+
+/* ---------- Friends and visiting ---------- */
+.navbtn .badge { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 5px; border-radius: 9px; background: #c0392b; color: #fff; font-size: .75em; line-height: 18px; text-align: center; }
+.navbtn .badge.hidden { display: none; }
+.inline-form { flex-direction: row; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-top: 14px; }
+.inline-form label { flex: 1 1 200px; }
+.inline-form input { text-transform: uppercase; letter-spacing: .08em; }
+.fr-req { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.fr-req .acts { display: flex; gap: 6px; }
+.fr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.fr-card { border: 1px solid var(--border); border-radius: 12px; padding: 14px; background: var(--surface); display: flex; flex-direction: column; gap: 8px; }
+.fr-card h3 { margin: 0; }
+.fr-card .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; }
+.fr-card .nums div { background: var(--surface-2); border-radius: 8px; padding: 6px 4px; }
+.fr-card .nums strong { display: block; font-size: 1.15em; }
+.fr-card .nums span { font-size: .78em; color: var(--muted); }
+.fr-card .acts { display: flex; gap: 6px; margin-top: auto; }
+.visit-head { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.visit-head h2 { margin: 0; }
+.compare { width: 100%; border-collapse: collapse; margin-top: 8px; }
+.compare th, .compare td { padding: 8px; border-bottom: 1px solid var(--border); text-align: center; }
+.compare th:first-child, .compare td:first-child { text-align: left; }
+.compare .lead { font-weight: 700; color: var(--primary); }
+.found-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.found { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; background: var(--surface-2); }
+.found strong { display: block; margin: 4px 0 2px; }
+.found .refs { font-size: .85em; }
+.visit-tl { width: 100%; border-collapse: collapse; font-size: .92em; }
+.visit-tl td { padding: 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.visit-tl td.yr { white-space: nowrap; font-weight: 700; }
+@media (max-width: 600px) {
+  #visit-body .stats { grid-template-columns: 1fr 1fr; }
+}
+
+/* ---------- The Creation scene (Genesis 1) ---------- */
+.creation { position: fixed; inset: 0; z-index: 80; background: #000; color: #fff; }
+.creation.hidden { display: none; }
+.creation canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.cr-top { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+  padding: max(14px, env(safe-area-inset-top)) 18px 30px; background: linear-gradient(rgba(0,0,0,.55), rgba(0,0,0,0)); }
+.cr-day { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; opacity: .85; }
+.cr-title { font-family: Georgia, "Times New Roman", serif; font-size: clamp(24px, 4.5vw, 40px); line-height: 1.1; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
+.cr-ref { font-size: 14px; opacity: .85; margin-top: 2px; }
+.cr-skip { font: inherit; font-size: 14px; color: #fff; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.4); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.cr-bottom { position: absolute; left: 0; right: 0; bottom: 0; padding: 40px 18px max(14px, env(safe-area-inset-bottom));
+  background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.7) 35%); display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.cr-verse { max-width: 760px; margin: 0; text-align: center; font-family: Georgia, "Times New Roman", serif; font-style: italic;
+  font-size: clamp(16px, 2.4vw, 22px); line-height: 1.45; text-shadow: 0 1px 6px rgba(0,0,0,.8); min-height: 2.9em; }
+.cr-verse sup { font-style: normal; font-size: .6em; opacity: .8; margin-right: 3px; }
+.cr-verse.in { animation: crFade 1.2s ease; }
+@keyframes crFade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.cr-finish { text-align: center; max-width: 560px; }
+.cr-finish.hidden { display: none; }
+.cr-finish p { font-family: Georgia, serif; font-size: 18px; margin: 0 0 10px; }
+.cr-finish span { display: block; font-family: inherit; font-size: 13px; opacity: .8; font-style: normal; }
+.cr-finish .btn { min-width: 200px; }
+.cr-bar { width: min(760px, 100%); height: 3px; background: rgba(255,255,255,.2); border-radius: 2px; overflow: hidden; }
+.cr-bar i { display: block; height: 100%; width: 0; background: #ffd879; }
+.cr-ctrl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.cr-ctrl > button, .cr-read { font: inherit; font-size: 14px; color: #fff; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.35);
+  border-radius: 8px; padding: 7px 12px; min-height: 38px; cursor: pointer; }
+.cr-ctrl > button:disabled { opacity: .4; cursor: default; }
+.cr-read { background: none; border: none; text-decoration: underline; opacity: .85; min-height: 0; padding: 2px; }
+.cr-dots { display: flex; gap: 6px; }
+.cr-dots button { width: 11px; height: 11px; padding: 0; border-radius: 50%; border: 1px solid rgba(255,255,255,.7); background: transparent; cursor: pointer; }
+.cr-dots button.on { background: #ffd879; border-color: #ffd879; }
+.lib-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
