@@ -137,6 +137,7 @@ const Sound = (() => {
     { chord: [45, 52, 57, 64], birds: 0.5, sheep: true },
     { chord: [38, 45, 50, 54, 57], water: 0.55, birds: 0.6 }, // the garden and the waterfall
     { chord: [40, 47, 52, 55], water: 0.4, birds: 0.2 },      // years later
+    { chord: [38, 45, 50, 53], water: 0.25 },                 // east of Eden: wind at dusk
   ];
   let amb = null;
 
