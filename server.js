@@ -16,7 +16,7 @@ const { pool, init } = require('./db');
 const { generate } = require('./mapgen');
 const game = require('./game');
 
-const VERSION = '0.4.0';
+const VERSION = '0.4.1';
 const PORT = process.env.PORT || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
@@ -414,7 +414,7 @@ function publicSettlement(s) {
 function publicGame(g, map) {
   if (!g) return null;
   const { lastTick, nextId, ...rest } = g;
-  return { ...rest, calendar: game.calendar(g.day), status: map ? game.flockStatus(g, map) : null };
+  return { ...rest, calendar: game.calendar(g.day, g.climate), status: map ? game.flockStatus(g, map) : null };
 }
 
 async function createSettlement(uid) {
