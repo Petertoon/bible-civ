@@ -107,6 +107,16 @@ const ENTRIES = [
     deeper: 'The Bible does not give meat for food until after the Flood (Genesis 9:3), so in the game skins come from old animals that die, not from hunting. Leather becomes waterskins, so each trip for water brings more.',
   },
   {
+    id: 'jabal', cat: 'people', title: 'Jabal, Jubal and Tubal-cain', label: 'scripture', refs: 'Genesis 4:17–22', unlock: 'families',
+    explore: 'Cain’s family line: Cain, Enoch (Cain built a city named for him, 4:17), Irad, Mehujael, Methusael and Lamech. Lamech’s sons were Jabal, “the father of such as dwell in tents, and of such as have cattle”; Jubal, “the father of all such as handle the harp and organ”; and Tubal-cain, “an instructer of every artificer in brass and iron” (4:20–22).',
+    deeper: 'Genesis gives no years for Cain’s line. Counting generations, Lamech’s sons would have lived around the time of Methuselah in Seth’s line, long after the game’s current chapter; the game brings their skills to your family earlier so you can use them (a game choice). In the KJV, “brass” means bronze and “organ” means a pipe.',
+  },
+  {
+    id: 'azazel', cat: 'life', title: 'Metalworking in 1 Enoch', label: 'tradition', refs: '1 Enoch 8:1; Genesis 4:22', unlock: 'families',
+    explore: 'The First Book of Enoch, in the Ethiopian Bible, says a fallen angel named Azazel taught people to make weapons and “made known to them the metals of the earth and the art of working them” (8:1).',
+    deeper: 'Genesis 4:22 names Tubal-cain as the first worker of bronze and iron and says nothing of angels. 1 Enoch is Scripture in the Ethiopian Orthodox Church but not in the KJV or WEB. The game shows both accounts and uses metal only for tools.',
+  },
+  {
     id: 'flocks', cat: 'life', title: 'Sheep and goats', label: 'scripture', refs: 'Genesis 3:21; 4:2, 4', unlock: 'abel',
     explore: 'Abel was “a keeper of sheep” (4:2). God made “coats of skins” to clothe Adam and Eve (3:21).',
     deeper: 'In the ancient Near East, goats gave most of the milk and sheep gave wool for cloth — which is how the flock works in this game. (History label for this part.)',
