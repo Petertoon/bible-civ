@@ -87,6 +87,26 @@ const ENTRIES = [
     deeper: 'After leaving Eden, Jubilees says, “he tilled the land as he had been instructed in the Garden of Eden” (3:35). Genesis 2:15 says the same work in fewer words: “to dress it and to keep it.” Jubilees is Scripture in the Ethiopian Orthodox Church but is not in the KJV or WEB.',
   },
   {
+    id: 'threshing', cat: 'life', title: 'Threshing and winnowing', label: 'scripture', refs: 'Ruth 3:2; Genesis 50:10; Isaiah 28:27–28', unlock: 'eden',
+    explore: 'After reaping, grain was beaten or trodden out on a threshing floor, then tossed in the wind so the chaff blew away. Boaz “winnoweth barley to night in the threshingfloor” (Ruth 3:2).',
+    deeper: 'Genesis mentions “the threshingfloor of Atad” (50:10). Isaiah describes beating small seeds out with a staff and rod (28:27). In the game, reaping gives sheaves; threshing and winnowing at the camp turns them into grain.',
+  },
+  {
+    id: 'watch', cat: 'life', title: 'Pens and the night watch', label: 'scripture', refs: 'Genesis 31:38–40; Numbers 32:16; Luke 2:8; Jubilees 3:16', unlock: 'abel',
+    explore: 'Jacob told Laban: “That which was torn of beasts I brought not unto thee… in the day the drought consumed me, and the frost by night” (Genesis 31:39–40). Shepherds near Bethlehem were “keeping watch over their flock by night” (Luke 2:8).',
+    deeper: 'Folds or pens of stone kept flocks safe at night (Numbers 32:16). The Book of Jubilees, in the Ethiopian Bible, says Adam “protected the garden from the birds and beasts” (3:16). The game’s wild animals are a game rule: Genesis 1:30 says the animals were first given plants to eat, and the Bible does not say when they began to hunt.',
+  },
+  {
+    id: 'orchard', cat: 'life', title: 'Fruit trees and vines', label: 'scripture', refs: 'Genesis 1:11–12, 29; 2:9; 9:20; Jubilees 7:1', unlock: 'eden',
+    explore: 'God gave “every tree, in the which is the fruit of a tree yielding seed; to you it shall be for meat” (Genesis 1:29). After the Flood, “Noah began to be an husbandman, and he planted a vineyard” (9:20).',
+    deeper: 'The Book of Jubilees (Ethiopian Bible) adds that Noah planted vines on the mountain where the ark rested, and they bore fruit in the fourth year (7:1). Fig trees and vines take a few years to bear, which is how they work in the game. Dried figs and raisins keep well and need no cooking.',
+  },
+  {
+    id: 'skins', cat: 'life', title: 'Skins and leather', label: 'scripture', refs: 'Genesis 3:21; 21:14; Jubilees 3:26', unlock: 'eden',
+    explore: '“Unto Adam also and to his wife did the LORD God make coats of skins, and clothed them” (Genesis 3:21). Jubilees 3:26 in the Ethiopian Bible says the same. Later, Abraham gave Hagar “a bottle of water,” a waterskin (21:14).',
+    deeper: 'The Bible does not give meat for food until after the Flood (Genesis 9:3), so in the game skins come from old animals that die, not from hunting. Leather becomes waterskins, so each trip for water brings more.',
+  },
+  {
     id: 'flocks', cat: 'life', title: 'Sheep and goats', label: 'scripture', refs: 'Genesis 3:21; 4:2, 4', unlock: 'abel',
     explore: 'Abel was “a keeper of sheep” (4:2). God made “coats of skins” to clothe Adam and Eve (3:21).',
     deeper: 'In the ancient Near East, goats gave most of the milk and sheep gave wool for cloth — which is how the flock works in this game. (History label for this part.)',
