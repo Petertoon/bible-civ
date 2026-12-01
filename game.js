@@ -625,6 +625,13 @@ function advance(game, map, now = Date.now()) {
           }
         }
       }
+      // Work done: the person walks back to the camp, ready for the next job.
+      // (Someone still gathering, tree after tree, stays out until there is nothing left.)
+      const w = job.worker && team.find((x) => x.id === job.worker);
+      if (w && !game.jobs.some((j) => j.worker === w.id) && w.obj.place !== 'camp') {
+        w.obj.place = 'camp';
+        addLog(game, `${w.name} ${w.kind === 'team' ? 'come' : 'comes'} back to the camp.`);
+      }
     }
   }
   return mapChanged;
