@@ -1,8 +1,19 @@
-[README (40).md](https://github.com/user-attachments/files/35706811/README.40.md)
+[README (41).md](https://github.com/user-attachments/files/35713660/README.41.md)
 # Biblical Civilization (bible-civ)
 
 Learn Bible history and world history by building a community through the ages.
 Phase 1: **Genesis: The First Settlement**.
+
+## Version 0.15.0 — Stage C: skills of Lamech's sons, and a Pause button
+
+- **⏸ Pause** next to Rename stops the clock so you can look things over; **▶ Resume** picks up at the same speed. A "Paused" note shows while it is stopped.
+- **Skills from Genesis 4:20–22** arrive one at a time once the story reaches *Sons and daughters*, each with its own story card (read again from the story strip):
+  1. **Tents and cattle (Jabal):** when the flock reaches 12. Two cattle join the herd (cattle give the most milk; each takes the room of two sheep; calves are born like lambs). With two or more cattle, **a yoke of oxen plows twice as fast**. New building: **Goat-hair tent** (6 wool, 2 leather, 2 wood, 2 days), a home for a family like a shelter.
+  2. **The harp and the pipe (Jubal):** a year later, with two households. Make a **harp** (3 wood, 1 leather) and a **pipe** (1 wood) at the camp; each kind of instrument makes all work 5% faster.
+  3. **Bronze and iron (Tubal-cain):** a year later, with a storehouse. New building: **Forge** (8 stone, 4 wood). **Dig copper ore** at the stony ground, **smelt bronze** at the forge (2 ore, 4 firewood), and make a **bronze axe**, **bronze sickle** or **bronze-tipped plow**: each works half again as fast as its stone or wood kind.
+- Genesis gives no years for Cain's line, so the skills come with the settlement's growth instead of a date (a game choice, explained on the cards and in the Library).
+- **Library:** "Jabal, Jubal and Tubal-cain" (Genesis 4:17–22) and "Metalworking in 1 Enoch" (1 Enoch 8:1, Ethiopian Bible), which tells it another way: the fallen angel Azazel taught metalworking. The game uses metal only for tools.
+- Locked buildings show 🔒 in the build bar with what unlocks them.
 
 ## Version 0.14.0 — Stage B: fields and flock
 
