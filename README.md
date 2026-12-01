@@ -1,8 +1,22 @@
-[README (37).md](https://github.com/user-attachments/files/35697229/README.37.md)
+[README (38).md](https://github.com/user-attachments/files/35699530/README.38.md)
 # Biblical Civilization (bible-civ)
 
 Learn Bible history and world history by building a community through the ages.
 Phase 1: **Genesis: The First Settlement**.
+
+## Version 0.12.0 — Meals and keeping the camp
+
+- **Food has to be made ready.** Someone keeping the camp grinds grain, bakes and makes curds from milk, turning stored grain and milk into ready food (up to 5 days ahead). One keeper cooks enough for about 10 people. With no ready food, people eat raw grain and milk and work at three-quarter pace; with no food at all they are hungry (half pace), as before.
+- **Meal trips.** People working away from the camp walk back for a meal every 3 days (half a day). **They cannot go back out until they have eaten:** if no food is ready, they wait at the camp until it is (card: 🍲 *Waiting at the camp: no food is ready*). If no one is keeping the camp, the one waiting cooks for themselves, slowly. Moving them does not skip the meal. Only if there is no grain or milk at all do they go back out hungry after a day. The map shows them at the camp while they eat or wait.
+- **The family's way:** the women and girls keep the camp (cooking, watching the little ones) and the men and boys go out to the fields and flocks. In Adam's family, a woman or girl who is idle at the camp starts **Keep the camp** on her own (✕ Stop turns that off until she is moved again); you can still send anyone anywhere. Later households' cards are their men and boys; their women and girls keep their own camp automatically.
+- New: 🍲 days of ready food in the top bar, a Meals box under Farm and flock, and notes on the 👪 People board (no one cooking, the little ones need someone at the camp).
+- New games start with Adam carrying the stone axe; the digging stick and flint sickle wait at the camp.
+
+## Version 0.11.0 — Wild animals and the flock
+
+- If no one keeps the flock for 15 days (three months), wild animals start taking animals: one every 3 days, or one every 6 days if you have a pen. A warning comes 5 days before, in Recent events and on the 👪 People board; a howl plays when one is taken.
+- Keeping the flock needs someone with a shepherd’s staff 🦯 (make one at the camp: 2 wood). With a pen they keep it at the pen; before there is a pen they can keep it from the camp. While kept, the flock is safe, gives more milk and brings more lambs through. When the keeping stops, the 15 days start over.
+- Game rule: one sheep and one goat are always left, so the flock can grow back. The Farm and flock card shows a 🐺 Wild animals box with the danger and what has been lost.
 
 ## Version 0.10.3 — Icons that show on every computer
 
