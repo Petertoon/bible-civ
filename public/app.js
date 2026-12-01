@@ -274,6 +274,7 @@ function applyGame(r) {
   renderBuildBar();
   renderStory();
   renderCrew();
+  renderFlock();
   MapView.setPeople(peopleOnMap());
   if (selectedTile && !placingType) showTile(MapView.describe(selectedTile.x, selectedTile.y));
 }
@@ -301,6 +302,9 @@ function renderHud() {
     chip('Firewood', '🔥', Math.floor(r.firewood || 0)),
     chip('Flour', '🍞', Math.floor(r.flour || 0)),
     chip('Curds and butter', '🧀', Math.floor(r.curds || 0)),
+    ...[['barleySheaves', 'Barley sheaves to thresh', '🌾 sheaves'], ['wheatSheaves', 'Wheat sheaves to thresh', '🌾 wheat sheaves'],
+      ['fruit', 'Dried figs and raisins', '🍇'], ['skins', 'Skins', '🐏 skins'], ['leather', 'Leather', '🟫'], ['waterskins', 'Waterskins', '🎒']]
+      .filter(([k]) => (r[k] || 0) >= 1).map(([k, label, icon]) => chip(label, icon, Math.floor(r[k]))),
     chip('Barley', 'Barley', Math.floor(r.barley || 0)),
     chip('Wheat', 'Wheat', Math.floor(r.wheat || 0)),
     chip('Milk', '🥛', Math.floor(r.milk || 0)),
@@ -323,7 +327,11 @@ function jobName(j) {
   if (j.kind === 'shear') return 'Shearing the sheep';
   if (j.kind === 'build') return `Building ${an(rules.buildings[j.type].name.toLowerCase())}`;
   if (j.kind === 'make') return `Making ${an(rules.tools[j.tool].name.toLowerCase())}`;
-  if (j.kind === 'keep') return 'Keeping the flock';
+  if (j.kind === 'keep') return 'Keeping the herd by day';
+  if (j.kind === 'night') return 'Keeping watch by night';
+  if (j.kind === 'mend') return 'Mending the pen walls';
+  if (j.kind === 'tend') return 'Tending the fruit trees and vines';
+  if (j.kind === 'pick') return 'Picking the fruit';
   if (j.kind === 'camp') {
     const now = gameState && gameState.status && gameState.status.campChore;
     const doing = { water: 'fetching water', firewood: 'gathering firewood', grind: 'grinding grain', churn: 'making curds and butter', cook: 'cooking' }[now];
@@ -532,8 +540,8 @@ function renderWork() {
   box.innerHTML = g.jobs.map((j) => `
     <div class="work">
       <div class="work-top"><span>${esc(jobName(j))}${j.worker ? ` · <b>${esc(nameOf(j.worker) || '')}</b>` : ''}</span>
-        <span class="${j.worker ? '' : 'waiting'}">${['keep', 'camp'].includes(j.kind) ? 'ongoing' : j.worker ? Math.floor(j.progress * 100) + '%' : 'Waiting: send someone'}</span></div>
-      ${['keep', 'camp'].includes(j.kind) ? '' : `<div class="progress"><i style="width:${Math.floor(j.progress * 100)}%"></i></div>`}
+        <span class="${j.worker ? '' : 'waiting'}">${['keep', 'night', 'camp'].includes(j.kind) ? 'ongoing' : j.worker ? Math.floor(j.progress * 100) + '%' : 'Waiting: send someone'}</span></div>
+      ${['keep', 'night', 'camp'].includes(j.kind) ? '' : `<div class="progress"><i style="width:${Math.floor(j.progress * 100)}%"></i></div>`}
     </div>`).join('');
 }
 
@@ -1403,9 +1411,9 @@ settingsForm.volume.addEventListener('change', () => Sound.play('built'));
 // Each person (later, each household) has a card. Move it to a place, hand it a tool,
 // and pick its work there. Field and pen cards on the map show who is there.
 
-const PLACE_COLOR = { camp: '#7a5a3a', woods: '#2f6b34', stones: '#6b6b6b', field: '#a16207', pen: '#6b4a2b', site: '#64748b' };
+const PLACE_COLOR = { camp: '#7a5a3a', woods: '#2f6b34', stones: '#6b6b6b', field: '#a16207', pen: '#6b4a2b', orchard: '#6d3f7a', site: '#64748b' };
 const placeColor = (p) => (p.done === false ? PLACE_COLOR.site : PLACE_COLOR[p.type] || '#64748b');
-const placeIcon = (p) => ({ camp: '🏕', woods: '🌲', stones: '🧱', field: '🌾', pen: '🐑' }[p.type] || '🏗');
+const placeIcon = (p) => (p.done === false ? '🏗' : { camp: '🏕', woods: '🌲', stones: '🧱', field: '🌾', pen: '🐑', orchard: '🍇' }[p.type] || '🏗');
 let homeView = (() => { try { return localStorage.getItem('bc_view') || 'people'; } catch (e) { return 'people'; } })();
 
 function setHomeView(v) {
@@ -1413,6 +1421,7 @@ function setHomeView(v) {
   try { localStorage.setItem('bc_view', v); } catch (e) { /* fine */ }
   $$('#home-views button').forEach((b) => b.classList.toggle('on', b.dataset.hv === v));
   $('#people-view').classList.toggle('hidden', v !== 'people');
+  $('#flock-view').classList.toggle('hidden', v !== 'flock');
   $('#map-view').classList.toggle('hidden', v !== 'map');
   if (v === 'map') MapView.redraw();
 }
@@ -1447,7 +1456,7 @@ function crewCard(w, compact) {
   else if (w.job && w.place !== 'camp' && w.away > 0) h += `<div class="m"><span class="tmr t-grey">Out ${w.away} of ${rules.awayDays} days before a meal at camp</span></div>`;
   if (w.job) {
     const pct = Math.floor(w.job.progress * 100);
-    h += `<div class="jobline"><span>${esc(jobName(w.job))}</span>${['keep', 'camp'].includes(w.job.kind) ? '<span class="tmr">ongoing</span>' : `<span class="dbar"><i style="width:${pct}%"></i></span><span class="wpct">${pct}%</span>`}
+    h += `<div class="jobline"><span>${esc(jobName(w.job))}</span>${['keep', 'night', 'camp'].includes(w.job.kind) ? '<span class="tmr">ongoing</span>' : `<span class="dbar"><i style="width:${pct}%"></i></span><span class="wpct">${pct}%</span>`}
       <button type="button" data-stop="${w.id}">✕ Stop</button></div>`;
   } else {
     h += `<div class="m"><span class="tmr t-orange">💤 Idle at the ${esc(w.placeName.toLowerCase())}</span></div>`;
@@ -1469,6 +1478,11 @@ function crewCard(w, compact) {
   return h + '</div>';
 }
 
+function sheavesChip() {
+  const r = gameState.resources, n = Math.floor((r.barleySheaves || 0) + (r.wheatSheaves || 0));
+  return n ? `<span class="cnt-orange">🌾 ${n} sheaves waiting: thresh and winnow them at the camp</span>` : '';
+}
+
 // Food made ready at the camp, for the People board.
 function mealChip() {
   const st = gameState.status;
@@ -1485,7 +1499,7 @@ function mealChip() {
 function flockChip() {
   const w = gameState.status && gameState.status.watch;
   if (!w || !(gameState.flock.sheep + gameState.flock.goats)) return '';
-  if (w.kept) return '<span class="cnt-ok">🐑 Flock kept</span>';
+  if (w.kept) return '<span class="cnt-ok">🐑 Every herd is safe</span>';
   if (w.danger) return `<span class="cnt-red">🐺 Wild animals are taking the flock! Keep it with a shepherd’s staff 🦯</span>`;
   if (w.warning) return `<span class="cnt-orange">🐑 No one is keeping the flock · danger in ${w.daysLeft} days</span>`;
   return `<span>🐑 Flock unwatched · safe for ${w.daysLeft} more days</span>`;
@@ -1508,7 +1522,7 @@ function renderCrew() {
   const able = g.crew.filter((w) => w.rate > 0), idle = able.filter((w) => !w.job);
   $('#crew-counts').innerHTML = `<span>👷 ${able.length - idle.length} of ${able.length} working</span>` +
     (idle.length ? `<span class="cnt-orange">💤 Idle: ${idle.map((w) => esc(w.name)).join(', ')}</span>` : '<span class="cnt-ok">✓ Everyone is busy</span>') +
-    mealChip() + flockChip();
+    mealChip() + flockChip() + sheavesChip();
   badge('#idle-badge', idle.length);
   const tools = toolGroups();
   $('#tool-tray').innerHTML = `<span class="tray-label">🧰 Tools at the camp</span>` + (tools.length
@@ -1528,7 +1542,7 @@ function renderCrew() {
 function placeForTile(t) {
   if (!t) return null;
   if (t.isCamp) return 'camp';
-  if (t.building) return (t.building.done && !['field', 'pen'].includes(t.building.type)) ? null : `b${t.building.id}`;
+  if (t.building) return (t.building.done && !['field', 'pen', 'orchard'].includes(t.building.type)) ? null : `b${t.building.id}`;
   if (t.job && t.job.kind === 'gather') return t.job.type === 'R' ? 'stones' : 'woods';
   if (t.featureCode === 'T' || t.featureCode === 'U') return 'woods';
   if (t.featureCode === 'R') return 'stones';
@@ -1586,10 +1600,16 @@ $('#people-view').addEventListener('change', (e) => {
 
 // Dragging: a person onto a column (move), or a tool onto a person (hand it over).
 // Mouse: drag and drop. Finger: press and hold, then drag (the Farm Game way).
+function setDrag(c) {
+  if (c.dataset.herd) { drag.kind = 'herd'; drag.id = `${c.dataset.herd}|${c.dataset.from}`; }
+  else if (c.dataset.tool) { drag.kind = 'tool'; drag.id = c.dataset.tool; }
+  else { drag.kind = 'who'; drag.id = c.dataset.who; }
+}
 const drag = { kind: null, id: null, timer: null, ghost: null, x0: 0, y0: 0, x: 0, y: 0, dropped: 0, scroll: 0 };
 function dropTarget(el) {
   if (!el) return null;
   if (drag.kind === 'tool') return el.closest('#people-view [data-who]');
+  if (drag.kind === 'herd') return el.closest('#flock-board [data-hcol]');
   return el.closest('#crew-board [data-col]');
 }
 function doDrop(target) {
@@ -1597,6 +1617,11 @@ function doDrop(target) {
   drag.id = null; drag.kind = null; drag.dropped = Date.now();
   $$('.dragging, .drop').forEach((x) => x.classList.remove('dragging', 'drop'));
   if (!target) return;
+  if (kind === 'herd') {
+    const [herd, from] = id.split('|');
+    if (target.dataset.hcol !== from) act('/api/game/herd', { kind: herd, from, to: target.dataset.hcol, n: 999 }).then((ok) => ok && Sound.play(herd === 'sheep' ? 'sheep' : 'goat'));
+    return;
+  }
   if (kind === 'tool') act('/api/game/tool', { tool: Number(id), who: target.dataset.who }).then((ok) => ok && Sound.play('tap'));
   else if (target.dataset.col !== (gameState.crew.find((w) => w.id === id) || {}).place) {
     const w = gameState.crew.find((x) => x.id === id);
@@ -1604,11 +1629,11 @@ function doDrop(target) {
     act('/api/game/move', { who: id, place: target.dataset.col }).then((ok) => ok && Sound.play('tap'));
   }
 }
-const pv = $('#people-view');
+const pv = $('#view-home'); // people cards, tools and herd cards all drag inside the home page
 pv.addEventListener('dragstart', (e) => {
-  const c = e.target.closest('[data-who][draggable], [data-tool]');
+  const c = e.target.closest('[data-who][draggable], [data-tool], [data-herd]');
   if (!c) return;
-  drag.kind = c.dataset.tool ? 'tool' : 'who'; drag.id = c.dataset.tool || c.dataset.who;
+  setDrag(c);
   c.classList.add('dragging');
   e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', drag.id);
 });
@@ -1621,11 +1646,11 @@ pv.addEventListener('dragover', (e) => {
 });
 pv.addEventListener('drop', (e) => { if (!drag.kind) return; const t = dropTarget(e.target); if (!t) return; e.preventDefault(); doDrop(t); });
 pv.addEventListener('touchstart', (e) => {
-  const c = e.target.closest('[data-who][draggable], [data-tool]');
-  if (!c || e.touches.length > 1 || e.target.closest('button, select, label')) return;
+  const c = e.target.closest('[data-who][draggable], [data-tool], [data-herd]');
+  if (!c || e.touches.length > 1 || e.target.closest('button, select, label, input')) return;
   const t = e.touches[0]; drag.x0 = t.clientX; drag.y0 = t.clientY;
   drag.timer = setTimeout(() => {
-    drag.kind = c.dataset.tool ? 'tool' : 'who'; drag.id = c.dataset.tool || c.dataset.who;
+    setDrag(c);
     c.classList.add('dragging');
     const g = c.cloneNode(true); g.className = 'tc ghost'; g.style.width = Math.min(260, c.offsetWidth) + 'px';
     document.body.appendChild(g); drag.ghost = g;
@@ -1643,7 +1668,7 @@ pv.addEventListener('touchmove', (e) => {
   if (!drag.scroll) {
     const step = () => {
       if (!drag.ghost) { drag.scroll = 0; return; }
-      const b = $('#crew-board'), r = b.getBoundingClientRect();
+      const b = drag.kind === 'herd' ? $('#flock-board') : $('#crew-board'), r = b.getBoundingClientRect();
       const d = drag.x > r.right - 50 ? 14 : drag.x < r.left + 50 ? -14 : 0;
       if (d) { b.scrollLeft += d; hilite(); }
       drag.scroll = requestAnimationFrame(step);
@@ -1690,3 +1715,52 @@ function peopleOnMap() {
     return { x: at.x, y: at.y, name: w.name, kind: w.kind, sex: w.sex, young: w.rate < 1 && w.kind === 'person', working: !!job && !w.eating };
   });
 }
+
+
+// ---------- 🐑 Flock board (Stage B): herds by place ----------
+
+function renderFlock() {
+  const g = gameState;
+  if (!g || !g.herds) return;
+  const total = g.flock.sheep + g.flock.goats;
+  const risky = g.herds.filter((h) => h.sheep + h.goats > 0 && h.safety !== 'safe');
+  const bare = g.herds.filter((h) => h.sheep + h.goats > 0 && h.grazeLabel !== 'good');
+  $('#flock-counts').innerHTML = `<span>🐑 ${g.flock.sheep} sheep · 🐐 ${g.flock.goats} goats</span>` +
+    (risky.length ? `<span class="${risky.some((h) => h.danger) ? 'cnt-red' : 'cnt-orange'}">🐺 Not safe at night: ${risky.map((h) => esc(h.name)).join(', ')}</span>` : (total ? '<span class="cnt-ok">✓ Every herd is safe</span>' : '')) +
+    (bare.length ? `<span class="cnt-orange">🌿 Grazing ${bare.map((h) => `${h.grazeLabel} at ${esc(h.name)}`).join(', ')}</span>` : '');
+  badge('#flock-badge', risky.filter((h) => h.danger).length + bare.filter((h) => h.grazeLabel === 'bare').length);
+  const nameOf = (id) => ((g.crew || []).find((w) => w.id === id) || {}).name || '';
+  const board = $('#flock-board'), keep = board.scrollLeft;
+  board.innerHTML = g.herds.map((h) => {
+    const color = h.id === 'camp' ? '#7a5a3a' : '#6b4a2b';
+    const safe = { safe: '✓ safe', day: 'kept by day only', open: 'no one keeping it' }[h.safety];
+    const grazeColor = h.grazeLabel === 'good' ? '#16a34a' : h.grazeLabel === 'thin' ? '#d97706' : '#b91c1c';
+    const cards = ['sheep', 'goats'].filter((k) => h[k] > 0).map((k) => `
+      <div class="tc hc" draggable="true" data-herd="${k}" data-from="${h.id}" data-count="${h[k]}" style="--c:${k === 'sheep' ? '#a3a3a3' : '#8a6a3a'}">
+        <div class="t">${k === 'sheep' ? '🐑' : '🐐'} ${h[k]} ${k}</div>
+        <div class="d">${k === 'sheep' ? 'Wool, some milk' : 'Most of the milk'}</div>
+        ${g.herds.length > 1 ? `<div class="pickers"><label>Move <input type="number" min="1" max="${h[k]}" value="${h[k]}" data-n> to
+          <select data-to>${g.herds.filter((x) => x.id !== h.id).map((x) => `<option value="${x.id}">${esc(x.name)} (${x.space - x.sheep - x.goats} room)</option>`).join('')}</select></label>
+          <button type="button" class="btn small" data-herd-move>Move</button></div>` : ''}
+      </div>`).join('');
+    const keepers = h.keepers.map((k) => `<span class="tmr">${k.kind === 'night' ? '🌙 Night watch' : '🦯 By day'}: ${esc(nameOf(k.who))}</span>`).join(' ');
+    return `<section class="col" data-hcol="${h.id}" style="--c:${color}">
+      <div class="colhead"><div><b>${h.id === 'camp' ? '🏕' : '🐑'} ${esc(h.name.toUpperCase())}</b>
+        <small>${h.sheep + h.goats} of ${h.space} animals · ${h.water ? 'water nearby' : 'no water nearby'}${h.repair !== null ? ` · walls ${h.repair}%` : ''}</small></div></div>
+      <div class="cards">
+        <div class="graze"><span>Grazing: <b style="color:${grazeColor}">${h.grazeLabel}</b></span><span class="dbar"><i style="width:${h.graze}%;background:${grazeColor}"></i></span></div>
+        <div class="m"><span class="tmr ${h.safety === 'safe' ? '' : h.danger ? 't-red' : 't-orange'}">${h.sheep + h.goats ? safe : 'empty'}</span> ${keepers}</div>
+        ${h.repair !== null && h.repair < 50 ? '<div class="mhint">The walls are worn: wild animals can get in. Send someone to mend them.</div>' : ''}
+        ${cards || '<div class="empty">No animals here</div>'}
+      </div></section>`;
+  }).join('');
+  board.scrollLeft = keep;
+}
+
+$('#flock-board').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-herd-move]');
+  if (!btn) return;
+  const card = btn.closest('[data-herd]');
+  act('/api/game/herd', { kind: card.dataset.herd, from: card.dataset.from, to: card.querySelector('[data-to]').value, n: Number(card.querySelector('[data-n]').value) })
+    .then((ok) => ok && Sound.play(card.dataset.herd === 'sheep' ? 'sheep' : 'goat'));
+});
