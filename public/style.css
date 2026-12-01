@@ -512,3 +512,9 @@ fieldset.sound-set legend { font-weight: 700; padding: 0 4px; }
 .tool-count { display: inline-block; min-width: 22px; margin-left: 8px; padding: 0 6px; border-radius: 11px; background: #8a6a3a; color: #fff; font-size: 13px; line-height: 22px; text-align: center; vertical-align: 1px; }
 .counts .cnt-red { border-color: #b91c1c; color: #fff; background: #b91c1c; }
 .tmr.t-blue { background: #1e3a8a; color: #dbeafe; }
+/* 🐑 Flock board */
+.graze { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.graze .dbar { max-width: 120px; }
+.tmr.t-red { background: #b91c1c; color: #fff; }
+.tc.hc .pickers input[type=number] { width: 54px; font: inherit; font-size: 13px; padding: 2px 4px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+.tc.hc .pickers label { flex-wrap: wrap; }
