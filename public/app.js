@@ -254,6 +254,7 @@ function gameSounds(before, after) {
   }
   const people = (g) => (g.households || []).reduce((n, h) => n + h.members.length, 0);
   if (people(after) > people(before)) sounds.push('birth');
+  if (after.status && before.status && after.status.watch && before.status.watch && after.status.watch.lost > before.status.watch.lost) sounds.unshift('wolf');
   if (after.flock && before.flock) {
     if (after.flock.sheep > before.flock.sheep) sounds.push('sheep');
     else if (after.flock.goats > before.flock.goats) sounds.push('goat');
@@ -303,6 +304,7 @@ function renderHud() {
     chip('Sheep', '🐑', f.sheep),
     chip('Goats', '🐐', f.goats),
     chip('Knowledge points', '📜', (g.learningSummary || {}).points || 0),
+    chip('Days of food made ready at the camp', '🍲', g.status ? g.status.mealDays : 0),
     chip('People working / able to work', '👷', `${(g.crew || []).filter((w) => w.job).length}/${(g.crew || []).filter((w) => w.rate > 0).length}`),
   ].join('');
   renderFarm();
@@ -318,6 +320,7 @@ function jobName(j) {
   if (j.kind === 'build') return `Building ${an(rules.buildings[j.type].name.toLowerCase())}`;
   if (j.kind === 'make') return `Making ${an(rules.tools[j.tool].name.toLowerCase())}`;
   if (j.kind === 'keep') return 'Keeping the flock';
+  if (j.kind === 'camp') return 'Keeping the camp (cooking, the little ones)';
   return rules.gather[j.type].action;
 }
 
@@ -498,6 +501,12 @@ function renderFarm() {
       : 'No fields yet. Build one on fertile soil near the river.'),
     box('Grain stored', `${st.grain} of ${st.grainCap}` + (st.grain >= st.grainCap ? ' (full: build a storehouse)' : ''), st.grain >= st.grainCap),
     box('Flock', `${st.sheep} sheep, ${st.goats} goats · room for ${st.space}` + (animals >= st.space ? ' (full: build a pen)' : ''), animals >= st.space),
+    box('Meals', (st.cooks ? `Food is made ready at the camp: enough for ${st.mealDays} of ${st.mealCap} days.` : 'No one is keeping the camp, so no food is made ready. People eat raw grain and milk and work more slowly.')
+      + ` <span class="muted">People working away walk back to the camp for a meal every ${rules.awayDays} days.</span>`, !st.cooks || st.hungry),
+    box('Wild animals', st.watch.kept ? 'Someone is keeping the flock. It is safe.'
+      : st.watch.danger ? `Wild animals take one animal every ${st.watch.every} days until someone keeps the flock${st.watch.every === rules.lossEvery.open ? ' (a pen slows them down)' : ''}.`
+      : `No one is keeping the flock. Wild animals come in ${st.watch.daysLeft} days.`
+      + (st.watch.lost ? ` Lost so far: ${st.watch.lost}.` : '') + ' <span class="muted">Game rule: one sheep and one goat are always left. Genesis 1:30 says the animals were first given plants to eat; the Bible does not say when wild animals began to hunt.</span>', st.watch.danger || st.watch.warning),
     box('Pasture', st.pastureOk ? `Enough grazing (feeds ${st.pastureFeeds})` : `Too little grazing (feeds ${st.pastureFeeds}). Build a pen near open grassland.`, !st.pastureOk),
     box('Water', st.water ? 'Water nearby for the flock' : 'No water nearby. Build a well, or a pen near the river.', !st.water),
   ].join('');
@@ -514,8 +523,8 @@ function renderWork() {
   box.innerHTML = g.jobs.map((j) => `
     <div class="work">
       <div class="work-top"><span>${esc(jobName(j))}${j.worker ? ` · <b>${esc(nameOf(j.worker) || '')}</b>` : ''}</span>
-        <span class="${j.worker ? '' : 'waiting'}">${j.kind === 'keep' ? 'ongoing' : j.worker ? Math.floor(j.progress * 100) + '%' : 'Waiting: send someone'}</span></div>
-      ${j.kind === 'keep' ? '' : `<div class="progress"><i style="width:${Math.floor(j.progress * 100)}%"></i></div>`}
+        <span class="${j.worker ? '' : 'waiting'}">${['keep', 'camp'].includes(j.kind) ? 'ongoing' : j.worker ? Math.floor(j.progress * 100) + '%' : 'Waiting: send someone'}</span></div>
+      ${['keep', 'camp'].includes(j.kind) ? '' : `<div class="progress"><i style="width:${Math.floor(j.progress * 100)}%"></i></div>`}
     </div>`).join('');
 }
 
@@ -1413,20 +1422,23 @@ function crewCard(w, compact) {
   const g = gameState;
   const color = w.rate <= 0 ? '#94a3b8' : w.job ? '#16a34a' : '#d97706';
   const sub = w.kind === 'team'
-    ? `${w.members.length} people · works like ${w.rate % 1 ? w.rate.toFixed(1) : w.rate} ${w.rate === 1 ? 'person' : 'people'}`
+    ? `Men and boys · work like ${w.rate % 1 ? w.rate.toFixed(1) : w.rate} ${w.rate === 1 ? 'person' : 'people'}${w.women ? ` · ${w.women} women and girls keep their camp` : ''}`
     : `Age ${w.age}${w.created ? ' (created)' : ''}${w.role ? ' · ' + w.role : ''}`;
   let h = `<div class="tc pc" ${w.rate > 0 ? 'draggable="true"' : ''} data-who="${w.id}" style="--c:${color}">
     <div class="t">${personIcon(w)} ${esc(w.name)}</div><div class="d">${esc(sub)}</div>`;
-  if (w.rate <= 0) return h + `<div class="m"><span class="tmr t-grey">Too young to work · helps from age ${rules.workAge}</span></div></div>`;
+  if (w.rate <= 0) return h + `<div class="m"><span class="tmr t-grey">${w.kind === 'team' ? 'No men or boys old enough to work yet' : `Too young to work · helps from age ${rules.workAge}`}</span></div></div>`;
   if (w.rate < 1 && w.kind === 'person') h += '<div class="m"><span class="tmr t-grey">Young helper · half pace</span></div>';
   // the tool it carries (drop a tool here)
   h += w.tool
     ? `<div class="hitch" data-drop-tool="${w.id}">🔗 ${toolInfo(w.tool.kind).icon} ${esc(toolInfo(w.tool.kind).name)}<button type="button" data-untool="${w.tool.id}" title="Put it back at the camp">✕</button></div>`
     : `<div class="hitch empty" data-drop-tool="${w.id}">No tool · drag one here${toolsAtCamp().length ? '' : ''}</div>`;
   // what it is doing
+  if (w.waitingMeal) h += `<div class="m"><span class="tmr t-orange">🍲 Waiting at the camp: no food is ready${gameState.status && gameState.status.cooks && !gameState.jobs.some((j) => j.kind === 'camp' && j.worker) ? ' (cooking it himself, slowly)' : ''}</span></div>`;
+  else if (w.eating) h += '<div class="m"><span class="tmr t-blue">🍲 Back at the camp for a meal</span></div>';
+  else if (w.job && w.place !== 'camp' && w.away > 0) h += `<div class="m"><span class="tmr t-grey">Out ${w.away} of ${rules.awayDays} days before a meal at camp</span></div>`;
   if (w.job) {
     const pct = Math.floor(w.job.progress * 100);
-    h += `<div class="jobline"><span>${esc(jobName(w.job))}</span>${w.job.kind === 'keep' ? '<span class="tmr">ongoing</span>' : `<span class="dbar"><i style="width:${pct}%"></i></span><span class="wpct">${pct}%</span>`}
+    h += `<div class="jobline"><span>${esc(jobName(w.job))}</span>${['keep', 'camp'].includes(w.job.kind) ? '<span class="tmr">ongoing</span>' : `<span class="dbar"><i style="width:${pct}%"></i></span><span class="wpct">${pct}%</span>`}
       <button type="button" data-stop="${w.id}">✕ Stop</button></div>`;
   } else {
     h += `<div class="m"><span class="tmr t-orange">💤 Idle at the ${esc(w.placeName.toLowerCase())}</span></div>`;
@@ -1448,6 +1460,28 @@ function crewCard(w, compact) {
   return h + '</div>';
 }
 
+// Food made ready at the camp, for the People board.
+function mealChip() {
+  const st = gameState.status;
+  if (!st) return '';
+  let h = '';
+  if (st.hungry) h += '<span class="cnt-red">🍲 Hungry! Not enough food</span>';
+  else if (!st.cooks) h += '<span class="cnt-orange">🍲 No one is cooking · people eat raw food and work slower</span>';
+  else h += `<span class="${st.mealDays ? 'cnt-ok' : 'cnt-orange'}">🍲 Food ready for ${st.mealDays} day${st.mealDays === 1 ? '' : 's'}</span>`;
+  if (st.littleOnesAlone) h += '<span class="cnt-orange">👶 The little ones need someone at the camp</span>';
+  return h;
+}
+
+// The flock's watch, for the People board.
+function flockChip() {
+  const w = gameState.status && gameState.status.watch;
+  if (!w || !(gameState.flock.sheep + gameState.flock.goats)) return '';
+  if (w.kept) return '<span class="cnt-ok">🐑 Flock kept</span>';
+  if (w.danger) return `<span class="cnt-red">🐺 Wild animals are taking the flock! Keep it with a shepherd’s staff 🦯</span>`;
+  if (w.warning) return `<span class="cnt-orange">🐑 No one is keeping the flock · danger in ${w.daysLeft} days</span>`;
+  return `<span>🐑 Flock unwatched · safe for ${w.daysLeft} more days</span>`;
+}
+
 const toolsAtCamp = () => (gameState.tools || []).filter((t) => !t.holder);
 // Tools at the camp grouped by kind: one card each, with how many there are.
 function toolGroups() {
@@ -1464,7 +1498,8 @@ function renderCrew() {
   if (!g || !g.crew || !rules.tools) return;
   const able = g.crew.filter((w) => w.rate > 0), idle = able.filter((w) => !w.job);
   $('#crew-counts').innerHTML = `<span>👷 ${able.length - idle.length} of ${able.length} working</span>` +
-    (idle.length ? `<span class="cnt-orange">💤 Idle: ${idle.map((w) => esc(w.name)).join(', ')}</span>` : '<span class="cnt-ok">✓ Everyone is busy</span>');
+    (idle.length ? `<span class="cnt-orange">💤 Idle: ${idle.map((w) => esc(w.name)).join(', ')}</span>` : '<span class="cnt-ok">✓ Everyone is busy</span>') +
+    mealChip() + flockChip();
   badge('#idle-badge', idle.length);
   const tools = toolGroups();
   $('#tool-tray').innerHTML = `<span class="tray-label">🧰 Tools at the camp</span>` + (tools.length
@@ -1638,10 +1673,11 @@ function peopleOnMap() {
   return g.crew.map((w) => {
     let at = map.start;
     const job = g.jobs.find((j) => j.worker === w.id);
-    if (job) at = { x: job.x, y: job.y };
+    if (w.eating) at = map.start;
+    else if (job) at = { x: job.x, y: job.y };
     else if (w.place === 'woods') at = near('TU');
     else if (w.place === 'stones') at = near('R');
     else if (w.place.startsWith('b')) { const b = g.buildings.find((k) => `b${k.id}` === w.place); if (b) at = { x: b.x, y: b.y }; }
-    return { x: at.x, y: at.y, name: w.name, kind: w.kind, sex: w.sex, young: w.rate < 1 && w.kind === 'person', working: !!job };
+    return { x: at.x, y: at.y, name: w.name, kind: w.kind, sex: w.sex, young: w.rate < 1 && w.kind === 'person', working: !!job && !w.eating };
   });
 }
