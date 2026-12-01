@@ -77,6 +77,16 @@ const ENTRIES = [
     deeper: 'Archaeology finds that barley and wheat were among the very first crops people farmed in the Near East — the grains you grow in this game. (History label: this part is from archaeology, not Scripture.)',
   },
   {
+    id: 'camp-chores', cat: 'life', title: 'Daily work at the camp', label: 'scripture', refs: 'Genesis 18:6–8; 24:11–20; 22:3', unlock: 'eden',
+    explore: 'Genesis shows the daily work of a family camp: Sarah made cakes from “fine meal” while Abraham brought “butter, and milk” (18:6–8); women went out “at the time of the evening… to draw water” at the well (24:11); Abraham “clave the wood” for a fire (22:3).',
+    deeper: 'These passages come from later in Genesis, so the game uses them as a picture of how a camp worked, not as a record of Adam’s day. Grinding grain on a hand mill (a saddle quern) and churning milk in a skin bag are known from archaeology all over the ancient Near East. (History label for this part.)',
+  },
+  {
+    id: 'adam-work', cat: 'life', title: 'Adam’s work in Jubilees', label: 'tradition', refs: 'Jubilees 3:15–16, 35', unlock: 'eden',
+    explore: 'The Book of Jubilees (in the Ethiopian Bible) says Adam and Eve spent seven years in the garden “tilling and keeping it,” that Adam “protected the garden from the birds and beasts,” “gathered its fruit,” and “put aside the residue” for himself and his wife (3:15–16).',
+    deeper: 'After leaving Eden, Jubilees says, “he tilled the land as he had been instructed in the Garden of Eden” (3:35). Genesis 2:15 says the same work in fewer words: “to dress it and to keep it.” Jubilees is Scripture in the Ethiopian Orthodox Church but is not in the KJV or WEB.',
+  },
+  {
     id: 'flocks', cat: 'life', title: 'Sheep and goats', label: 'scripture', refs: 'Genesis 3:21; 4:2, 4', unlock: 'abel',
     explore: 'Abel was “a keeper of sheep” (4:2). God made “coats of skins” to clothe Adam and Eve (3:21).',
     deeper: 'In the ancient Near East, goats gave most of the milk and sheep gave wool for cloth — which is how the flock works in this game. (History label for this part.)',
