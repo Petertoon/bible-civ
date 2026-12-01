@@ -509,3 +509,4 @@ fieldset.sound-set legend { font-weight: 700; padding: 0 4px; }
   .col { min-width: 82vw; }
   .views button { padding: 8px 12px; }
 }
+.tool-count { display: inline-block; min-width: 22px; margin-left: 8px; padding: 0 6px; border-radius: 11px; background: #8a6a3a; color: #fff; font-size: 13px; line-height: 22px; text-align: center; vertical-align: 1px; }
