@@ -22,7 +22,7 @@ const game = require('./game');
 const learning = require('./learning');
 const story = require('./story');
 
-const VERSION = '0.13.0';
+const VERSION = '0.14.0';
 const PORT = process.env.PORT || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
@@ -447,6 +447,7 @@ function publicGame(g, map) {
     status: map ? game.flockStatus(g, map) : null,
     storyTasks: map ? game.storyTasks(g, map) : null,
     crew: map ? game.crewView(g, map) : null,
+    herds: map ? game.herdView(g, map) : null,
     places: game.placesList(g),
     learningSummary: learning.summary(g),
   };
@@ -555,6 +556,7 @@ app.post('/api/game/start', requireLogin, gameRoute((d, b) => game.startWork(d.g
   work: String(b.work || ''), crop: b.crop ? String(b.crop) : undefined, tool: b.tool ? String(b.tool) : undefined, job: b.job ? num(b.job) : undefined,
   chore: b.chore ? String(b.chore) : undefined,
 })));
+app.post('/api/game/herd', requireLogin, gameRoute((d, b) => game.moveHerd(d.game, String(b.kind || ''), num(b.n) || 0, String(b.from || ''), String(b.to || ''))));
 app.post('/api/game/stop', requireLogin, gameRoute((d, b) => game.stopWork(d.game, who(b.who))));
 app.post('/api/game/story-seen', requireLogin, gameRoute((d) => game.storySeen(d.game)));
 app.post('/api/game/creation-seen', requireLogin, gameRoute((d) => { d.game.seenCreation = true; return null; }));
