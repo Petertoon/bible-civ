@@ -1,8 +1,12 @@
-[README (34).md](https://github.com/user-attachments/files/35645327/README.34.md)
+[README (35).md](https://github.com/user-attachments/files/35693829/README.35.md)
 # Biblical Civilization (bible-civ)
 
 Learn Bible history and world history by building a community through the ages.
 Phase 1: **Genesis: The First Settlement**.
+
+## Version 0.10.1 — Back to camp when the work is done
+
+- When someone finishes a job (building, plowing, sowing, reaping, shearing), their card moves back to 🏕 Camp on its own, ready for the next job, and the events list says so. People cutting wood, clearing brush or quarrying stone keep going until you press ✕ Stop (they stay where they are) or there is nothing left nearby (then they come back too). Keeping the flock goes on until stopped.
 
 ## Version 0.10.0 — 👪 People cards (the Farm Game way)
 
