@@ -279,6 +279,10 @@ const createMapView = () => {
       }
       ctx.fillStyle = '#5a3d24';
       for (const [dx, dy] of [[0, -hh], [hw, 0], [0, hh], [-hw, 0]]) ctx.fillRect(px + dx - 1.5 * z, top + dy - 9 * z, 3 * z, 9 * z);
+      if (b && b.done && (b.repair ?? 1) < 0.5) { // worn walls: a gap
+        ctx.strokeStyle = '#8fb35a'; ctx.lineWidth = Math.max(2, 3 * z);
+        ctx.beginPath(); ctx.moveTo(px + hw * 0.3, top - hh * 0.7 - 5 * z); ctx.lineTo(px + hw * 0.6, top - hh * 0.4 - 5 * z); ctx.stroke();
+      }
     } else if (type === 'well') {
       ctx.fillStyle = '#8b867c';
       ctx.beginPath(); ctx.ellipse(px, top - 3 * z, 11 * z, 6 * z, 0, 0, Math.PI * 2); ctx.fill();
@@ -291,6 +295,14 @@ const createMapView = () => {
       box(px, top, 0.8, 16, '#a88a5c', '#6f5a3a');
       ctx.fillStyle = '#4a3523';
       ctx.fillRect(px + 6 * z, top - 8 * z, 6 * z, 9 * z);
+    } else if (type === 'orchard') {
+      // a few fig trees and a row of vines on stakes; fruit shows when ripe
+      for (const [dx, dy, r] of [[-9, -3, 6], [8, -5, 6], [0, 4, 5]]) {
+        ctx.fillStyle = '#6b4a2b'; ctx.fillRect(px + dx * z - 1 * z, top + dy * z - 8 * z, 2 * z, 8 * z);
+        ctx.fillStyle = '#3f7d3a'; ctx.beginPath(); ctx.arc(px + dx * z, top + dy * z - 10 * z, r * z, 0, Math.PI * 2); ctx.fill();
+        if (b && b.ripe) { ctx.fillStyle = '#7b3f8f'; for (const [fx, fy] of [[-2, -1], [2, 1], [0, -3]]) { ctx.beginPath(); ctx.arc(px + (dx + fx) * z, top + (dy + fy) * z - 10 * z, 1.4 * z, 0, Math.PI * 2); ctx.fill(); } }
+      }
+      if (b && b.repair !== undefined) { /* not used for orchards */ }
     } else if (type === 'altar') {
       box(px, top, 0.32, 8, '#9a958a', '#b5b0a5');
       ctx.fillStyle = '#e8902f';
@@ -538,24 +550,20 @@ const createMapView = () => {
       for (const b of g.buildings) buildingAt.set(idx(b.x, b.y), b);
       for (const j of g.jobs) jobAt.set(idx(j.x, j.y), j);
       lived = new Set((g.households || []).map((h) => h.home).filter((h) => h !== 'camp'));
-      // Show a few animals at each finished pen; the rest graze by the camp.
+      // Draw each herd where it is: at its pen, or grazing just in front of the camp.
       herdAt = new Map();
-      if (g.flock) {
+      for (const h of g.herds || []) {
         const kinds = [];
-        for (let k = 0; k < g.flock.sheep; k++) kinds.push('sheep');
-        for (let k = 0; k < g.flock.goats; k++) kinds.push('goat');
-        const pens = g.buildings.filter((b) => b.type === 'pen' && b.done);
-        let k = 0;
-        for (const p of pens) {
-          const take = kinds.slice(k, k + Math.min(5, Math.ceil(kinds.length / pens.length)));
-          k += take.length;
-          if (take.length) herdAt.set(idx(p.x, p.y), take);
-        }
-        const rest = kinds.slice(k, k + 4);
-        if (rest.length && map.start) {
-          // graze on the tile just in front of the camp
+        for (let k = 0; k < Math.min(4, h.sheep); k++) kinds.push('sheep');
+        for (let k = 0; k < Math.min(4, h.goats); k++) kinds.push('goat');
+        if (!kinds.length) continue;
+        if (h.id === 'camp') {
+          if (!map.start) continue;
           const gx = Math.min(map.w - 1, map.start.x + 1), gy = Math.min(map.h - 1, map.start.y + 1);
-          if (!buildingAt.has(idx(gx, gy))) herdAt.set(idx(gx, gy), rest);
+          if (!buildingAt.has(idx(gx, gy))) herdAt.set(idx(gx, gy), kinds.slice(0, 5));
+        } else {
+          const b = g.buildings.find((k) => `b${k.id}` === h.id);
+          if (b) herdAt.set(idx(b.x, b.y), kinds.slice(0, 6));
         }
       }
     }
