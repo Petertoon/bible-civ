@@ -1,8 +1,18 @@
-[README (38).md](https://github.com/user-attachments/files/35699530/README.38.md)
+[README (39).md](https://github.com/user-attachments/files/35703314/README.39.md)
 # Biblical Civilization (bible-civ)
 
 Learn Bible history and world history by building a community through the ages.
 Phase 1: **Genesis: The First Settlement**.
+
+## Version 0.13.0 — Camp chores (Stage A1): water, firewood, flour, curds
+
+- **Cooking now needs water and firewood**, and the food comes from **flour** (ground from grain) and **curds and butter** or milk. New supplies in the top bar: 💧 water (jars), 🔥 firewood, 🍞 flour, 🧀 curds and butter.
+- **Keeping the camp is now real chores.** Whoever keeps the camp fetches water, gathers firewood, grinds grain, churns milk into curds and butter, and cooks, whatever is needed most; their card shows what they are doing now ("Keeping the camp · now fetching water"). When all is done they watch the little ones.
+- Any chore can also be ordered one at a time from a person's card at the camp: Fetch water 💧, Gather firewood 🔥, Grind grain, Make curds and butter 🧀.
+- **Water trips** take half a day if the river is within 4 spots of the camp or there is a well, a full day otherwise, so a well now saves real time.
+- **Fresh milk spoils** (a tenth a day); curds and butter keep. Grinding never touches the grain kept back for seed.
+- Stores: up to 30 water, 40 firewood, 40 flour, 30 curds. New games start with 8 water, 6 firewood and 2 flour.
+- **Library, Daily life:** "Daily work at the camp" (Genesis 18:6–8; 24:11–20; 22:3) and "Adam’s work in Jubilees" (Jubilees 3:15–16, 35, from the Ethiopian Bible, linked to the Ethiopian Bible tab).
 
 ## Version 0.12.0 — Meals and keeping the camp
 
