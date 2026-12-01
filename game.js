@@ -74,6 +74,16 @@ const BUILDINGS = {
     ground: ['G', 'F', 'H'],
     note: 'Keeps grain, wool and tools dry and safe.',
   },
+  tent: {
+    name: 'Goat-hair tent', cost: { wool: 6, leather: 2, wood: 2 }, days: 2, skill: 'jabal',
+    ground: ['G', 'F', 'H'],
+    note: 'A home for one family, like Jabal’s tents (Genesis 4:20). Quicker than a shelter.',
+  },
+  forge: {
+    name: 'Forge', cost: { stone: 8, wood: 4 }, days: 3, skill: 'tubalcain',
+    ground: ['G', 'H', 'S'],
+    note: 'A clay furnace and anvil stone for smelting bronze and making tools (Genesis 4:22).',
+  },
   orchard: {
     name: 'Fruit trees and vines', cost: { wood: 4 }, days: 3,
     ground: ['F', 'G', 'H'],
@@ -93,7 +103,7 @@ const GATHER = {
   R: { action: 'Quarry stone', days: 3, gives: { stone: 4 } },
 };
 
-const RESOURCE_NAMES = { wood: 'wood', stone: 'stone', barley: 'barley', wheat: 'wheat', milk: 'milk', wool: 'wool', water: 'water', firewood: 'firewood', flour: 'flour', curds: 'curds', barleySheaves: 'barley sheaves', wheatSheaves: 'wheat sheaves', skins: 'skins', leather: 'leather', waterskins: 'waterskins', fruit: 'fruit' };
+const RESOURCE_NAMES = { wood: 'wood', stone: 'stone', barley: 'barley', wheat: 'wheat', milk: 'milk', wool: 'wool', water: 'water', firewood: 'firewood', flour: 'flour', curds: 'curds', barleySheaves: 'barley sheaves', wheatSheaves: 'wheat sheaves', skins: 'skins', leather: 'leather', waterskins: 'waterskins', fruit: 'fruit', harps: 'harps', pipes: 'pipes', ore: 'copper ore', metal: 'bronze' };
 
 // ---------- people at work: cards and tools (like the Farm Game's tractor cards) ----------
 // Each person in Adam's family has a card; every later household shares one card.
@@ -105,7 +115,22 @@ const TOOLS = {
   digger: { name: 'Digging stick', icon: '⛏', cost: { wood: 2 }, days: 1, use: 'plowing a field' },
   sickle: { name: 'Flint sickle', icon: '🌙', cost: { wood: 1, stone: 2 }, days: 2, use: 'reaping and shearing' },
   staff: { name: 'Shepherd’s staff', icon: '🦯', cost: { wood: 2 }, days: 1, use: 'keeping the flock' },
+  // Stage C: bronze tools, made at the forge. Each does the work of its kind, half again as fast.
+  bronzeAxe: { name: 'Bronze axe', icon: '🪓', cost: { metal: 2, wood: 1 }, days: 1, use: 'cutting wood, faster', family: 'axe', speed: 1.5, forge: true },
+  bronzeSickle: { name: 'Bronze sickle', icon: '🌙', cost: { metal: 2, wood: 1 }, days: 1, use: 'reaping and shearing, faster', family: 'sickle', speed: 1.5, forge: true },
+  plowPoint: { name: 'Bronze-tipped plow', icon: '⛏', cost: { metal: 1, wood: 2 }, days: 1, use: 'plowing, faster', family: 'digger', speed: 1.5, forge: true },
 };
+const family = (kind) => (TOOLS[kind] && TOOLS[kind].family) || kind;
+// Stage C: music and metal
+const CRAFTS = {
+  harp: { name: 'Harp', icon: '🎵', cost: { wood: 3, leather: 1 }, days: 2, skill: 'jubal' },
+  pipe: { name: 'Pipe', icon: '🎶', cost: { wood: 1 }, days: 0.5, skill: 'jubal' },
+};
+const MUSIC_BONUS = 0.05;          // each kind of instrument: work goes 5% faster
+const ORE_DIG = { days: 1, gives: 2 };
+const SMELT = { days: 1, ore: 2, firewood: 4, metal: 1 };
+const OXEN_PLOW = 2;               // a yoke of oxen plows twice as fast
+const CATTLE_SPACE = 2;            // one head of cattle takes the room of two sheep
 const PLACES = {
   camp: { name: 'Camp', icon: '🏕' },
   woods: { name: 'Woods', icon: '🌲' },
@@ -186,7 +211,7 @@ const GRAIN_PER_STORE = 100;  // each storehouse adds this
 const CAMP_SPACE = 6;         // animals the camp can hold without a pen
 const PEN_SPACE = 10;         // each finished pen adds this
 const PASTURE_RADIUS = 5;
-const MILK = { goats: 0.5, sheep: 0.2 }; // per animal per day
+const MILK = { goats: 0.5, sheep: 0.2, cattle: 1 }; // per animal per day
 const MILK_CAP = 20;          // milk keeps only a few days
 const BIRTH_MONTH = 6;        // lambs and kids arrive in the Hoeing flax month
 const SHEAR_MONTHS = [7, 8];  // sheep shearing at harvest time (Genesis 31:19)
@@ -238,7 +263,7 @@ function newGame() {
     remembered: [],   // people who have died or gone away
     story: { stage: 'eden', cards: ['eden'] },
     stats: { wood: 0, stone: 0, sown: 0, reaped: 0, offerings: 0 },
-    resources: { wood: 12, stone: 6, barley: 6, wheat: 6, milk: 0, wool: 0, water: 8, firewood: 6, flour: 2, curds: 0, barleySheaves: 0, wheatSheaves: 0, skins: 0, leather: 0, waterskins: 0, fruit: 0 },
+    resources: { wood: 12, stone: 6, barley: 6, wheat: 6, milk: 0, wool: 0, water: 8, firewood: 6, flour: 2, curds: 0, barleySheaves: 0, wheatSheaves: 0, skins: 0, leather: 0, waterskins: 0, fruit: 0, harps: 0, pipes: 0, ore: 0, metal: 0 },
     flock: { sheep: 2, goats: 2 },
     shearedYear: 0,
     buildings: [],  // { id, type, x, y, done }
@@ -361,7 +386,8 @@ const worker = (game, id) => crew(game).find((w) => w.id === id);
 const jobOf = (game, id) => game.jobs.find((j) => j.worker === id);
 const toolOf = (game, id) => game.tools.find((t) => t.holder === id);
 const placeOfJob = (job) => (job.kind === 'gather' ? (job.type === 'R' ? 'stones' : 'woods')
-  : job.kind === 'make' || job.kind === 'camp' || job.kind === 'chore' ? 'camp' : job.buildingId ? `b${job.buildingId}` : 'camp');
+  : job.kind === 'ore' ? 'stones'
+  : (job.kind === 'make' && !job.buildingId) || ['camp', 'chore', 'craft'].includes(job.kind) ? 'camp' : job.buildingId ? `b${job.buildingId}` : 'camp');
 
 function placeName(game, place) {
   if (PLACES[place]) return PLACES[place].name;
@@ -421,9 +447,10 @@ function costText(cost) {
 // ---------- farm and flock status ----------
 
 const finished = (game, type) => game.buildings.filter((b) => b.type === type && b.done);
+const homes = (game) => [...finished(game, 'shelter'), ...finished(game, 'tent')]; // a tent is a home too
 const grainCap = (game) => GRAIN_BASE + GRAIN_PER_STORE * finished(game, 'storehouse').length;
 const animalSpace = (game) => CAMP_SPACE + PEN_SPACE * finished(game, 'pen').length;
-const animals = (game) => game.flock.sheep + game.flock.goats;
+const animals = (game) => game.flock.sheep + game.flock.goats + (game.flock.cattle || 0);
 
 function flockStatus(game, map) {
   const centers = [map.start, ...finished(game, 'pen')];
@@ -466,7 +493,7 @@ function flockStatus(game, map) {
     adults: adults(game),
     eatPerDay: people(game).reduce((n, m) => n + (isGrown(m) ? EAT.adult : EAT.child), 0),
     seedReserve: seedReserve(game),
-    freeShelters: Math.max(0, finished(game, 'shelter').length - game.households.filter((h) => h.home !== 'camp').length),
+    freeShelters: Math.max(0, homes(game).length - game.households.filter((h) => h.home !== 'camp').length),
     hungry: !!game.hungry,
     watch: watchStatus(game),
     meals: Math.floor(game.meals || 0),
@@ -503,23 +530,25 @@ function ensureHerds(game) {
   const ids = herdPlaceIds(game);
   for (const p of Object.keys(game.herds)) {
     if (!ids.includes(p)) {
-      game.herds.camp = game.herds.camp || { sheep: 0, goats: 0 };
+      game.herds.camp = game.herds.camp || { sheep: 0, goats: 0, cattle: 0 };
       game.herds.camp.sheep += game.herds[p].sheep; game.herds.camp.goats += game.herds[p].goats;
+      game.herds.camp.cattle = (game.herds.camp.cattle || 0) + (game.herds[p].cattle || 0);
       delete game.herds[p];
     }
   }
-  for (const p of ids) if (!game.herds[p]) game.herds[p] = { sheep: 0, goats: 0 };
+  for (const p of ids) if (!game.herds[p]) game.herds[p] = { sheep: 0, goats: 0, cattle: 0 };
+  for (const h of Object.values(game.herds)) if (h.cattle === undefined) h.cattle = 0;
   if (!game.graze) game.graze = {};
   for (const p of ids) if (game.graze[p] === undefined) game.graze[p] = 1;
   if (!game.watchAt) game.watchAt = {};
   syncFlock(game);
 }
 function syncFlock(game) {
-  let sheep = 0, goats = 0;
-  for (const h of Object.values(game.herds || {})) { sheep += h.sheep; goats += h.goats; }
-  game.flock = { sheep, goats };
+  let sheep = 0, goats = 0, cattle = 0;
+  for (const h of Object.values(game.herds || {})) { sheep += h.sheep; goats += h.goats; cattle += h.cattle || 0; }
+  game.flock = { sheep, goats, cattle };
 }
-const herdCount = (h) => h.sheep + h.goats;
+const herdCount = (h) => h.sheep + h.goats + (h.cattle || 0) * CATTLE_SPACE; // room used
 function placeSpace(game, place) {
   if (place === 'camp') return CAMP_SPACE;
   const pen = penOf(game, place);
@@ -591,7 +620,7 @@ function takeAnimals(game, kind, n, place) {
 // Move sheep or goats from one place to another (the 🐑 Flock board).
 function moveHerd(game, kind, n, from, to) {
   ensureHerds(game);
-  if (!['sheep', 'goats'].includes(kind)) return 'Choose sheep or goats.';
+  if (!['sheep', 'goats', 'cattle'].includes(kind)) return 'Choose sheep, goats or cattle.';
   const ids = herdPlaceIds(game);
   if (!ids.includes(from) || !ids.includes(to)) return 'That place is not there any more.';
   if (from === to) return null;
@@ -600,7 +629,8 @@ function moveHerd(game, kind, n, from, to) {
   if (!have) return `There are no ${kind} there.`;
   const room = placeSpace(game, to) - herdCount(game.herds[to]);
   if (room <= 0) return `There is no room there (${placeSpace(game, to)} animals).`;
-  const moved = Math.min(n, room);
+  const moved = Math.min(n, kind === 'cattle' ? Math.floor(room / CATTLE_SPACE) : room);
+  if (!moved) return 'There is no room there for cattle (each takes the room of two sheep).';
   game.herds[from][kind] -= moved; game.herds[to][kind] += moved;
   syncFlock(game);
   return null;
@@ -612,7 +642,7 @@ function herdView(game, map) {
   return herdPlaceIds(game).map((p) => {
     const h = game.herds[p], pen = penOf(game, p), w = game.watchAt[p] || {};
     return {
-      id: p, name: placeName(game, p), sheep: h.sheep, goats: h.goats, space: placeSpace(game, p),
+      id: p, name: placeName(game, p), sheep: h.sheep, goats: h.goats, cattle: h.cattle || 0, used: herdCount(h), space: placeSpace(game, p),
       graze: Math.round((game.graze[p] ?? 1) * 100), grazeLabel: grazeLabel(game.graze[p] ?? 1),
       water: placeWater(game, map, p), repair: pen ? Math.round((pen.repair ?? 1) * 100) : null,
       safety: safety(game, p), daysLeft: Math.max(0, Math.ceil(WATCH_GRACE - (w.alone || 0))),
@@ -678,7 +708,7 @@ function herdDay(game, map, step) {
     const eat = (GRAZE_EAT * herdCount(h)) / placeTiles(game, map, p); // more animals on less pasture eat it down faster
     game.graze[p] = Math.max(0, Math.min(1, g + (regrow * (1 - g) - eat) * step));
     const kept = keptBy(game, p, 'keep');
-    milk += (h.goats * MILK.goats + h.sheep * MILK.sheep) * grazeFactor(game.graze[p]) * (placeWater(game, map, p) ? 1 : 0.5) * (kept ? 1.5 : 1);
+    milk += (h.goats * MILK.goats + h.sheep * MILK.sheep + (h.cattle || 0) * MILK.cattle) * grazeFactor(game.graze[p]) * (placeWater(game, map, p) ? 1 : 0.5) * (kept ? 1.5 : 1);
   }
   for (const pen of finished(game, 'pen')) pen.repair = Math.max(0, (pen.repair ?? 1) - PEN_WEAR * step);
   return milk;
@@ -868,7 +898,7 @@ function feed(game, step) {
 
 function freeShelter(game) {
   const taken = new Set(game.households.map((h) => h.home));
-  return finished(game, 'shelter').find((b) => !taken.has(b.id));
+  return homes(game).find((b) => !taken.has(b.id));
 }
 
 function familyEvents(game, c) {
@@ -946,7 +976,7 @@ function newMonth(game, map, c) {
   if (c.monthIndex === BIRTH_MONTH) {
     // Lambs and kids are born herd by herd: each needs water, grazing that is not bare, and room.
     ensureHerds(game);
-    let lambs = 0, kids = 0;
+    let lambs = 0, kids = 0, calves = 0;
     const why = [];
     for (const p of herdPlaceIds(game)) {
       const h = game.herds[p];
@@ -962,10 +992,12 @@ function newMonth(game, map, c) {
       const share = g < GRAZE_THIN ? 0.5 : 1;          // thin grazing: half as many
       let l = Math.floor(half(h.sheep / 2) * share), k = Math.floor(half(h.goats / 2) * share);
       l = Math.min(l, room); k = Math.min(k, room - l);
-      h.sheep += l; h.goats += k; lambs += l; kids += k;
+      let cv = Math.floor(half((h.cattle || 0) / 2) * share);
+      cv = Math.min(cv, Math.floor((room - l - k) / CATTLE_SPACE));
+      h.sheep += l; h.goats += k; h.cattle = (h.cattle || 0) + cv; lambs += l; kids += k; calves += cv;
     }
     syncFlock(game);
-    if (lambs + kids > 0) addLog(game, `New life in the flock: ${lambs} lamb${lambs === 1 ? '' : 's'} and ${kids} kid${kids === 1 ? '' : 's'} were born.`);
+    if (lambs + kids + calves > 0) addLog(game, `New life in the flock: ${lambs} lamb${lambs === 1 ? '' : 's'} and ${kids} kid${kids === 1 ? '' : 's'}${calves ? ` and ${calves} calf${calves === 1 ? '' : 'ves'}` : ''} were born.`);
     if (why.length) addLog(game, `Fewer lambs this year: ${why.join('; ')}.`);
   }
 
@@ -974,9 +1006,9 @@ function newMonth(game, map, c) {
     ensureHerds(game);
     let died = 0;
     for (const p of herdPlaceIds(game)) {
-      for (const kind of ['sheep', 'goats']) {
-        const n = Math.floor((game.herds[p][kind] + 2) / OLD_AGE);
-        for (let i = 0; i < n; i++) if (game.flock[kind] > 1) { game.herds[p][kind] -= 1; died++; syncFlock(game); }
+      for (const kind of ['sheep', 'goats', 'cattle']) {
+        const n = Math.floor(((game.herds[p][kind] || 0) + 2) / OLD_AGE);
+        for (let i = 0; i < n; i++) if (game.flock[kind] > (kind === 'cattle' ? 2 : 1)) { game.herds[p][kind] -= 1; died++; syncFlock(game); }
       }
     }
     if (died) {
@@ -993,6 +1025,26 @@ function newMonth(game, map, c) {
     }
   }
   if (c.monthIndex === 0) for (const b of finished(game, 'orchard')) b.ripe = false; // unpicked fruit falls
+  checkSkills(game, c);
+}
+
+// Stage C: the skills of Lamech's sons (Genesis 4:20-22) come to the family one at a time,
+// once the story has reached the families of Adam's sons and daughters.
+function checkSkills(game, c) {
+  const reached = story.byId.families.index <= ((story.byId[game.story && game.story.stage] || {}).index ?? -1);
+  if (!reached) return;
+  const sk = (game.skills = game.skills || {});
+  const yearsSince = (id) => (sk[id] ? c.year - sk[id] : -1);
+  let unlock = null;
+  if (!sk.jabal && animals(game) >= 12) unlock = 'jabal';
+  else if (sk.jabal && !sk.jubal && yearsSince('jabal') >= 1 && game.households.length >= 2) unlock = 'jubal';
+  else if (sk.jubal && !sk.tubalcain && yearsSince('jubal') >= 1 && finished(game, 'storehouse').length) unlock = 'tubalcain';
+  if (!unlock) return;
+  sk[unlock] = c.year;
+  const def = story.SKILLS.find((k) => k.id === unlock);
+  if (unlock === 'jabal') { addAnimals(game, 'cattle', 2); }
+  game.story.cards.push(`skill:${unlock}`);
+  addLog(game, `New skill: ${def.title} (${def.refs}).`);
 }
 
 // ---------- the clock ----------
@@ -1027,6 +1079,8 @@ function advance(game, map, now = Date.now()) {
     // Each job moves on only with someone working it (one job per card).
     // hungry people work slowly; eating raw, unprepared food slows them a little
     const pace = game.hungry ? 0.5 : game.unprepared ? UNPREPARED_PACE : 1;
+    // Jubal's harp and pipe: music lifts everyone's spirits
+    const music = 1 + MUSIC_BONUS * (((game.resources.harps || 0) > 0 ? 1 : 0) + ((game.resources.pipes || 0) > 0 ? 1 : 0));
     const team = crew(game);
     // In the family's way, a woman or girl idle at the camp keeps it (unless the player stopped her).
     for (const w of team) {
@@ -1070,7 +1124,7 @@ function advance(game, map, now = Date.now()) {
       const w = team.find((x) => x.id === job.worker);
       if (!w || w.rate <= 0) { job.worker = null; continue; }
       if (w.obj.eating > 0) continue; // gone back to the camp to eat
-      job.progress = Math.min(1, job.progress + (step * pace * Math.min(w.rate, 3)) / job.days);
+      job.progress = Math.min(1, job.progress + (step * pace * music * (job.speed || 1) * Math.min(w.rate, 3)) / job.days);
       if (job.progress >= 1) done.push(job);
     }
     for (const job of done) {
@@ -1082,7 +1136,7 @@ function advance(game, map, now = Date.now()) {
           if (b.type === 'field') b.crop = { stage: 'unplowed' };
           if (b.type === 'orchard') b.planted = game.day;
           if (b.type === 'pen') { b.repair = 1; ensureHerds(game); }
-          if (b.type === 'shelter') moveIn(game, b);
+          if (b.type === 'shelter' || b.type === 'tent') moveIn(game, b);
           addLog(game, `The ${BUILDINGS[b.type].name.toLowerCase()} is finished.`);
         }
       } else if (job.kind === 'plow' || job.kind === 'sow' || job.kind === 'reap') {
@@ -1099,6 +1153,16 @@ function advance(game, map, now = Date.now()) {
           const got = Math.round(game.resources.barley + game.resources.wheat - before);
           addLog(game, got ? `Threshed and winnowed: +${got} grain.` : 'No grain could be threshed: the store is full. Build a storehouse.');
         }
+      } else if (job.kind === 'craft') {
+        const c2 = CRAFTS[job.craft];
+        game.resources[`${job.craft}s`] = (game.resources[`${job.craft}s`] || 0) + 1;
+        addLog(game, `A ${c2.name.toLowerCase()} is made ${c2.icon}. Music lifts everyone’s spirits.`);
+      } else if (job.kind === 'ore') {
+        game.resources.ore = (game.resources.ore || 0) + ORE_DIG.gives;
+        addLog(game, `Dug copper ore: +${ORE_DIG.gives}.`);
+      } else if (job.kind === 'smelt') {
+        game.resources.metal = (game.resources.metal || 0) + SMELT.metal;
+        addLog(game, `Smelted bronze: +${SMELT.metal}.`);
       } else if (job.kind === 'mend') {
         const b = game.buildings.find((x) => x.id === job.buildingId);
         if (b) { b.repair = 1; addLog(game, 'The pen walls are mended.'); }
@@ -1133,7 +1197,7 @@ function advance(game, map, now = Date.now()) {
         if (job.repeat && job.worker) {
           const next = nearestFeature(game, map, job.type);
           const w = team.find((x) => x.id === job.worker), tool = w && toolOf(game, w.id);
-          if (next && w && (job.type !== 'T' || (tool && tool.kind === 'axe'))) {
+          if (next && w && (job.type !== 'T' || (tool && family(tool.kind) === 'axe'))) {
             game.jobs.push({ id: game.nextId++, kind: 'gather', type: job.type, x: next.x, y: next.y, days: g.days, progress: 0, worker: job.worker, repeat: true });
           }
         }
@@ -1161,6 +1225,7 @@ function setSpeed(game, speed) {
 function build(game, map, type, x, y) {
   const def = BUILDINGS[type];
   if (!def) return 'Unknown building.';
+  if (def.skill && !(game.skills || {})[def.skill]) return `${An(def.name.toLowerCase())} unlocks later, with ${story.SKILLS.find((k) => k.id === def.skill).title.toLowerCase()}.`;
   if (!inside(map, x, y)) return 'Pick a spot on the map.';
   const i = tileIndex(map, x, y);
   const ground = map.terrain[i];
@@ -1288,7 +1353,7 @@ function workOptions(game, map, w) {
   if (w.rate <= 0) return [];
   const place = w.obj.place || 'camp';
   const tool = toolOf(game, w.id);
-  const has = (kind) => tool && tool.kind === kind;
+  const has = (kind) => tool && family(tool.kind) === kind;
   const need = (kind) => `Needs ${an(TOOLS[kind].name.toLowerCase())} ${TOOLS[kind].icon}. Drag one onto this card.`;
   const c = calendar(game.day, game.climate);
   const opts = [];
@@ -1320,7 +1385,13 @@ function workOptions(game, map, w) {
       opts.push({ work: 'chore', chore: kind, label: `${c.name} ${c.icon}`, days: choreDays(game, map, kind), ok: !full && !none,
         why: full ? `The ${res} store is full (${CAMP_CAP[res]}).` : none ? (kind === 'grind' ? 'No spare grain (seed is kept back).' : `Needs ${c.uses} milk.`) : null });
     }
+    for (const [kind, c2] of Object.entries(CRAFTS)) {
+      if (!(game.skills || {})[c2.skill]) continue;
+      const ok = canAfford(game, c2.cost);
+      opts.push({ work: 'craft', craft: kind, label: `Make a ${c2.name.toLowerCase()} ${c2.icon} · ${costText(c2.cost)}`, days: c2.days, ok, why: ok ? null : `Needs ${costText(c2.cost)}.` });
+    }
     for (const [kind, t] of Object.entries(TOOLS)) {
+      if (t.forge) continue;
       const ok = canAfford(game, t.cost);
       opts.push({ work: 'make', tool: kind, label: `Make ${an(t.name.toLowerCase())} ${t.icon} · ${costText(t.cost)}`, days: t.days, ok, why: ok ? null : `Needs ${costText(t.cost)}.` });
     }
@@ -1332,6 +1403,10 @@ function workOptions(game, map, w) {
   } else if (place === 'stones') {
     const rock = nearestFeature(game, map, 'R');
     opts.push({ work: 'stone', label: `Quarry stone (+${GATHER.R.gives.stone})`, days: GATHER.R.days, ok: !!rock, why: rock ? null : 'No rocks left to quarry.' });
+    if ((game.skills || {}).tubalcain) {
+      const forge = finished(game, 'forge').length > 0;
+      opts.push({ work: 'ore', label: `Dig copper ore (+${ORE_DIG.gives})`, days: ORE_DIG.days, ok: forge, why: forge ? null : 'Build a forge first.' });
+    }
   } else {
     const b = game.buildings.find((k) => `b${k.id}` === place);
     if (b && b.done && b.type === 'field' && !game.jobs.some((j) => j.buildingId === b.id)) {
@@ -1355,6 +1430,17 @@ function workOptions(game, map, w) {
       if ((b.repair ?? 1) < 0.9 && !game.jobs.some((j) => j.kind === 'mend' && j.buildingId === b.id)) {
         const ok = canAfford(game, MEND_COST);
         opts.push({ work: 'mend', label: `Mend the walls · ${costText(MEND_COST)} (now ${Math.round((b.repair ?? 1) * 100)}%)`, days: 1, ok, why: ok ? null : `Needs ${costText(MEND_COST)}.` });
+      }
+    }
+    if (b && b.done && b.type === 'forge') {
+      const r = game.resources;
+      const can = (r.ore || 0) >= SMELT.ore && (r.firewood || 0) >= SMELT.firewood;
+      opts.push({ work: 'smelt', label: `Smelt bronze · ${SMELT.ore} ore and ${SMELT.firewood} firewood`, days: SMELT.days, ok: can,
+        why: can ? null : 'Dig copper ore at the stony ground, and bring firewood.' });
+      for (const [kind, t] of Object.entries(TOOLS)) {
+        if (!t.forge) continue;
+        const ok = canAfford(game, t.cost);
+        opts.push({ work: 'make', tool: kind, label: `Make ${an(t.name.toLowerCase())} ${t.icon} · ${costText(t.cost)}`, days: t.days, ok, why: ok ? null : `Needs ${costText(t.cost)}.` });
       }
     }
     if (b && b.done && b.type === 'orchard' && !game.jobs.some((j) => j.buildingId === b.id)) {
@@ -1394,6 +1480,7 @@ function placeNote(game, place) {
     const safe = { safe: 'safe', day: 'kept by day only', open: 'no one keeping it' }[safety(game, place)];
     return `${h.sheep} sheep · ${h.goats} goats · walls ${Math.round((b.repair ?? 1) * 100)}% · ${safe}`;
   }
+  if (b.type === 'forge') return `${Math.floor(game.resources.ore || 0)} ore · ${Math.floor(game.resources.metal || 0)} bronze`;
   if (b.type === 'orchard') {
     const age = (game.day - (b.planted || game.day)) / DAYS_PER_YEAR;
     return b.ripe ? 'Fruit is ripe!' : age < ORCHARD.bearsAfter ? `Young trees · fruit in about ${Math.ceil(ORCHARD.bearsAfter - age)} years` : 'Bears in the Summer fruit month';
@@ -1404,7 +1491,7 @@ function placeNote(game, place) {
 // Where people can be sent: the camp, woods, stony ground, fields, pens and building sites.
 function placesList(game) {
   const list = ['camp', 'woods', 'stones'];
-  for (const b of game.buildings) if (!b.done || ['field', 'pen', 'orchard'].includes(b.type)) list.push(`b${b.id}`);
+  for (const b of game.buildings) if (!b.done || ['field', 'pen', 'orchard', 'forge'].includes(b.type)) list.push(`b${b.id}`);
   return list.map((p) => ({ id: p, name: placeName(game, p), note: placeNote(game, p),
     type: PLACES[p] ? p : (game.buildings.find((k) => `b${k.id}` === p) || {}).type,
     done: PLACES[p] ? true : !!(game.buildings.find((k) => `b${k.id}` === p) || {}).done }));
@@ -1451,7 +1538,7 @@ function giveTool(game, toolId, who) {
   // anyone left without the tool their work needs stops working
   for (const id of [prev, who].filter(Boolean)) {
     const j = jobOf(game, id), need = j && toolNeeded(j), has = toolOf(game, id);
-    if (need && (!has || has.kind !== need)) stopJob(game, id);
+    if (need && (!has || family(has.kind) !== need)) stopJob(game, id);
   }
   return null;
 }
@@ -1463,13 +1550,18 @@ function startWork(game, map, id, opt) {
   if (w.rate <= 0) return `${w.name} is too young to work.`;
   const choice = workOptions(game, map, w).find((o) => o.work === opt.work &&
     (opt.crop ? o.crop === opt.crop : true) && (opt.tool ? o.tool === opt.tool : true) && (opt.job ? o.job === Number(opt.job) : true)
-    && (opt.chore ? o.chore === opt.chore : true));
+    && (opt.chore ? o.chore === opt.chore : true) && (opt.craft ? o.craft === opt.craft : true));
   if (!choice) return 'That work cannot be done here.';
   if (!choice.ok) return choice.why || 'That work cannot be done now.';
   stopJob(game, id);
   const place = w.obj.place;
   const b = game.buildings.find((k) => `b${k.id}` === place);
-  const base = { id: game.nextId++, progress: 0, worker: id };
+  // a better tool works faster; a yoke of oxen plows twice as fast
+  const tool = toolOf(game, id);
+  const fast = tool && TOOLS[tool.kind].speed && ['wood', 'plow', 'reap', 'shear'].includes(opt.work)
+    && family(tool.kind) === { wood: 'axe', plow: 'digger', reap: 'sickle', shear: 'sickle' }[opt.work] ? TOOLS[tool.kind].speed : 1;
+  const oxen = opt.work === 'plow' && (game.flock.cattle || 0) >= 2 ? OXEN_PLOW : 1;
+  const base = { id: game.nextId++, progress: 0, worker: id, speed: fast * oxen };
   if (opt.work === 'resume') {
     const j = game.jobs.find((k) => k.id === Number(opt.job));
     j.worker = id;
@@ -1478,7 +1570,7 @@ function startWork(game, map, id, opt) {
   if (opt.work === 'make') {
     const t = TOOLS[opt.tool];
     for (const [k, v] of Object.entries(t.cost)) game.resources[k] -= v;
-    game.jobs.push({ ...base, kind: 'make', tool: opt.tool, x: map.start.x, y: map.start.y, days: t.days });
+    game.jobs.push({ ...base, kind: 'make', tool: opt.tool, x: b && t.forge ? b.x : map.start.x, y: b && t.forge ? b.y : map.start.y, days: t.days, buildingId: t.forge && b ? b.id : undefined });
     return null;
   }
   if (opt.work === 'wood' || opt.work === 'brush' || opt.work === 'stone') {
@@ -1500,6 +1592,22 @@ function startWork(game, map, id, opt) {
     return null;
   }
   if (opt.work === 'shear') { game.jobs.push({ ...base, kind: 'shear', x: b.x, y: b.y, days: 1, buildingId: b.id }); return null; }
+  if (opt.work === 'craft') {
+    const c2 = CRAFTS[opt.craft];
+    for (const [k, v] of Object.entries(c2.cost)) game.resources[k] -= v;
+    game.jobs.push({ ...base, kind: 'craft', craft: opt.craft, x: map.start.x, y: map.start.y, days: c2.days });
+    return null;
+  }
+  if (opt.work === 'ore') {
+    const spot = nearestFeature(game, map, 'R') || map.start;
+    game.jobs.push({ ...base, kind: 'ore', x: spot.x, y: spot.y, days: ORE_DIG.days, place: 'stones' });
+    return null;
+  }
+  if (opt.work === 'smelt') {
+    game.resources.ore -= SMELT.ore; game.resources.firewood -= SMELT.firewood;
+    game.jobs.push({ ...base, kind: 'smelt', x: b.x, y: b.y, days: SMELT.days, buildingId: b.id });
+    return null;
+  }
   if (opt.work === 'chore') {
     game.jobs.push({ ...base, kind: 'chore', chore: opt.chore, x: map.start.x, y: map.start.y, days: choreDays(game, map, opt.chore) });
     return null;
@@ -1590,7 +1698,10 @@ const storyApi = {
     ensureHerds(game);
     for (const p of herdPlaceIds(game)) {
       const h = game.herds[p], total = herdCount(h), grown = Math.min(placeSpace(game, p), total * 2);
-      if (total > 0 && grown > total) { const sheep = Math.round((h.sheep / total) * grown); game.herds[p] = { sheep, goats: grown - sheep }; }
+      if (total > 0 && grown > total) {
+        const small = h.sheep + h.goats, room = grown - (h.cattle || 0) * CATTLE_SPACE;
+        if (small > 0 && room > small) { const sheep = Math.round((h.sheep / small) * room); h.sheep = sheep; h.goats = room - sheep; }
+      }
       game.graze[p] = 1;
     }
     syncFlock(game);
@@ -1693,6 +1804,9 @@ function rules() {
     watchGrace: WATCH_GRACE,
     awayDays: AWAY_DAYS,
     chores: CHORES,
+    crafts: CRAFTS,
+    skills: story.SKILLS.map((k) => ({ id: k.id, title: k.title, refs: k.refs, text: k.text, how: k.how })),
+    musicBonus: MUSIC_BONUS,
     graze: { thin: GRAZE_THIN, bare: GRAZE_BARE },
     orchard: ORCHARD,
     mendCost: MEND_COST,
