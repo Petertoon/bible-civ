@@ -88,7 +88,7 @@ const GATHER = {
   R: { action: 'Quarry stone', days: 3, gives: { stone: 4 } },
 };
 
-const RESOURCE_NAMES = { wood: 'wood', stone: 'stone', barley: 'barley', wheat: 'wheat', milk: 'milk', wool: 'wool' };
+const RESOURCE_NAMES = { wood: 'wood', stone: 'stone', barley: 'barley', wheat: 'wheat', milk: 'milk', wool: 'wool', water: 'water', firewood: 'firewood', flour: 'flour', curds: 'curds' };
 
 // ---------- people at work: cards and tools (like the Farm Game's tractor cards) ----------
 // Each person in Adam's family has a card; every later household shares one card.
@@ -120,6 +120,21 @@ const MEAL_BREAK = 0.5;   // days a meal trip takes (walking back, eating, walki
 const MEAL_PORTION = 0.1; // ready food one person eats on a meal trip
 const SELF_COOK = 0.3;    // with no one keeping the camp, someone waiting cooks for themselves, slowly
 const UNPREPARED_PACE = 0.75; // eating raw, unprepared food slows work
+
+// Camp chores (Stage A1). Cooking needs water, firewood, and flour or curds/milk.
+// Whoever keeps the camp does the chores as they are needed; any of them can also be
+// ordered one at a time from a person's card at the camp.
+const CHORES = {
+  water: { name: 'Fetch water', icon: '💧', days: 0.5, gives: { water: 4 }, note: 'Jars of water from the river or the well' },
+  firewood: { name: 'Gather firewood', icon: '🔥', days: 0.25, gives: { firewood: 4 }, note: 'Kindling, branches and dried dung for the fire' },
+  grind: { name: 'Grind grain', icon: '🌾', days: 0.25, uses: 2, gives: { flour: 2 }, note: 'Grain ground into flour on a hand mill' },
+  churn: { name: 'Make curds and butter', icon: '🧀', days: 0.25, uses: 4, gives: { curds: 2 }, note: 'Milk churned in a skin bag; curds keep, milk spoils' },
+};
+const CAMP_CAP = { water: 30, firewood: 40, flour: 40, curds: 30 };
+const COOK_USES = { water: 0.5, firewood: 0.25 };  // per unit of food made ready
+const CURDS_FOOD = 0.5;                            // food in one unit of curds (two milk)
+const MILK_SPOIL = 0.1;                            // a tenth of the milk spoils each day
+const NEAR_WATER = 4;                              // a river this close (or a well) makes water trips short
 
 // Wild animals and an unwatched flock (a game rule).
 // After WATCH_GRACE days with no one keeping the flock, wild animals take one
@@ -201,7 +216,7 @@ function newGame() {
     remembered: [],   // people who have died or gone away
     story: { stage: 'eden', cards: ['eden'] },
     stats: { wood: 0, stone: 0, sown: 0, reaped: 0, offerings: 0 },
-    resources: { wood: 12, stone: 6, barley: 6, wheat: 6, milk: 0, wool: 0 },
+    resources: { wood: 12, stone: 6, barley: 6, wheat: 6, milk: 0, wool: 0, water: 8, firewood: 6, flour: 2, curds: 0 },
     flock: { sheep: 2, goats: 2 },
     shearedYear: 0,
     buildings: [],  // { id, type, x, y, done }
@@ -322,7 +337,7 @@ const worker = (game, id) => crew(game).find((w) => w.id === id);
 const jobOf = (game, id) => game.jobs.find((j) => j.worker === id);
 const toolOf = (game, id) => game.tools.find((t) => t.holder === id);
 const placeOfJob = (job) => (job.kind === 'gather' ? (job.type === 'R' ? 'stones' : 'woods')
-  : job.kind === 'make' || job.kind === 'camp' ? 'camp' : job.buildingId ? `b${job.buildingId}` : 'camp');
+  : job.kind === 'make' || job.kind === 'camp' || job.kind === 'chore' ? 'camp' : job.buildingId ? `b${job.buildingId}` : 'camp');
 
 function placeName(game, place) {
   if (PLACES[place]) return PLACES[place].name;
@@ -431,6 +446,8 @@ function flockStatus(game, map) {
     hungry: !!game.hungry,
     watch: watchStatus(game),
     meals: Math.floor(game.meals || 0),
+    campChore: game.campChore || null,
+    waterNear: null,
     mealDays: dailyNeed(game) ? Math.floor((game.meals || 0) / dailyNeed(game)) : 0,
     mealCap: MEAL_DAYS,
     cooks: cookRate(game),
@@ -497,6 +514,12 @@ const seedReserve = (game) => 2 * finished(game, 'field').length; // grain kept 
 // Returns how much could not be found.
 function takeRaw(game, need) {
   const r = game.resources;
+  const fromCurds = Math.min(need, (r.curds || 0) * CURDS_FOOD);
+  r.curds = (r.curds || 0) - fromCurds / CURDS_FOOD;
+  need -= fromCurds;
+  const fromFlour = Math.min(need, r.flour || 0);
+  r.flour = (r.flour || 0) - fromFlour;
+  need -= fromFlour;
   const fromMilk = Math.min(need, (r.milk || 0) * MILK_FOOD);
   r.milk -= fromMilk / MILK_FOOD;
   need -= fromMilk;
@@ -538,12 +561,87 @@ function cookRate(game) {
   return rate;
 }
 
-function cook(game, step) {
-  const cap = MEAL_DAYS * dailyNeed(game);
-  const want = Math.min(cookRate(game) * COOK_RATE * step, Math.max(0, cap - (game.meals || 0)));
-  if (want <= 0) return;
-  const short = takeRaw(game, want);
-  game.meals = (game.meals || 0) + (want - short);
+// Is there a river near the camp, or a well? Then water trips are short.
+function waterNear(game, map) {
+  if (finished(game, 'well').length) return true;
+  const c = map.start;
+  for (let y = c.y - NEAR_WATER; y <= c.y + NEAR_WATER; y++) {
+    for (let x = c.x - NEAR_WATER; x <= c.x + NEAR_WATER; x++) {
+      if (inside(map, x, y) && map.terrain[tileIndex(map, x, y)] === 'W') return true;
+    }
+  }
+  return false;
+}
+function choreDays(game, map, kind) {
+  return kind === 'water' && !waterNear(game, map) ? 1 : CHORES[kind].days;
+}
+
+// Do one chore: returns false if it cannot be done (nothing to grind, no milk, store full).
+function doChore(game, kind, fraction = 1) {
+  const r = game.resources, c = CHORES[kind];
+  const [res, amount] = Object.entries(c.gives)[0];
+  if ((r[res] || 0) >= CAMP_CAP[res]) return false;
+  let k = fraction;
+  if (kind === 'grind') {
+    const spare = Math.max(0, (r.barley + r.wheat) - seedReserve(game));
+    if (spare <= 0.01) return false;
+    k = Math.min(k, spare / c.uses);
+    let take = c.uses * k;
+    for (const crop of ['barley', 'wheat']) { const t = Math.min(take, r[crop]); r[crop] -= t; take -= t; }
+  }
+  if (kind === 'churn') {
+    if ((r.milk || 0) < 1) return false;
+    k = Math.min(k, r.milk / c.uses);
+    r.milk -= c.uses * k;
+  }
+  r[res] = Math.min(CAMP_CAP[res], (r[res] || 0) + amount * k);
+  return true;
+}
+
+// Food made ready from flour, curds and milk, using water and firewood.
+function cookFood(game, want) {
+  const r = game.resources;
+  const can = Math.min(want, (r.water || 0) / COOK_USES.water, (r.firewood || 0) / COOK_USES.firewood);
+  let need = can;
+  const fromFlour = Math.min(need, r.flour || 0); r.flour -= fromFlour; need -= fromFlour;
+  const fromCurds = Math.min(need, (r.curds || 0) * CURDS_FOOD); r.curds -= fromCurds / CURDS_FOOD; need -= fromCurds;
+  const fromMilk = Math.min(need, (r.milk || 0) * MILK_FOOD); r.milk -= fromMilk / MILK_FOOD; need -= fromMilk;
+  const made = can - need;
+  r.water -= made * COOK_USES.water;
+  r.firewood -= made * COOK_USES.firewood;
+  game.meals = (game.meals || 0) + made;
+  return made;
+}
+
+// Keeping the camp: the keepers' time goes to whatever is needed most, in small pieces.
+function campChores(game, map, step) {
+  let time = cookRate(game) * step;           // days of work at the camp this step
+  if (time <= 0) { game.campChore = null; return; }
+  const r = game.resources;
+  const need = dailyNeed(game);
+  const target = MEAL_DAYS * need;
+  const ingredients = () => (r.flour || 0) + (r.curds || 0) * CURDS_FOOD + (r.milk || 0) * MILK_FOOD;
+  const spareGrain = () => Math.max(0, (r.barley + r.wheat) - seedReserve(game));
+  let last = null, guard = 0;
+  while (time > 0.0001 && guard++ < 40) {
+    let chore = null;
+    const short = (game.meals || 0) < target;
+    if (short && (r.water || 0) < COOK_USES.water * 2) chore = 'water';
+    else if (short && (r.firewood || 0) < COOK_USES.firewood * 2) chore = 'firewood';
+    else if (short && ingredients() < 1 && spareGrain() > 0.01) chore = 'grind';
+    else if (short && ingredients() > 0.05) chore = 'cook';
+    else if ((r.milk || 0) >= MILK_CAP * 0.5) chore = 'churn';
+    else if ((r.water || 0) < CAMP_CAP.water * 0.5) chore = 'water';
+    else if ((r.firewood || 0) < CAMP_CAP.firewood * 0.4) chore = 'firewood';
+    else if ((r.flour || 0) < 8 && spareGrain() > 2) chore = 'grind';
+    if (!chore) break;                          // all done: the keepers rest and watch the children
+    const slice = Math.min(time, 0.05);
+    time -= slice;
+    if (chore === 'cook') cookFood(game, Math.min(slice * COOK_RATE, target - game.meals));
+    else if (!doChore(game, chore, slice / choreDays(game, map, chore))) break;
+    last = chore;
+  }
+  game.campChore = last;
 }
 
 function feed(game, step) {
@@ -680,7 +778,8 @@ function advance(game, map, now = Date.now()) {
     const after = calendar(game.day, game.climate);
     if (after.monthIndex !== before.monthIndex) newMonth(game, map, after);
     game.resources.milk = Math.min(MILK_CAP, (game.resources.milk || 0) + milkRate * step);
-    cook(game, step);
+    campChores(game, map, step);
+    game.resources.milk = Math.max(0, (game.resources.milk || 0) * (1 - MILK_SPOIL * step)); // fresh milk spoils
     feed(game, step);
     wildAnimals(game, step);
     game.workers = adults(game);
@@ -754,6 +853,8 @@ function advance(game, map, now = Date.now()) {
         game.resources.wool += wool;
         game.shearedYear = calendar(game.day, game.climate).year;
         addLog(game, `The sheep are sheared: +${wool} wool.`);
+      } else if (job.kind === 'chore') {
+        doChore(game, job.chore, 1);
       } else if (job.kind === 'make') {
         const t = TOOLS[job.tool];
         const holder = job.worker && !toolOf(game, job.worker) ? job.worker : null;
@@ -941,7 +1042,15 @@ function workOptions(game, map, w) {
       ok: !toolNeed || has(toolNeed), why: toolNeed && !has(toolNeed) ? need(toolNeed) : null });
   }
   if (place === 'camp') {
-    opts.push({ work: 'camp', label: 'Keep the camp: cook, grind grain, watch the little ones', days: 0, ok: true });
+    opts.push({ work: 'camp', label: 'Keep the camp: water, firewood, grinding, cooking, the little ones', days: 0, ok: true });
+    for (const [kind, c] of Object.entries(CHORES)) {
+      const [res] = Object.keys(c.gives);
+      const full = (game.resources[res] || 0) >= CAMP_CAP[res];
+      const none = (kind === 'grind' && (game.resources.barley + game.resources.wheat) - seedReserve(game) < c.uses)
+        || (kind === 'churn' && (game.resources.milk || 0) < c.uses);
+      opts.push({ work: 'chore', chore: kind, label: `${c.name} ${c.icon}`, days: choreDays(game, map, kind), ok: !full && !none,
+        why: full ? `The ${res} store is full (${CAMP_CAP[res]}).` : none ? (kind === 'grind' ? 'No spare grain (seed is kept back).' : `Needs ${c.uses} milk.`) : null });
+    }
     for (const [kind, t] of Object.entries(TOOLS)) {
       const ok = canAfford(game, t.cost);
       opts.push({ work: 'make', tool: kind, label: `Make ${an(t.name.toLowerCase())} ${t.icon} · ${costText(t.cost)}`, days: t.days, ok, why: ok ? null : `Needs ${costText(t.cost)}.` });
@@ -1062,7 +1171,8 @@ function startWork(game, map, id, opt) {
   if (!w) return 'That person is not here.';
   if (w.rate <= 0) return `${w.name} is too young to work.`;
   const choice = workOptions(game, map, w).find((o) => o.work === opt.work &&
-    (opt.crop ? o.crop === opt.crop : true) && (opt.tool ? o.tool === opt.tool : true) && (opt.job ? o.job === Number(opt.job) : true));
+    (opt.crop ? o.crop === opt.crop : true) && (opt.tool ? o.tool === opt.tool : true) && (opt.job ? o.job === Number(opt.job) : true)
+    && (opt.chore ? o.chore === opt.chore : true));
   if (!choice) return 'That work cannot be done here.';
   if (!choice.ok) return choice.why || 'That work cannot be done now.';
   stopJob(game, id);
@@ -1099,6 +1209,10 @@ function startWork(game, map, id, opt) {
     return null;
   }
   if (opt.work === 'shear') { game.jobs.push({ ...base, kind: 'shear', x: b.x, y: b.y, days: 1, buildingId: b.id }); return null; }
+  if (opt.work === 'chore') {
+    game.jobs.push({ ...base, kind: 'chore', chore: opt.chore, x: map.start.x, y: map.start.y, days: choreDays(game, map, opt.chore) });
+    return null;
+  }
   if (opt.work === 'camp') {
     w.obj.autoCamp = true;
     game.jobs.push({ ...base, kind: 'camp', x: map.start.x, y: map.start.y, days: 1 });
@@ -1135,7 +1249,7 @@ function crewView(game, map) {
       waitingMeal: !!w.obj.waitingMeal,
       women: w.kind === 'team' ? w.obj.members.filter((x) => x.sex === 'f').length : undefined,
       tool: tool ? { id: tool.id, kind: tool.kind } : null,
-      job: job ? { id: job.id, kind: job.kind, progress: job.progress, crop: job.crop, tool: job.tool, type: job.type } : null,
+      job: job ? { id: job.id, kind: job.kind, progress: job.progress, crop: job.crop, tool: job.tool, type: job.type, chore: job.chore } : null,
       options: workOptions(game, map, w),
     };
   });
@@ -1276,6 +1390,8 @@ function rules() {
     workAge: WORK_AGE,
     watchGrace: WATCH_GRACE,
     awayDays: AWAY_DAYS,
+    chores: CHORES,
+    campCap: CAMP_CAP,
     mealDays: MEAL_DAYS,
     lossEvery: LOSS_EVERY,
   };
