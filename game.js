@@ -74,6 +74,11 @@ const BUILDINGS = {
     ground: ['G', 'F', 'H'],
     note: 'Keeps grain, wool and tools dry and safe.',
   },
+  orchard: {
+    name: 'Fruit trees and vines', cost: { wood: 4 }, days: 3,
+    ground: ['F', 'G', 'H'],
+    note: 'Fig trees and vines. They bear fruit from their third year, every Summer fruit month (Genesis 1:11–12, 29).',
+  },
   altar: {
     name: 'Altar', cost: { stone: 6 }, days: 2,
     ground: ['G', 'F', 'H', 'S'],
@@ -88,7 +93,7 @@ const GATHER = {
   R: { action: 'Quarry stone', days: 3, gives: { stone: 4 } },
 };
 
-const RESOURCE_NAMES = { wood: 'wood', stone: 'stone', barley: 'barley', wheat: 'wheat', milk: 'milk', wool: 'wool', water: 'water', firewood: 'firewood', flour: 'flour', curds: 'curds' };
+const RESOURCE_NAMES = { wood: 'wood', stone: 'stone', barley: 'barley', wheat: 'wheat', milk: 'milk', wool: 'wool', water: 'water', firewood: 'firewood', flour: 'flour', curds: 'curds', barleySheaves: 'barley sheaves', wheatSheaves: 'wheat sheaves', skins: 'skins', leather: 'leather', waterskins: 'waterskins', fruit: 'fruit' };
 
 // ---------- people at work: cards and tools (like the Farm Game's tractor cards) ----------
 // Each person in Adam's family has a card; every later household shares one card.
@@ -129,12 +134,28 @@ const CHORES = {
   firewood: { name: 'Gather firewood', icon: '🔥', days: 0.25, gives: { firewood: 4 }, note: 'Kindling, branches and dried dung for the fire' },
   grind: { name: 'Grind grain', icon: '🌾', days: 0.25, uses: 2, gives: { flour: 2 }, note: 'Grain ground into flour on a hand mill' },
   churn: { name: 'Make curds and butter', icon: '🧀', days: 0.25, uses: 4, gives: { curds: 2 }, note: 'Milk churned in a skin bag; curds keep, milk spoils' },
+  thresh: { name: 'Thresh and winnow', icon: '🌾', days: 1, manual: true, note: 'Beat the sheaves on the threshing floor and toss the grain in the wind' },
+  tan: { name: 'Work skins into leather', icon: '🟫', days: 1, manual: true, from: 'skins', uses: 2, gives: { leather: 1 }, note: 'Scrape, soak and dry the skins' },
+  waterskin: { name: 'Sew a waterskin', icon: '🎒', days: 0.5, manual: true, from: 'leather', uses: 1, gives: { waterskins: 1 }, note: 'Each waterskin brings 1 more jar of water on every trip' },
 };
-const CAMP_CAP = { water: 30, firewood: 40, flour: 40, curds: 30 };
+const CAMP_CAP = { water: 30, firewood: 40, flour: 40, curds: 30, leather: 20, waterskins: 4, skins: 30, fruit: 40 };
 const COOK_USES = { water: 0.5, firewood: 0.25 };  // per unit of food made ready
 const CURDS_FOOD = 0.5;                            // food in one unit of curds (two milk)
 const MILK_SPOIL = 0.1;                            // a tenth of the milk spoils each day
 const NEAR_WATER = 4;                              // a river this close (or a well) makes water trips short
+
+// ---------- Stage B: fields and flock ----------
+// The flock is kept in herds by place (the camp, each pen). Each place has its own grazing,
+// which the herd eats down and the ground grows back, faster in the rainy months.
+const GRAZE_REGROW = { rainy: 0.08, dry: 0.04 }; // per day, slower as it nears full
+const GRAZE_EAT = 0.17;                          // per animal per day, spread over the place's pasture
+const GRAZE_THIN = 0.5, GRAZE_BARE = 0.25;       // below these: less milk and fewer lambs; none
+const PEN_WEAR = 1 / 90;                         // a pen wears out over about a year and a half
+const PEN_WORN = 0.5, PEN_BROKEN = 0.2;          // worn: wild animals get in; broken: half the room
+const MEND_COST = { wood: 2, stone: 1 };
+const OLD_AGE = 8;                               // about one animal in 8 dies of old age each year (herds of 6 or more): its skin is kept
+const ORCHARD = { bearsAfter: 3, yield: 8, fruitMonth: 11, untendedShare: 0.5 };
+const THRESH = { days: 1, sheaves: 10 };         // threshing and winnowing on the threshing floor at the camp
 
 // Wild animals and an unwatched flock (a game rule).
 // After WATCH_GRACE days with no one keeping the flock, wild animals take one
@@ -142,7 +163,8 @@ const NEAR_WATER = 4;                              // a river this close (or a w
 // At least one sheep and one goat are always left, so the flock can grow back.
 const WATCH_GRACE = 15;          // days (three months) before the danger starts
 const LOSS_EVERY = { pen: 6, open: 3 };
-const WATCH_WARN = 5;            // warn this many days before the danger starts   // children help from 8 (at half pace); grown at GROWN_AGE
+const WATCH_WARN = 5;            // warn this many days before the danger starts
+const DAY_ONLY_EVERY = 12;       // kept by day but not at night, at the camp or a worn pen: one taken every 12 days   // children help from 8 (at half pace); grown at GROWN_AGE
 
 // ---------- crops ----------
 // Sow in the Sowing or Late sowing months; the crop ripens in its harvest month.
@@ -155,7 +177,7 @@ const CROPS = {
 const FIELD_JOBS = {
   plow: { action: 'Plow', days: 1 },
   sow: { action: 'Sow', days: 1 },
-  reap: { action: 'Reap and thresh', days: 2 },
+  reap: { action: 'Reap', days: 2 },
 };
 const GRAIN_BASE = 40;        // grain the family can keep without a storehouse
 const GRAIN_PER_STORE = 100;  // each storehouse adds this
@@ -204,7 +226,7 @@ function calendar(day, climate = 'mist') {
 
 function newGame() {
   return {
-    version: 5,
+    version: 6,
     climate: 'mist',         // no rain before the Flood
     day: 2 * DAYS_PER_MONTH, // start at sowing time
     speed: 1,
@@ -216,7 +238,7 @@ function newGame() {
     remembered: [],   // people who have died or gone away
     story: { stage: 'eden', cards: ['eden'] },
     stats: { wood: 0, stone: 0, sown: 0, reaped: 0, offerings: 0 },
-    resources: { wood: 12, stone: 6, barley: 6, wheat: 6, milk: 0, wool: 0, water: 8, firewood: 6, flour: 2, curds: 0 },
+    resources: { wood: 12, stone: 6, barley: 6, wheat: 6, milk: 0, wool: 0, water: 8, firewood: 6, flour: 2, curds: 0, barleySheaves: 0, wheatSheaves: 0, skins: 0, leather: 0, waterskins: 0, fruit: 0 },
     flock: { sheep: 2, goats: 2 },
     shearedYear: 0,
     buildings: [],  // { id, type, x, y, done }
@@ -305,8 +327,10 @@ function migrate(game) {
     }
     addLog(game, 'New: each person has a card in 👪 People. Move them to a place and choose their work.');
   }
+  for (const k of ['barleySheaves', 'wheatSheaves', 'skins', 'leather', 'waterskins', 'fruit']) if (game.resources[k] === undefined) game.resources[k] = 0;
+  ensureHerds(game);
   game.workers = adults(game);
-  game.version = 5;
+  game.version = 6;
   return game;
 }
 
@@ -458,43 +482,206 @@ function flockStatus(game, map) {
   };
 }
 
-// Is someone keeping the flock, and how long has it been left alone?
+// ---------- herds by place ----------
+
+const herdPlaceIds = (game) => ['camp', ...finished(game, 'pen').map((b) => `b${b.id}`)];
+const penOf = (game, place) => game.buildings.find((b) => `b${b.id}` === place && b.type === 'pen');
+
+// Make sure every place has a herd record and none is left at a pen that is gone.
+function ensureHerds(game) {
+  if (!game.herds) {
+    // first time (older saved games): fill the pens first, the rest graze at the camp
+    game.herds = { camp: { sheep: 0, goats: 0 } };
+    let sheep = game.flock.sheep, goats = game.flock.goats;
+    for (const pen of finished(game, 'pen')) {
+      const s1 = Math.min(sheep, Math.ceil(PEN_SPACE / 2)), g1 = Math.min(goats, PEN_SPACE - s1);
+      game.herds[`b${pen.id}`] = { sheep: s1, goats: g1 }; sheep -= s1; goats -= g1;
+      if (pen.repair === undefined) pen.repair = 1;
+    }
+    game.herds.camp.sheep += sheep; game.herds.camp.goats += goats;
+  }
+  const ids = herdPlaceIds(game);
+  for (const p of Object.keys(game.herds)) {
+    if (!ids.includes(p)) {
+      game.herds.camp = game.herds.camp || { sheep: 0, goats: 0 };
+      game.herds.camp.sheep += game.herds[p].sheep; game.herds.camp.goats += game.herds[p].goats;
+      delete game.herds[p];
+    }
+  }
+  for (const p of ids) if (!game.herds[p]) game.herds[p] = { sheep: 0, goats: 0 };
+  if (!game.graze) game.graze = {};
+  for (const p of ids) if (game.graze[p] === undefined) game.graze[p] = 1;
+  if (!game.watchAt) game.watchAt = {};
+  syncFlock(game);
+}
+function syncFlock(game) {
+  let sheep = 0, goats = 0;
+  for (const h of Object.values(game.herds || {})) { sheep += h.sheep; goats += h.goats; }
+  game.flock = { sheep, goats };
+}
+const herdCount = (h) => h.sheep + h.goats;
+function placeSpace(game, place) {
+  if (place === 'camp') return CAMP_SPACE;
+  const pen = penOf(game, place);
+  return pen && (pen.repair ?? 1) < PEN_BROKEN ? Math.floor(PEN_SPACE / 2) : PEN_SPACE;
+}
+function placeCenter(game, map, place) {
+  if (place === 'camp') return map.start;
+  const b = penOf(game, place);
+  return b ? { x: b.x, y: b.y } : map.start;
+}
+function placeTiles(game, map, place) {
+  const c = placeCenter(game, map, place);
+  const built = new Set(game.buildings.map((b) => tileIndex(map, b.x, b.y)));
+  let n = 0;
+  for (let y = c.y - PASTURE_RADIUS; y <= c.y + PASTURE_RADIUS; y++) {
+    for (let x = c.x - PASTURE_RADIUS; x <= c.x + PASTURE_RADIUS; x++) {
+      if (!inside(map, x, y)) continue;
+      const i = tileIndex(map, x, y), t = map.terrain[i], f = map.features[i];
+      if ((t === 'G' || t === 'H' || t === 'B') && f !== 'T' && f !== 'R' && !built.has(i)) n++;
+    }
+  }
+  return Math.max(1, n);
+}
+function placeWater(game, map, place) {
+  if (finished(game, 'well').length) return true;
+  const c = placeCenter(game, map, place);
+  for (let y = c.y - WATER_RADIUS; y <= c.y + WATER_RADIUS; y++) {
+    for (let x = c.x - WATER_RADIUS; x <= c.x + WATER_RADIUS; x++) {
+      if (inside(map, x, y) && map.terrain[tileIndex(map, x, y)] === 'W') return true;
+    }
+  }
+  return false;
+}
+const keptBy = (game, place, kind) => game.jobs.some((j) => j.kind === kind && j.worker && placeOfJob(j) === place);
+const grazeLabel = (g) => (g >= GRAZE_THIN ? 'good' : g >= GRAZE_BARE ? 'thin' : 'bare');
+const grazeFactor = (g) => (g >= GRAZE_THIN ? 1 : g >= GRAZE_BARE ? 0.6 : 0.3);
+
+// How safe a place is: 'safe', 'day' (kept by day only, not safe at night), or 'open'.
+function safety(game, place) {
+  const night = keptBy(game, place, 'night');
+  const day = keptBy(game, place, 'keep');
+  const pen = penOf(game, place);
+  const sound = pen && (pen.repair ?? 1) >= PEN_WORN;
+  if (night || (day && sound)) return 'safe';
+  if (day) return 'day';
+  return 'open';
+}
+
+// Add or take animals. Without a place: added where there is most room, taken from the biggest herd.
+function addAnimals(game, kind, n, place) {
+  ensureHerds(game);
+  for (let i = 0; i < n; i++) {
+    const p = place || herdPlaceIds(game).sort((a, b) => (placeSpace(game, b) - herdCount(game.herds[b])) - (placeSpace(game, a) - herdCount(game.herds[a])))[0];
+    game.herds[p][kind] += 1;
+  }
+  syncFlock(game);
+}
+function takeAnimals(game, kind, n, place) {
+  ensureHerds(game);
+  let took = 0;
+  for (let i = 0; i < n; i++) {
+    const p = place || herdPlaceIds(game).sort((a, b) => game.herds[b][kind] - game.herds[a][kind])[0];
+    if (!p || game.herds[p][kind] <= 0) break;
+    game.herds[p][kind] -= 1; took++;
+  }
+  syncFlock(game);
+  return took;
+}
+// Move sheep or goats from one place to another (the 🐑 Flock board).
+function moveHerd(game, kind, n, from, to) {
+  ensureHerds(game);
+  if (!['sheep', 'goats'].includes(kind)) return 'Choose sheep or goats.';
+  const ids = herdPlaceIds(game);
+  if (!ids.includes(from) || !ids.includes(to)) return 'That place is not there any more.';
+  if (from === to) return null;
+  const have = game.herds[from][kind];
+  n = Math.min(have, Math.max(1, Math.floor(n || have)));
+  if (!have) return `There are no ${kind} there.`;
+  const room = placeSpace(game, to) - herdCount(game.herds[to]);
+  if (room <= 0) return `There is no room there (${placeSpace(game, to)} animals).`;
+  const moved = Math.min(n, room);
+  game.herds[from][kind] -= moved; game.herds[to][kind] += moved;
+  syncFlock(game);
+  return null;
+}
+
+// Each place, for the page.
+function herdView(game, map) {
+  ensureHerds(game);
+  return herdPlaceIds(game).map((p) => {
+    const h = game.herds[p], pen = penOf(game, p), w = game.watchAt[p] || {};
+    return {
+      id: p, name: placeName(game, p), sheep: h.sheep, goats: h.goats, space: placeSpace(game, p),
+      graze: Math.round((game.graze[p] ?? 1) * 100), grazeLabel: grazeLabel(game.graze[p] ?? 1),
+      water: placeWater(game, map, p), repair: pen ? Math.round((pen.repair ?? 1) * 100) : null,
+      safety: safety(game, p), daysLeft: Math.max(0, Math.ceil(WATCH_GRACE - (w.alone || 0))),
+      danger: herdCount(h) > 0 && safety(game, p) !== 'safe' && (w.alone || 0) >= WATCH_GRACE,
+      keepers: game.jobs.filter((j) => (j.kind === 'keep' || j.kind === 'night') && j.worker && placeOfJob(j) === p).map((j) => ({ who: j.worker, kind: j.kind })),
+    };
+  });
+}
+
+// The flock's watch, summed up for the page.
 function watchStatus(game) {
-  const kept = game.jobs.some((j) => j.kind === 'keep' && j.worker);
-  const alone = kept ? 0 : Math.floor(game.unwatched || 0);
-  const left = Math.max(0, WATCH_GRACE - (game.unwatched || 0));
+  ensureHerds(game);
+  const places = herdPlaceIds(game).filter((p) => herdCount(game.herds[p]) > 0);
+  const states = places.map((p) => ({ p, safe: safety(game, p), alone: (game.watchAt[p] || {}).alone || 0 }));
+  const unsafe = states.filter((x) => x.safe !== 'safe');
+  const left = unsafe.length ? Math.max(0, WATCH_GRACE - Math.max(...unsafe.map((x) => x.alone))) : WATCH_GRACE;
   return {
-    kept, alone, daysLeft: Math.ceil(left),
-    danger: !kept && left <= 0,
-    warning: !kept && left > 0 && left <= WATCH_WARN,
-    lost: game.flockLost || 0,
-    every: finished(game, 'pen').length ? LOSS_EVERY.pen : LOSS_EVERY.open,
+    kept: unsafe.length === 0 && places.length > 0, alone: Math.floor(Math.max(0, ...unsafe.map((x) => x.alone))),
+    daysLeft: Math.ceil(left), danger: unsafe.length > 0 && left <= 0,
+    warning: unsafe.length > 0 && left > 0 && left <= WATCH_WARN, lost: game.flockLost || 0,
+    every: LOSS_EVERY.open, unsafePlaces: unsafe.length,
   };
 }
 
+// Wild animals: each place with animals and no one keeping it safe runs its own clock.
 function wildAnimals(game, step) {
-  const kept = game.jobs.some((j) => j.kind === 'keep' && j.worker);
-  if (kept || animals(game) === 0) { game.unwatched = 0; game.predator = 0; game.flockWarned = false; return; }
-  game.unwatched = (game.unwatched || 0) + step;
-  if (!game.flockWarned && game.unwatched >= WATCH_GRACE - WATCH_WARN) {
-    game.flockWarned = true;
-    addLog(game, `No one is keeping the flock. Wild animals are near. Send someone with a shepherd’s staff to the pen.`);
+  ensureHerds(game);
+  for (const p of herdPlaceIds(game)) {
+    const h = game.herds[p], w = (game.watchAt[p] = game.watchAt[p] || { alone: 0, predator: 0, warned: false });
+    const safe = safety(game, p);
+    if (!herdCount(h) || safe === 'safe') { w.alone = 0; w.predator = 0; w.warned = false; continue; }
+    w.alone += safe === 'day' ? step / 2 : step;
+    if (!w.warned && w.alone >= WATCH_GRACE - WATCH_WARN) {
+      w.warned = true;
+      addLog(game, `No one is keeping the herd at the ${placeName(game, p).toLowerCase()} safe${safe === 'day' ? ' at night' : ''}. Wild animals are near.`);
+    }
+    if (w.alone < WATCH_GRACE) continue;
+    w.predator += step;
+    const pen = penOf(game, p);
+    const every = safe === 'day' ? DAY_ONLY_EVERY : pen && (pen.repair ?? 1) >= PEN_WORN ? LOSS_EVERY.pen : LOSS_EVERY.open;
+    while (w.predator >= every) {
+      w.predator -= every;
+      // take from the bigger group here, but always leave one sheep and one goat in the whole flock
+      const order = h.sheep >= h.goats ? ['sheep', 'goats'] : ['goats', 'sheep'];
+      const pick = order.find((k) => h[k] > 0 && game.flock[k] > 1);
+      if (!pick) break;
+      h[pick] -= 1;
+      syncFlock(game);
+      game.flockLost = (game.flockLost || 0) + 1;
+      addLog(game, `A wild animal took one of your ${pick} at the ${placeName(game, p).toLowerCase()} in the night. Keep the herd!`);
+    }
   }
-  if (game.unwatched < WATCH_GRACE) return;
-  game.predator = (game.predator || 0) + step;
-  const every = finished(game, 'pen').length ? LOSS_EVERY.pen : LOSS_EVERY.open;
-  while (game.predator >= every) {
-    game.predator -= every;
-    // take from the bigger group, but always leave one sheep and one goat
-    const kind = game.flock.sheep >= game.flock.goats ? 'sheep' : 'goats';
-    const other = kind === 'sheep' ? 'goats' : 'sheep';
-    const pick = game.flock[kind] > 1 ? kind : game.flock[other] > 1 ? other : null;
-    if (!pick) return;
-    game.flock[pick] -= 1;
-    game.flockLost = (game.flockLost || 0) + 1;
-    game.flockLossNews = (game.flockLossNews || 0) + 1;   // for the page's sound
-    addLog(game, `A wild animal took one of your ${pick === 'sheep' ? 'sheep' : 'goats'} in the night. Keep the flock!`);
+}
+
+// Grazing, milk, and pens wearing out, place by place.
+function herdDay(game, map, step) {
+  ensureHerds(game);
+  const season = calendar(game.day, game.climate).season;
+  const regrow = GRAZE_REGROW[season === 'dry' ? 'dry' : 'rainy'];
+  let milk = 0;
+  for (const p of herdPlaceIds(game)) {
+    const h = game.herds[p], g = game.graze[p] ?? 1;
+    const eat = (GRAZE_EAT * herdCount(h)) / placeTiles(game, map, p); // more animals on less pasture eat it down faster
+    game.graze[p] = Math.max(0, Math.min(1, g + (regrow * (1 - g) - eat) * step));
+    const kept = keptBy(game, p, 'keep');
+    milk += (h.goats * MILK.goats + h.sheep * MILK.sheep) * grazeFactor(game.graze[p]) * (placeWater(game, map, p) ? 1 : 0.5) * (kept ? 1.5 : 1);
   }
+  for (const pen of finished(game, 'pen')) pen.repair = Math.max(0, (pen.repair ?? 1) - PEN_WEAR * step);
+  return milk;
 }
 
 function addGrain(game, crop, amount) {
@@ -579,9 +766,26 @@ function choreDays(game, map, kind) {
 // Do one chore: returns false if it cannot be done (nothing to grind, no milk, store full).
 function doChore(game, kind, fraction = 1) {
   const r = game.resources, c = CHORES[kind];
-  const [res, amount] = Object.entries(c.gives)[0];
+  if (kind === 'thresh') {
+    // sheaves become grain, barley first; grain that has no room stays in the sheaves
+    let left = THRESH.sheaves * fraction, got = 0;
+    for (const crop of ['barley', 'wheat']) {
+      const key = `${crop}Sheaves`;
+      const n = Math.min(left, r[key] || 0);
+      if (n <= 0) continue;
+      const { kept } = addGrain(game, crop, n, true);
+      r[key] -= kept; left -= kept; got += kept;
+    }
+    return got > 0;
+  }
+  const [res, base] = Object.entries(c.gives)[0];
+  const amount = kind === 'water' ? base + Math.min(CAMP_CAP.waterskins, r.waterskins || 0) : base;
   if ((r[res] || 0) >= CAMP_CAP[res]) return false;
   let k = fraction;
+  if (c.from) {
+    if ((r[c.from] || 0) < c.uses * 0.999) return false;
+    r[c.from] -= c.uses * k;
+  }
   if (kind === 'grind') {
     const spare = Math.max(0, (r.barley + r.wheat) - seedReserve(game));
     if (spare <= 0.01) return false;
@@ -649,6 +853,9 @@ function feed(game, step) {
   const fromMeals = Math.min(need, game.meals || 0);
   game.meals = (game.meals || 0) - fromMeals;
   need -= fromMeals;
+  const fromFruit = Math.min(need, game.resources.fruit || 0);   // dried figs and raisins need no cooking
+  game.resources.fruit = (game.resources.fruit || 0) - fromFruit;
+  need -= fromFruit;
   const unprepared = need > 0.0001;
   const short = unprepared ? takeRaw(game, need) : 0;
   const hungry = short > 0.0001;
@@ -737,23 +944,55 @@ function newMonth(game, map, c) {
   if (c.monthIndex === SHEAR_MONTHS[0] && game.flock.sheep > 0) addLog(game, 'It is time to shear the sheep.');
 
   if (c.monthIndex === BIRTH_MONTH) {
-    const st = flockStatus(game, map);
-    const room = Math.max(0, st.space - animals(game));
-    if (!st.water) addLog(game, 'No lambs this year: the flock needs water nearby (the river or a well).');
-    else if (!st.pastureOk) addLog(game, 'No lambs this year: there is not enough pasture for the flock.');
-    else if (room === 0) addLog(game, 'No lambs this year: there is no room. Build a sheep and goat pen.');
-    else {
-      // a shepherd keeping the flock brings more lambs through
-      const keeper = game.jobs.some((j) => j.kind === 'keep' && j.worker);
-      const half = keeper ? Math.ceil : Math.floor;
-      let lambs = half(game.flock.sheep / 2), kids = half(game.flock.goats / 2);
-      lambs = Math.min(lambs, room);
-      kids = Math.min(kids, room - lambs);
-      game.flock.sheep += lambs;
-      game.flock.goats += kids;
-      if (lambs + kids > 0) addLog(game, `New life in the flock: ${lambs} lamb${lambs === 1 ? '' : 's'} and ${kids} kid${kids === 1 ? '' : 's'} were born.`);
+    // Lambs and kids are born herd by herd: each needs water, grazing that is not bare, and room.
+    ensureHerds(game);
+    let lambs = 0, kids = 0;
+    const why = [];
+    for (const p of herdPlaceIds(game)) {
+      const h = game.herds[p];
+      if (!herdCount(h)) continue;
+      const name = placeName(game, p).toLowerCase();
+      const room = Math.max(0, placeSpace(game, p) - herdCount(h));
+      const g = game.graze[p] ?? 1;
+      if (!placeWater(game, map, p)) { why.push(`no water near the ${name}`); continue; }
+      if (g < GRAZE_BARE) { why.push(`the grazing at the ${name} is bare`); continue; }
+      if (!room) { why.push(`no room at the ${name}`); continue; }
+      const kept = keptBy(game, p, 'keep');           // a shepherd brings more lambs through
+      const half = kept ? Math.ceil : Math.floor;
+      const share = g < GRAZE_THIN ? 0.5 : 1;          // thin grazing: half as many
+      let l = Math.floor(half(h.sheep / 2) * share), k = Math.floor(half(h.goats / 2) * share);
+      l = Math.min(l, room); k = Math.min(k, room - l);
+      h.sheep += l; h.goats += k; lambs += l; kids += k;
+    }
+    syncFlock(game);
+    if (lambs + kids > 0) addLog(game, `New life in the flock: ${lambs} lamb${lambs === 1 ? '' : 's'} and ${kids} kid${kids === 1 ? '' : 's'} were born.`);
+    if (why.length) addLog(game, `Fewer lambs this year: ${why.join('; ')}.`);
+  }
+
+  // A new year: a few old animals die. Their skins are kept for leather.
+  if (c.monthIndex === 0) {
+    ensureHerds(game);
+    let died = 0;
+    for (const p of herdPlaceIds(game)) {
+      for (const kind of ['sheep', 'goats']) {
+        const n = Math.floor((game.herds[p][kind] + 2) / OLD_AGE);
+        for (let i = 0; i < n; i++) if (game.flock[kind] > 1) { game.herds[p][kind] -= 1; died++; syncFlock(game); }
+      }
+    }
+    if (died) {
+      game.resources.skins = Math.min(CAMP_CAP.skins, (game.resources.skins || 0) + died);
+      addLog(game, `${died} old animal${died === 1 ? '' : 's'} died this year. The skin${died === 1 ? ' was' : 's were'} kept for leather.`);
     }
   }
+
+  // Fruit trees and vines bear from their third year, in the Summer fruit month.
+  if (c.monthIndex === ORCHARD.fruitMonth) {
+    for (const b of finished(game, 'orchard')) {
+      const age = (game.day - (b.planted || game.day)) / DAYS_PER_YEAR;
+      if (age >= ORCHARD.bearsAfter) { b.ripe = true; addLog(game, 'The figs and grapes are ripe. Pick the fruit!'); }
+    }
+  }
+  if (c.monthIndex === 0) for (const b of finished(game, 'orchard')) b.ripe = false; // unpicked fruit falls
 }
 
 // ---------- the clock ----------
@@ -764,10 +1003,7 @@ function advance(game, map, now = Date.now()) {
   if (!game.speed) return false;
   let days = (elapsed / DAY_MS) * game.speed;
   let mapChanged = false;
-  const st = flockStatus(game, map);
-  const kept = game.jobs.some((j) => j.kind === 'keep' && j.worker);
-  const milkRate = (game.flock.goats * MILK.goats + game.flock.sheep * MILK.sheep) * (kept ? 1.5 : 1) *
-    (st.water ? 1 : 0.5) * (st.pastureOk ? 1 : Math.max(0.2, st.pastureFeeds / Math.max(1, animals(game))));
+  ensureHerds(game);
 
   // Step through in small pieces so jobs finish on the right day.
   while (days > 0) {
@@ -777,6 +1013,7 @@ function advance(game, map, now = Date.now()) {
     game.day += step;
     const after = calendar(game.day, game.climate);
     if (after.monthIndex !== before.monthIndex) newMonth(game, map, after);
+    const milkRate = herdDay(game, map, step);
     game.resources.milk = Math.min(MILK_CAP, (game.resources.milk || 0) + milkRate * step);
     campChores(game, map, step);
     game.resources.milk = Math.max(0, (game.resources.milk || 0) * (1 - MILK_SPOIL * step)); // fresh milk spoils
@@ -829,7 +1066,7 @@ function advance(game, map, now = Date.now()) {
     }
     const done = [];
     for (const job of game.jobs) {
-      if (!job.worker || job.kind === 'keep' || job.kind === 'camp') continue;
+      if (!job.worker || ['keep', 'night', 'camp'].includes(job.kind)) continue;
       const w = team.find((x) => x.id === job.worker);
       if (!w || w.rate <= 0) { job.worker = null; continue; }
       if (w.obj.eating > 0) continue; // gone back to the camp to eat
@@ -843,6 +1080,8 @@ function advance(game, map, now = Date.now()) {
         if (b) {
           b.done = true;
           if (b.type === 'field') b.crop = { stage: 'unplowed' };
+          if (b.type === 'orchard') b.planted = game.day;
+          if (b.type === 'pen') { b.repair = 1; ensureHerds(game); }
           if (b.type === 'shelter') moveIn(game, b);
           addLog(game, `The ${BUILDINGS[b.type].name.toLowerCase()} is finished.`);
         }
@@ -854,7 +1093,27 @@ function advance(game, map, now = Date.now()) {
         game.shearedYear = calendar(game.day, game.climate).year;
         addLog(game, `The sheep are sheared: +${wool} wool.`);
       } else if (job.kind === 'chore') {
+        const before = game.resources.barley + game.resources.wheat;
         doChore(game, job.chore, 1);
+        if (job.chore === 'thresh') {
+          const got = Math.round(game.resources.barley + game.resources.wheat - before);
+          addLog(game, got ? `Threshed and winnowed: +${got} grain.` : 'No grain could be threshed: the store is full. Build a storehouse.');
+        }
+      } else if (job.kind === 'mend') {
+        const b = game.buildings.find((x) => x.id === job.buildingId);
+        if (b) { b.repair = 1; addLog(game, 'The pen walls are mended.'); }
+      } else if (job.kind === 'tend') {
+        const b = game.buildings.find((x) => x.id === job.buildingId);
+        if (b) { b.tendedYear = calendar(game.day, game.climate).year; addLog(game, 'The fruit trees and vines are pruned and tended.'); }
+      } else if (job.kind === 'pick') {
+        const b = game.buildings.find((x) => x.id === job.buildingId);
+        if (b && b.ripe) {
+          const y = calendar(game.day, game.climate).year;
+          const n = b.tendedYear === y || b.tendedYear === y - 1 ? ORCHARD.yield : ORCHARD.yield * ORCHARD.untendedShare;
+          game.resources.fruit = Math.min(CAMP_CAP.fruit, (game.resources.fruit || 0) + n);
+          b.ripe = false;
+          addLog(game, `Picked the fruit: +${n} figs and grapes, dried to keep.`);
+        }
       } else if (job.kind === 'make') {
         const t = TOOLS[job.tool];
         const holder = job.worker && !toolOf(game, job.worker) ? job.worker : null;
@@ -970,10 +1229,10 @@ function finishFieldJob(game, job) {
   } else if (job.kind === 'reap') {
     const crop = b.crop.type;
     const amount = Math.round(CROPS[crop].yield * job.ground * (b.crop.late ? 0.8 : 1));
-    const { kept, lost } = addGrain(game, crop, amount);
+    game.resources[`${crop}Sheaves`] = (game.resources[`${crop}Sheaves`] || 0) + amount;
     b.crop = { stage: 'unplowed' };
     game.stats.reaped += 1;
-    addLog(game, `Reaped and threshed: +${kept} ${crop}.` + (lost ? ` ${lost} was lost: no room to store it. Build a storehouse.` : ''));
+    addLog(game, `Reaped: ${amount} sheaves of ${crop}. Thresh and winnow them at the camp to get the grain.`);
   }
 }
 
@@ -1036,18 +1295,28 @@ function workOptions(game, map, w) {
   const waiting = game.jobs.filter((j) => !j.worker && placeOfJob(j) === place);
   for (const j of waiting) {
     const what = j.kind === 'build' ? `Build the ${BUILDINGS[j.type].name.toLowerCase()}` : j.kind === 'make' ? `Make the ${TOOLS[j.tool].name.toLowerCase()}`
-      : { plow: 'Plow', sow: `Sow ${j.crop}`, reap: 'Reap', shear: 'Shear the sheep' }[j.kind] || 'Work';
+      : { plow: 'Plow', sow: `Sow ${j.crop}`, reap: 'Reap', shear: 'Shear the sheep', mend: 'Mend the pen', tend: 'Tend the trees and vines', pick: 'Pick the fruit' }[j.kind]
+        || (j.kind === 'chore' ? CHORES[j.chore].name : 'Work');
     const toolNeed = { plow: 'digger', reap: 'sickle', shear: 'sickle' }[j.kind];
     opts.push({ work: 'resume', job: j.id, label: `${what} (${Math.floor(j.progress * 100)}% done)`, days: j.days * (1 - j.progress),
       ok: !toolNeed || has(toolNeed), why: toolNeed && !has(toolNeed) ? need(toolNeed) : null });
   }
   if (place === 'camp') {
     opts.push({ work: 'camp', label: 'Keep the camp: water, firewood, grinding, cooking, the little ones', days: 0, ok: true });
+    const r = game.resources;
     for (const [kind, c] of Object.entries(CHORES)) {
+      if (kind === 'thresh') {
+        const sheaves = (r.barleySheaves || 0) + (r.wheatSheaves || 0);
+        if (sheaves < 1) continue;
+        const room = grainCap(game) - (r.barley + r.wheat) >= 1;
+        opts.push({ work: 'chore', chore: kind, label: `${c.name} · ${Math.floor(sheaves)} sheaves waiting`, days: c.days, ok: room, why: room ? null : 'The grain store is full. Build a storehouse.' });
+        continue;
+      }
+      if (c.manual && (r[c.from] || 0) < c.uses) continue;   // leatherwork shows when there is something to work
       const [res] = Object.keys(c.gives);
-      const full = (game.resources[res] || 0) >= CAMP_CAP[res];
-      const none = (kind === 'grind' && (game.resources.barley + game.resources.wheat) - seedReserve(game) < c.uses)
-        || (kind === 'churn' && (game.resources.milk || 0) < c.uses);
+      const full = (r[res] || 0) >= CAMP_CAP[res];
+      const none = (kind === 'grind' && (r.barley + r.wheat) - seedReserve(game) < c.uses)
+        || (kind === 'churn' && (r.milk || 0) < c.uses);
       opts.push({ work: 'chore', chore: kind, label: `${c.name} ${c.icon}`, days: choreDays(game, map, kind), ok: !full && !none,
         why: full ? `The ${res} store is full (${CAMP_CAP[res]}).` : none ? (kind === 'grind' ? 'No spare grain (seed is kept back).' : `Needs ${c.uses} milk.`) : null });
     }
@@ -1055,10 +1324,7 @@ function workOptions(game, map, w) {
       const ok = canAfford(game, t.cost);
       opts.push({ work: 'make', tool: kind, label: `Make ${an(t.name.toLowerCase())} ${t.icon} · ${costText(t.cost)}`, days: t.days, ok, why: ok ? null : `Needs ${costText(t.cost)}.` });
     }
-    // with no pen yet, the flock grazes by the camp and can be kept from here
-    if (!finished(game, 'pen').length && animals(game) > 0 && !game.jobs.some((j) => j.kind === 'keep')) {
-      opts.push({ work: 'keep', label: 'Keep the flock (watch for wild animals)', days: 0, ok: has('staff'), why: has('staff') ? null : need('staff') });
-    }
+    shepherdOptions(game, 'camp', opts, has, need);
   } else if (place === 'woods') {
     const tree = nearestFeature(game, map, 'T'), brush = nearestFeature(game, map, 'U');
     opts.push({ work: 'wood', label: `Cut wood (+${GATHER.T.gives.wood})`, days: GATHER.T.days, ok: !!tree && has('axe'), why: !tree ? 'No trees left to cut.' : has('axe') ? null : need('axe') });
@@ -1085,17 +1351,37 @@ function workOptions(game, map, w) {
         const time = SHEAR_MONTHS.includes(c.monthIndex);
         opts.push({ work: 'shear', label: 'Shear the sheep', days: 1, ok: time && has('sickle'), why: !time ? 'Sheep are sheared in the Barley and Wheat harvest months.' : has('sickle') ? null : need('sickle') });
       }
-      if (!game.jobs.some((j) => j.kind === 'keep' && j.buildingId === b.id)) {
-        opts.push({ work: 'keep', label: 'Keep the flock (more milk and lambs, safe from wild animals)', days: 0, ok: has('staff'), why: has('staff') ? null : need('staff') });
+      shepherdOptions(game, place, opts, has, need);
+      if ((b.repair ?? 1) < 0.9 && !game.jobs.some((j) => j.kind === 'mend' && j.buildingId === b.id)) {
+        const ok = canAfford(game, MEND_COST);
+        opts.push({ work: 'mend', label: `Mend the walls · ${costText(MEND_COST)} (now ${Math.round((b.repair ?? 1) * 100)}%)`, days: 1, ok, why: ok ? null : `Needs ${costText(MEND_COST)}.` });
       }
+    }
+    if (b && b.done && b.type === 'orchard' && !game.jobs.some((j) => j.buildingId === b.id)) {
+      const age = (game.day - (b.planted || game.day)) / DAYS_PER_YEAR;
+      if (b.tendedYear !== c.year) opts.push({ work: 'tend', label: 'Tend the trees and vines (prune, hoe, water)', days: 1, ok: true });
+      if (b.ripe) opts.push({ work: 'pick', label: `Pick the fruit (+${b.tendedYear === c.year || b.tendedYear === c.year - 1 ? ORCHARD.yield : ORCHARD.yield * ORCHARD.untendedShare} fruit)`, days: 1, ok: true });
+      else if (age < ORCHARD.bearsAfter) opts.push({ work: 'none', label: `Young trees: fruit from year ${Math.ceil(ORCHARD.bearsAfter - age)} on`, days: 0, ok: false, why: 'Tend them once a year so they bear well.' });
     }
   }
   return opts;
 }
 
+// Keeping a herd by day, or keeping watch by night (Genesis 31:39–40; Luke 2:8).
+function shepherdOptions(game, place, opts, has, need) {
+  ensureHerds(game);
+  if (!herdCount(game.herds[place] || { sheep: 0, goats: 0 })) return;
+  if (!keptBy(game, place, 'keep')) {
+    opts.push({ work: 'keep', label: 'Keep the herd by day (more milk and lambs)', days: 0, ok: has('staff'), why: has('staff') ? null : need('staff') });
+  }
+  if (!keptBy(game, place, 'night')) {
+    opts.push({ work: 'night', label: 'Keep watch by night (safe from wild animals)', days: 0, ok: has('staff'), why: has('staff') ? null : need('staff') });
+  }
+}
+
 // What the field or pen needs, for the column heading.
 function placeNote(game, place) {
-  if (place === 'camp') return 'Make tools here';
+  if (place === 'camp') return 'Camp work, tools, threshing floor';
   if (place === 'woods') return 'Wood and brush';
   if (place === 'stones') return 'Stone for building';
   const b = game.buildings.find((k) => `b${k.id}` === place);
@@ -1103,9 +1389,14 @@ function placeNote(game, place) {
   if (!b.done) return 'Waiting to be built';
   if (b.type === 'field') return { unplowed: 'Needs plowing', plowed: 'Plowed, ready to sow', sown: `${b.crop.type} growing`, ripe: `${b.crop.type} is ripe!` }[b.crop.stage] || '';
   if (b.type === 'pen') {
-    const w = watchStatus(game);
-    const watch = w.kept ? 'kept' : w.danger ? '⚠ wild animals!' : w.warning ? `⚠ unwatched, ${w.daysLeft} days left` : 'no one keeping it';
-    return `${game.flock.sheep} sheep · ${game.flock.goats} goats · ${watch}`;
+    ensureHerds(game);
+    const h = game.herds[place] || { sheep: 0, goats: 0 };
+    const safe = { safe: 'safe', day: 'kept by day only', open: 'no one keeping it' }[safety(game, place)];
+    return `${h.sheep} sheep · ${h.goats} goats · walls ${Math.round((b.repair ?? 1) * 100)}% · ${safe}`;
+  }
+  if (b.type === 'orchard') {
+    const age = (game.day - (b.planted || game.day)) / DAYS_PER_YEAR;
+    return b.ripe ? 'Fruit is ripe!' : age < ORCHARD.bearsAfter ? `Young trees · fruit in about ${Math.ceil(ORCHARD.bearsAfter - age)} years` : 'Bears in the Summer fruit month';
   }
   return '';
 }
@@ -1113,7 +1404,7 @@ function placeNote(game, place) {
 // Where people can be sent: the camp, woods, stony ground, fields, pens and building sites.
 function placesList(game) {
   const list = ['camp', 'woods', 'stones'];
-  for (const b of game.buildings) if (!b.done || b.type === 'field' || b.type === 'pen') list.push(`b${b.id}`);
+  for (const b of game.buildings) if (!b.done || ['field', 'pen', 'orchard'].includes(b.type)) list.push(`b${b.id}`);
   return list.map((p) => ({ id: p, name: placeName(game, p), note: placeNote(game, p),
     type: PLACES[p] ? p : (game.buildings.find((k) => `b${k.id}` === p) || {}).type,
     done: PLACES[p] ? true : !!(game.buildings.find((k) => `b${k.id}` === p) || {}).done }));
@@ -1124,7 +1415,7 @@ function placesList(game) {
 function stopJob(game, id) {
   const job = jobOf(game, id);
   if (!job) return;
-  if (job.kind === 'gather' || job.kind === 'keep' || job.kind === 'camp') game.jobs = game.jobs.filter((j) => j !== job);
+  if (['gather', 'keep', 'night', 'camp'].includes(job.kind)) game.jobs = game.jobs.filter((j) => j !== job);
   else job.worker = null;
 }
 
@@ -1143,7 +1434,7 @@ function moveWorker(game, id, place) {
 
 // Hand a tool to a card (or put it back at the camp with who = null).
 // If the card already carries a tool, the two swap places.
-const toolNeeded = (job) => ({ plow: 'digger', reap: 'sickle', shear: 'sickle', keep: 'staff' }[job.kind] || (job.kind === 'gather' && job.type === 'T' ? 'axe' : null));
+const toolNeeded = (job) => ({ plow: 'digger', reap: 'sickle', shear: 'sickle', keep: 'staff', night: 'staff' }[job.kind] || (job.kind === 'gather' && job.type === 'T' ? 'axe' : null));
 function giveTool(game, toolId, who) {
   const t = game.tools.find((k) => k.id === toolId);
   if (!t) return 'That tool is not here.';
@@ -1218,9 +1509,18 @@ function startWork(game, map, id, opt) {
     game.jobs.push({ ...base, kind: 'camp', x: map.start.x, y: map.start.y, days: 1 });
     return null;
   }
-  if (opt.work === 'keep') {
+  if (opt.work === 'keep' || opt.work === 'night') {
     const at = b || map.start;
-    game.jobs.push({ ...base, kind: 'keep', x: at.x, y: at.y, days: 1, buildingId: b ? b.id : undefined });
+    game.jobs.push({ ...base, kind: opt.work, x: at.x, y: at.y, days: 1, buildingId: b ? b.id : undefined });
+    return null;
+  }
+  if (opt.work === 'mend') {
+    for (const [k, v] of Object.entries(MEND_COST)) game.resources[k] -= v;
+    game.jobs.push({ ...base, kind: 'mend', x: b.x, y: b.y, days: 1, buildingId: b.id });
+    return null;
+  }
+  if (opt.work === 'tend' || opt.work === 'pick') {
+    game.jobs.push({ ...base, kind: opt.work, x: b.x, y: b.y, days: 1, buildingId: b.id });
     return null;
   }
   return 'Unknown work.';
@@ -1287,12 +1587,14 @@ const storyApi = {
     if (years <= 0) return;
     game.day += years * story.YEAR_DAYS;
     for (const m of people(game)) m.age += years;
-    const total = animals(game), space = animalSpace(game);
-    const grown = Math.min(space, Math.max(total, total * 2));
-    if (total > 0 && grown > total) {
-      const sheep = Math.round((game.flock.sheep / total) * grown);
-      game.flock = { sheep, goats: grown - sheep };
+    ensureHerds(game);
+    for (const p of herdPlaceIds(game)) {
+      const h = game.herds[p], total = herdCount(h), grown = Math.min(placeSpace(game, p), total * 2);
+      if (total > 0 && grown > total) { const sheep = Math.round((h.sheep / total) * grown); game.herds[p] = { sheep, goats: grown - sheep }; }
+      game.graze[p] = 1;
     }
+    syncFlock(game);
+    for (const pen of finished(game, 'pen')) pen.repair = 1;
     for (const b of finished(game, 'field')) if (b.crop.stage !== 'plowed') b.crop = { stage: 'unplowed' };
     game.shearedYear = 0;
   },
@@ -1359,7 +1661,7 @@ function offer(game, map, x, y) {
     game.resources[crop] -= take;
     need -= take;
   }
-  game.flock.sheep -= 1;
+  takeAnimals(game, 'sheep', 1);
   game.stats.offerings += 1;
   addLog(game, 'Cain brought of the fruit of the ground, and Abel brought of the firstlings of his flock. (Genesis 4:3–4)');
   return null;
@@ -1391,6 +1693,9 @@ function rules() {
     watchGrace: WATCH_GRACE,
     awayDays: AWAY_DAYS,
     chores: CHORES,
+    graze: { thin: GRAZE_THIN, bare: GRAZE_BARE },
+    orchard: ORCHARD,
+    mendCost: MEND_COST,
     campCap: CAMP_CAP,
     mealDays: MEAL_DAYS,
     lossEvery: LOSS_EVERY,
@@ -1398,4 +1703,4 @@ function rules() {
 }
 
 module.exports = { newGame, migrate, advance, setSpeed, build, gather, remove, fieldWork, shear, offer, storySeen, checkStory, storyTasks, flockStatus, rules, calendar,
-  crewView, placesList, moveWorker, giveTool, startWork, stopWork };
+  crewView, placesList, moveWorker, giveTool, startWork, stopWork, herdView, moveHerd };
