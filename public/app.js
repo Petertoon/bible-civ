@@ -178,7 +178,7 @@ let selectedTile = null;
 let tickTimer = null;
 let ticking = false;
 
-const RES_ICON = { wood: '🪵', stone: '🪨', barley: '🌾', wheat: '🌾', milk: '🥛', wool: '🧶' };
+const RES_ICON = { wood: '🌳', stone: '🧱', barley: '🌾', wheat: '🌾', milk: '🥛', wool: '🧶' };
 const an = (word) => (/^[aeiou]/i.test(word) ? 'an ' : 'a ') + word;
 const costText = (cost) => Object.entries(cost).map(([k, v]) => `${RES_ICON[k] || ''}${v}`).join(' ');
 const canAfford = (cost) => Object.entries(cost).every(([k, v]) => (gameState.resources[k] || 0) >= v);
@@ -294,8 +294,8 @@ function renderHud() {
   const st = g.status || {};
   $('#hud-res').innerHTML = [
     chip(st.hungry ? 'People (hungry!)' : 'People', st.hungry ? '⚠️👪' : '👪', st.people || 0, st.hungry),
-    chip('Wood', '🪵', Math.floor(r.wood || 0)),
-    chip('Stone', '🪨', Math.floor(r.stone || 0)),
+    chip('Wood', '🌳', Math.floor(r.wood || 0)),
+    chip('Stone', '🧱', Math.floor(r.stone || 0)),
     chip('Barley', 'Barley', Math.floor(r.barley || 0)),
     chip('Wheat', 'Wheat', Math.floor(r.wheat || 0)),
     chip('Milk', '🥛', Math.floor(r.milk || 0)),
@@ -1387,7 +1387,7 @@ settingsForm.volume.addEventListener('change', () => Sound.play('built'));
 
 const PLACE_COLOR = { camp: '#7a5a3a', woods: '#2f6b34', stones: '#6b6b6b', field: '#a16207', pen: '#6b4a2b', site: '#64748b' };
 const placeColor = (p) => (p.done === false ? PLACE_COLOR.site : PLACE_COLOR[p.type] || '#64748b');
-const placeIcon = (p) => ({ camp: '🏕', woods: '🌲', stones: '🪨', field: '🌾', pen: '🐑' }[p.type] || '🏗');
+const placeIcon = (p) => ({ camp: '🏕', woods: '🌲', stones: '🧱', field: '🌾', pen: '🐑' }[p.type] || '🏗');
 let homeView = (() => { try { return localStorage.getItem('bc_view') || 'people'; } catch (e) { return 'people'; } })();
 
 function setHomeView(v) {
@@ -1439,16 +1439,25 @@ function crewCard(w, compact) {
   }
   // move and tool pickers (handy on a phone)
   if (!compact) {
-    const atCamp = toolsAtCamp();
+    const atCamp = toolGroups();
     h += `<div class="pickers">
       <label>📍 Move to <select data-move="${w.id}">${g.places.map((p) => `<option value="${p.id}" ${p.id === w.place ? 'selected' : ''}>${placeIcon(p)} ${esc(p.name)}</option>`).join('')}</select></label>
-      ${atCamp.length ? `<label>🔗 Take <select data-take="${w.id}"><option value="">—</option>${atCamp.map((t) => `<option value="${t.id}">${toolInfo(t.kind).icon} ${esc(toolInfo(t.kind).name)}</option>`).join('')}</select></label>` : ''}
+      ${atCamp.length ? `<label>🔗 Take <select data-take="${w.id}"><option value="">—</option>${atCamp.map((t) => `<option value="${t.id}">${toolInfo(t.kind).icon} ${esc(toolInfo(t.kind).name)}${t.count > 1 ? ` (${t.count})` : ''}</option>`).join('')}</select></label>` : ''}
     </div>`;
   }
   return h + '</div>';
 }
 
 const toolsAtCamp = () => (gameState.tools || []).filter((t) => !t.holder);
+// Tools at the camp grouped by kind: one card each, with how many there are.
+function toolGroups() {
+  const groups = [];
+  for (const t of toolsAtCamp()) {
+    const g = groups.find((x) => x.kind === t.kind);
+    if (g) g.count++; else groups.push({ kind: t.kind, id: t.id, count: 1 });
+  }
+  return groups;
+}
 
 function renderCrew() {
   const g = gameState;
@@ -1457,9 +1466,9 @@ function renderCrew() {
   $('#crew-counts').innerHTML = `<span>👷 ${able.length - idle.length} of ${able.length} working</span>` +
     (idle.length ? `<span class="cnt-orange">💤 Idle: ${idle.map((w) => esc(w.name)).join(', ')}</span>` : '<span class="cnt-ok">✓ Everyone is busy</span>');
   badge('#idle-badge', idle.length);
-  const tools = toolsAtCamp();
+  const tools = toolGroups();
   $('#tool-tray').innerHTML = `<span class="tray-label">🧰 Tools at the camp</span>` + (tools.length
-    ? tools.map((t) => `<div class="tc toolc" draggable="true" data-tool="${t.id}" style="--c:#8a6a3a" title="Drag onto a person"><div class="t">${toolInfo(t.kind).icon} ${esc(toolInfo(t.kind).name)}</div><div class="d">For ${esc(toolInfo(t.kind).use)}</div></div>`).join('')
+    ? tools.map((t) => `<div class="tc toolc" draggable="true" data-tool="${t.id}" style="--c:#8a6a3a" title="Drag onto a person to hand over one"><div class="t">${toolInfo(t.kind).icon} ${esc(toolInfo(t.kind).name)}<span class="tool-count" aria-label="${t.count} at the camp">${t.count}</span></div><div class="d">For ${esc(toolInfo(t.kind).use)}</div></div>`).join('')
     : '<span class="muted">None. Every tool is being carried. Make more at the camp.</span>');
   const board = $('#crew-board'), keep = board.scrollLeft;
   board.innerHTML = g.places.map((p) => {
