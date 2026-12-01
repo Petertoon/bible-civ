@@ -178,7 +178,7 @@ let selectedTile = null;
 let tickTimer = null;
 let ticking = false;
 
-const RES_ICON = { wood: '🌳', stone: '🧱', barley: '🌾', wheat: '🌾', milk: '🥛', wool: '🧶' };
+const RES_ICON = { wood: '🌳', stone: '🧱', barley: '🌾', wheat: '🌾', milk: '🥛', wool: '🧶', water: '💧', firewood: '🔥', flour: '🍞', curds: '🧀' };
 const an = (word) => (/^[aeiou]/i.test(word) ? 'an ' : 'a ') + word;
 const costText = (cost) => Object.entries(cost).map(([k, v]) => `${RES_ICON[k] || ''}${v}`).join(' ');
 const canAfford = (cost) => Object.entries(cost).every(([k, v]) => (gameState.resources[k] || 0) >= v);
@@ -297,6 +297,10 @@ function renderHud() {
     chip(st.hungry ? 'People (hungry!)' : 'People', st.hungry ? '⚠️👪' : '👪', st.people || 0, st.hungry),
     chip('Wood', '🌳', Math.floor(r.wood || 0)),
     chip('Stone', '🧱', Math.floor(r.stone || 0)),
+    chip('Water (jars)', '💧', Math.floor(r.water || 0)),
+    chip('Firewood', '🔥', Math.floor(r.firewood || 0)),
+    chip('Flour', '🍞', Math.floor(r.flour || 0)),
+    chip('Curds and butter', '🧀', Math.floor(r.curds || 0)),
     chip('Barley', 'Barley', Math.floor(r.barley || 0)),
     chip('Wheat', 'Wheat', Math.floor(r.wheat || 0)),
     chip('Milk', '🥛', Math.floor(r.milk || 0)),
@@ -320,7 +324,12 @@ function jobName(j) {
   if (j.kind === 'build') return `Building ${an(rules.buildings[j.type].name.toLowerCase())}`;
   if (j.kind === 'make') return `Making ${an(rules.tools[j.tool].name.toLowerCase())}`;
   if (j.kind === 'keep') return 'Keeping the flock';
-  if (j.kind === 'camp') return 'Keeping the camp (cooking, the little ones)';
+  if (j.kind === 'camp') {
+    const now = gameState && gameState.status && gameState.status.campChore;
+    const doing = { water: 'fetching water', firewood: 'gathering firewood', grind: 'grinding grain', churn: 'making curds and butter', cook: 'cooking' }[now];
+    return `Keeping the camp${doing ? ` · now ${doing}` : ' · watching the little ones'}`;
+  }
+  if (j.kind === 'chore') return (rules.chores[j.chore] || { name: 'A camp chore' }).name;
   return rules.gather[j.type].action;
 }
 
@@ -1547,7 +1556,7 @@ function crewClick(e) {
   if (start) {
     const who = start.closest('[data-who]').dataset.who;
     const w = gameState.crew.find((x) => x.id === who), o = w && w.options[Number(start.dataset.start)];
-    if (o) act('/api/game/start', { who, work: o.work, crop: o.crop, tool: o.tool, job: o.job });
+    if (o) act('/api/game/start', { who, work: o.work, crop: o.crop, tool: o.tool, job: o.job, chore: o.chore });
     return true;
   }
   const stop = e.target.closest('[data-stop]');
