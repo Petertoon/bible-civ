@@ -180,6 +180,37 @@ const STAGES = [
   },
 ];
 
+// Skills from Cain's family line (Genesis 4:20–22). Genesis gives no years for them; they
+// unlock as your settlement grows (see game.js checkSkills), each with its own card.
+const SKILLS = [
+  {
+    id: 'jabal', title: 'Tents and cattle', refs: 'Genesis 4:20',
+    how: 'Grow the flock to 12 animals',
+    text: [
+      '“And Adah bare Jabal: he was the father of such as dwell in tents, and of such as have cattle.” (Genesis 4:20)',
+      'Jabal was born in Cain’s family line, generations after Adam, and Genesis gives no year. The game brings his skills to your family now so you can use them.',
+      'Two cattle have joined your herd at the camp. Cattle give milk, and a yoke of two oxen plows twice as fast. Goat-hair tents are now a home for a new family: build one from wool, leather and wood.',
+    ],
+  },
+  {
+    id: 'jubal', title: 'The harp and the pipe', refs: 'Genesis 4:21',
+    how: 'A year after tents and cattle, with two households',
+    text: [
+      '“And his brother’s name was Jubal: he was the father of all such as handle the harp and organ.” (Genesis 4:21) The “organ” here is a pipe or flute.',
+      'Make a harp and a pipe at the camp. Music lifts everyone’s spirits: each kind of instrument makes all work go a little faster.',
+    ],
+  },
+  {
+    id: 'tubalcain', title: 'Bronze and iron', refs: 'Genesis 4:22; 1 Enoch 8:1',
+    how: 'A year after the harp and pipe, with a storehouse',
+    text: [
+      '“And Zillah, she also bare Tubal-cain, an instructer of every artificer in brass and iron.” (Genesis 4:22) The KJV’s “brass” means bronze.',
+      'The First Book of Enoch, in the Ethiopian Bible, tells it another way: a fallen angel, Azazel, “made known to them the metals of the earth and the art of working them,” along with weapons (1 Enoch 8:1). The game uses metal only for tools.',
+      'Build a forge, dig copper ore at the stony ground, smelt it into bronze with firewood, and make bronze tools. They work half again as fast as stone and wood.',
+    ],
+  },
+];
+
 const byId = Object.fromEntries(STAGES.map((s, i) => [s.id, { ...s, index: i }]));
 
 // What the page needs: titles, text and task labels (no rule code).
@@ -191,4 +222,4 @@ function publicStages() {
   }));
 }
 
-module.exports = { STAGES, byId, publicStages, YEAR_DAYS };
+module.exports = { STAGES, byId, publicStages, YEAR_DAYS, SKILLS };
