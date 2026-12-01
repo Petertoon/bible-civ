@@ -22,7 +22,7 @@ const game = require('./game');
 const learning = require('./learning');
 const story = require('./story');
 
-const VERSION = '0.14.0';
+const VERSION = '0.15.0';
 const PORT = process.env.PORT || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
@@ -554,7 +554,7 @@ app.post('/api/game/move', requireLogin, gameRoute((d, b) => game.moveWorker(d.g
 app.post('/api/game/tool', requireLogin, gameRoute((d, b) => game.giveTool(d.game, num(b.tool), b.who ? who(b.who) : null)));
 app.post('/api/game/start', requireLogin, gameRoute((d, b) => game.startWork(d.game, d.map, who(b.who), {
   work: String(b.work || ''), crop: b.crop ? String(b.crop) : undefined, tool: b.tool ? String(b.tool) : undefined, job: b.job ? num(b.job) : undefined,
-  chore: b.chore ? String(b.chore) : undefined,
+  chore: b.chore ? String(b.chore) : undefined, craft: b.craft ? String(b.craft) : undefined,
 })));
 app.post('/api/game/herd', requireLogin, gameRoute((d, b) => game.moveHerd(d.game, String(b.kind || ''), num(b.n) || 0, String(b.from || ''), String(b.to || ''))));
 app.post('/api/game/stop', requireLogin, gameRoute((d, b) => game.stopWork(d.game, who(b.who))));
