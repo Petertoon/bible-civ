@@ -1,8 +1,16 @@
-[README (36).md](https://github.com/user-attachments/files/35696919/README.36.md)
+[README (37).md](https://github.com/user-attachments/files/35697229/README.37.md)
 # Biblical Civilization (bible-civ)
 
 Learn Bible history and world history by building a community through the ages.
 Phase 1: **Genesis: The First Settlement**.
+
+## Version 0.10.3 — Icons that show on every computer
+
+- Wood is now 🌳 and stone 🧱 (and the Stony ground column 🧱). The old 🪵 and 🪨 are newer emoji that Windows 10 shows as empty boxes.
+
+## Version 0.10.2 — Tool counts
+
+- 🧰 Tools at the camp shows one card for each kind of tool with a number for how many are there (for example 🪓 Stone axe **2**), instead of a separate card for every tool. Dragging the card hands over one; the number goes down. The 🔗 Take list on people's cards shows the counts too.
 
 ## Version 0.10.1 — Back to camp when the work is done
 
