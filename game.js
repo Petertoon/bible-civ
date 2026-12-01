@@ -104,7 +104,7 @@ const TOOLS = {
 const PLACES = {
   camp: { name: 'Camp', icon: '🏕' },
   woods: { name: 'Woods', icon: '🌲' },
-  stones: { name: 'Stony ground', icon: '🪨' },
+  stones: { name: 'Stony ground', icon: '🧱' },
 };
 const WORK_AGE = 8;   // children help from 8 (at half pace); grown at GROWN_AGE
 
