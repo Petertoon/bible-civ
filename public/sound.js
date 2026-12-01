@@ -120,6 +120,14 @@ const Sound = (() => {
     wrong() { tone(NOTE(55), { dur: 0.35, vol: 0.15, type: 'triangle' }); tone(NOTE(52), { at: 0.2, dur: 0.5, vol: 0.15, type: 'triangle' }); },
     tap() { tone(NOTE(84), { dur: 0.08, vol: 0.06 }); },
     error() { tone(150, { dur: 0.25, vol: 0.2, type: 'triangle', to: 100 }); },
+    wolf() { // a distant howl
+      const c = ready(); if (!c) return;
+      const t = c.currentTime, o = c.createOscillator(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(380, t); o.frequency.linearRampToValueAtTime(620, t + 0.5); o.frequency.linearRampToValueAtTime(560, t + 1.4); o.frequency.linearRampToValueAtTime(420, t + 1.9);
+      lfo.frequency.value = 5; lg.gain.value = 8; lfo.connect(lg).connect(o.frequency);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.3); g.gain.setValueAtTime(0.12, t + 1.4); g.gain.exponentialRampToValueAtTime(0.0001, t + 2);
+      o.connect(g).connect(master); o.start(t); lfo.start(t); o.stop(t + 2.1); lfo.stop(t + 2.1);
+    },
     friend() { [76, 81].forEach((n, i) => tone(NOTE(n), { at: i * 0.15, dur: 0.8, vol: 0.14 })); },
   };
 
