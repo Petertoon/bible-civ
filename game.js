@@ -106,7 +106,28 @@ const PLACES = {
   woods: { name: 'Woods', icon: '🌲' },
   stones: { name: 'Stony ground', icon: '🧱' },
 };
-const WORK_AGE = 8;   // children help from 8 (at half pace); grown at GROWN_AGE
+const WORK_AGE = 8;
+
+// Meals and the camp. Food has to be made ready (grain ground and baked, milk made
+// into curds) by someone keeping the camp. People working away from the camp walk
+// back for a meal every few days. In the family's way of life, the women and girls
+// keep the camp (cooking and watching the little ones) and the men and boys go out
+// to the fields and flocks; the player can still send anyone anywhere.
+const COOK_RATE = 1.5;    // food made ready per day by one person keeping the camp (about 10 people's food)
+const MEAL_DAYS = 5;      // the camp keeps up to this many days of ready food
+const AWAY_DAYS = 3;      // days away from the camp before walking back for a meal
+const MEAL_BREAK = 0.5;   // days a meal trip takes (walking back, eating, walking out)
+const MEAL_PORTION = 0.1; // ready food one person eats on a meal trip
+const SELF_COOK = 0.3;    // with no one keeping the camp, someone waiting cooks for themselves, slowly
+const UNPREPARED_PACE = 0.75; // eating raw, unprepared food slows work
+
+// Wild animals and an unwatched flock (a game rule).
+// After WATCH_GRACE days with no one keeping the flock, wild animals take one
+// animal every few days: slower if there is a pen, faster if not.
+// At least one sheep and one goat are always left, so the flock can grow back.
+const WATCH_GRACE = 15;          // days (three months) before the danger starts
+const LOSS_EVERY = { pen: 6, open: 3 };
+const WATCH_WARN = 5;            // warn this many days before the danger starts   // children help from 8 (at half pace); grown at GROWN_AGE
 
 // ---------- crops ----------
 // Sow in the Sowing or Late sowing months; the crop ripens in its harvest month.
@@ -185,9 +206,10 @@ function newGame() {
     shearedYear: 0,
     buildings: [],  // { id, type, x, y, done }
     jobs: [],       // { id, kind, x, y, days, progress, worker: 'p1' | 'h2' | null, buildingId? }
+    meals: 1,       // food made ready to eat (cooked), in food units
     tools: [        // { id, kind, holder: worker id or null (at the camp) }
       { id: 1, kind: 'axe', holder: 'p1' },
-      { id: 2, kind: 'digger', holder: 'p2' },
+      { id: 2, kind: 'digger', holder: null },
       { id: 3, kind: 'sickle', holder: null },
     ],
     nextId: 4,
@@ -285,7 +307,8 @@ function crew(game) {
     if (h.biblical) {
       for (const m of h.members) list.push({ id: `p${m.id}`, kind: 'person', name: m.name, obj: m, rate: workRate(m) });
     } else {
-      const rate = h.members.reduce((n, m) => n + workRate(m), 0);
+      // the household card is its men and boys; the women and girls keep their camp
+      const rate = h.members.filter((m) => m.sex !== 'f').reduce((n, m) => n + workRate(m), 0);
       list.push({ id: `h${h.id}`, kind: 'team', name: h.name, obj: h, rate });
     }
   }
@@ -299,7 +322,7 @@ const worker = (game, id) => crew(game).find((w) => w.id === id);
 const jobOf = (game, id) => game.jobs.find((j) => j.worker === id);
 const toolOf = (game, id) => game.tools.find((t) => t.holder === id);
 const placeOfJob = (job) => (job.kind === 'gather' ? (job.type === 'R' ? 'stones' : 'woods')
-  : job.kind === 'make' ? 'camp' : job.buildingId ? `b${job.buildingId}` : 'camp');
+  : job.kind === 'make' || job.kind === 'camp' ? 'camp' : job.buildingId ? `b${job.buildingId}` : 'camp');
 
 function placeName(game, place) {
   if (PLACES[place]) return PLACES[place].name;
@@ -406,7 +429,55 @@ function flockStatus(game, map) {
     seedReserve: seedReserve(game),
     freeShelters: Math.max(0, finished(game, 'shelter').length - game.households.filter((h) => h.home !== 'camp').length),
     hungry: !!game.hungry,
+    watch: watchStatus(game),
+    meals: Math.floor(game.meals || 0),
+    mealDays: dailyNeed(game) ? Math.floor((game.meals || 0) / dailyNeed(game)) : 0,
+    mealCap: MEAL_DAYS,
+    cooks: cookRate(game),
+    unprepared: !!game.unprepared,
+    littleOnes: people(game).filter((m) => !m.created && m.age < WORK_AGE).length,
+    littleOnesAlone: people(game).some((m) => !m.created && m.age < WORK_AGE && game.households.find((h) => h.members.includes(m)).biblical)
+      && !game.jobs.some((j) => j.kind === 'camp' && j.worker),
   };
+}
+
+// Is someone keeping the flock, and how long has it been left alone?
+function watchStatus(game) {
+  const kept = game.jobs.some((j) => j.kind === 'keep' && j.worker);
+  const alone = kept ? 0 : Math.floor(game.unwatched || 0);
+  const left = Math.max(0, WATCH_GRACE - (game.unwatched || 0));
+  return {
+    kept, alone, daysLeft: Math.ceil(left),
+    danger: !kept && left <= 0,
+    warning: !kept && left > 0 && left <= WATCH_WARN,
+    lost: game.flockLost || 0,
+    every: finished(game, 'pen').length ? LOSS_EVERY.pen : LOSS_EVERY.open,
+  };
+}
+
+function wildAnimals(game, step) {
+  const kept = game.jobs.some((j) => j.kind === 'keep' && j.worker);
+  if (kept || animals(game) === 0) { game.unwatched = 0; game.predator = 0; game.flockWarned = false; return; }
+  game.unwatched = (game.unwatched || 0) + step;
+  if (!game.flockWarned && game.unwatched >= WATCH_GRACE - WATCH_WARN) {
+    game.flockWarned = true;
+    addLog(game, `No one is keeping the flock. Wild animals are near. Send someone with a shepherd’s staff to the pen.`);
+  }
+  if (game.unwatched < WATCH_GRACE) return;
+  game.predator = (game.predator || 0) + step;
+  const every = finished(game, 'pen').length ? LOSS_EVERY.pen : LOSS_EVERY.open;
+  while (game.predator >= every) {
+    game.predator -= every;
+    // take from the bigger group, but always leave one sheep and one goat
+    const kind = game.flock.sheep >= game.flock.goats ? 'sheep' : 'goats';
+    const other = kind === 'sheep' ? 'goats' : 'sheep';
+    const pick = game.flock[kind] > 1 ? kind : game.flock[other] > 1 ? other : null;
+    if (!pick) return;
+    game.flock[pick] -= 1;
+    game.flockLost = (game.flockLost || 0) + 1;
+    game.flockLossNews = (game.flockLossNews || 0) + 1;   // for the page's sound
+    addLog(game, `A wild animal took one of your ${pick === 'sheep' ? 'sheep' : 'goats'} in the night. Keep the flock!`);
+  }
 }
 
 function addGrain(game, crop, amount) {
@@ -422,13 +493,14 @@ const seedReserve = (game) => 2 * finished(game, 'field').length; // grain kept 
 
 // Everyone eats a little every step: milk first (it spoils), then barley, then wheat.
 // Seed grain is only eaten when there is nothing else.
-function feed(game, step) {
-  let need = people(game).reduce((n, m) => n + (isGrown(m) ? EAT.adult : EAT.child), 0) * step;
+// Take raw food (milk first, then barley, then wheat, keeping seed back while we can).
+// Returns how much could not be found.
+function takeRaw(game, need) {
   const r = game.resources;
   const fromMilk = Math.min(need, (r.milk || 0) * MILK_FOOD);
   r.milk -= fromMilk / MILK_FOOD;
   need -= fromMilk;
-  let reserve = seedReserve(game);
+  const reserve = seedReserve(game);
   for (const pass of ['spare', 'seed']) {
     for (const crop of ['barley', 'wheat']) {
       if (need <= 0) break;
@@ -442,10 +514,51 @@ function feed(game, step) {
       need -= eat;
     }
   }
-  const hungry = need > 0.0001;
+  return Math.max(0, need);
+}
+
+const dailyNeed = (game) => people(game).reduce((n, m) => n + (isGrown(m) ? EAT.adult : EAT.child), 0);
+
+// Whoever keeps the camp makes food ready: Adam's family by the card on "Keep the camp",
+// other households by their own women and girls.
+function cookRate(game) {
+  let rate = 0;
+  for (const j of game.jobs) {
+    if (j.kind !== 'camp' || !j.worker) continue;
+    const w = worker(game, j.worker);
+    if (w) rate += w.rate;
+  }
+  for (const h of game.households) {
+    if (!h.biblical) rate += h.members.filter((m) => m.sex === 'f').reduce((n, m) => n + workRate(m), 0);
+  }
+  if (rate === 0) {
+    // nobody keeps the camp: whoever is waiting there for a meal has to cook it themselves
+    for (const w of crew(game)) if (w.obj.waitingMeal) rate += w.rate * SELF_COOK;
+  }
+  return rate;
+}
+
+function cook(game, step) {
+  const cap = MEAL_DAYS * dailyNeed(game);
+  const want = Math.min(cookRate(game) * COOK_RATE * step, Math.max(0, cap - (game.meals || 0)));
+  if (want <= 0) return;
+  const short = takeRaw(game, want);
+  game.meals = (game.meals || 0) + (want - short);
+}
+
+function feed(game, step) {
+  let need = dailyNeed(game) * step;
+  const fromMeals = Math.min(need, game.meals || 0);
+  game.meals = (game.meals || 0) - fromMeals;
+  need -= fromMeals;
+  const unprepared = need > 0.0001;
+  const short = unprepared ? takeRaw(game, need) : 0;
+  const hungry = short > 0.0001;
   if (hungry && !game.hungry) addLog(game, 'Your people are hungry! Work goes slowly. Milk the goats, reap grain, and build up your stores.');
   if (!hungry && game.hungry) addLog(game, 'Your people have enough to eat again.');
+  if (unprepared && !hungry && !game.unprepared) addLog(game, 'No food is ready, so people eat raw grain and milk as they work. Have someone keep the camp and cook.');
   game.hungry = hungry;
+  game.unprepared = unprepared && !hungry;
 }
 
 function freeShelter(game) {
@@ -567,20 +680,60 @@ function advance(game, map, now = Date.now()) {
     const after = calendar(game.day, game.climate);
     if (after.monthIndex !== before.monthIndex) newMonth(game, map, after);
     game.resources.milk = Math.min(MILK_CAP, (game.resources.milk || 0) + milkRate * step);
+    cook(game, step);
     feed(game, step);
+    wildAnimals(game, step);
     game.workers = adults(game);
     if (game.climate === 'rain' && after.season !== before.season) {
       addLog(game, after.season === 'rainy' ? 'The early rains have come.' : 'The rains have ended. The dry season begins.');
     }
 
     // Each job moves on only with someone working it (one job per card).
-    const pace = game.hungry ? 0.5 : 1; // hungry people work slowly
+    // hungry people work slowly; eating raw, unprepared food slows them a little
+    const pace = game.hungry ? 0.5 : game.unprepared ? UNPREPARED_PACE : 1;
     const team = crew(game);
+    // In the family's way, a woman or girl idle at the camp keeps it (unless the player stopped her).
+    for (const w of team) {
+      if (w.kind === 'person' && w.obj.sex === 'f' && w.rate > 0 && w.obj.place === 'camp' && w.obj.autoCamp !== false && !jobOf(game, w.id)) {
+        game.jobs.push({ id: game.nextId++, kind: 'camp', x: map.start.x, y: map.start.y, days: 1, progress: 0, worker: w.id });
+      }
+    }
+    // Working away from the camp: every few days, walk back for a meal.
+    for (const w of team) {
+      const o = w.obj, j = jobOf(game, w.id);
+      if (o.eating > 0) {
+        o.eating = Math.max(0, o.eating - step);
+        if (!o.eating) {
+          // No going back out without a meal. If none is ready, wait at the camp until it is.
+          const portion = MEAL_PORTION * Math.max(1, w.rate);
+          const r = game.resources;
+          const rawLeft = (r.milk || 0) * MILK_FOOD + (r.barley || 0) + (r.wheat || 0);
+          if ((game.meals || 0) >= portion) {
+            game.meals -= portion;
+            o.away = 0; o.waitingMeal = false; o.waited = 0;
+          } else if (rawLeft < 0.05 && (o.waited || 0) >= 1) {
+            // nothing at all to cook: after a day they go back and gather what they can find
+            o.away = 0; o.waitingMeal = false; o.waited = 0;
+            addLog(game, `${w.name} found nothing to eat at the camp and went back out hungry.`);
+          } else {
+            if (!o.waitingMeal) addLog(game, `${w.name} is waiting at the camp: no food is ready.`);
+            o.waitingMeal = true;
+            o.waited = (o.waited || 0) + 0.25;
+            o.eating = 0.25; // check again in a quarter day
+          }
+        }
+        continue;
+      }
+      if (!j || o.place === 'camp') { o.away = 0; continue; }
+      o.away = (o.away || 0) + step;
+      if (o.away >= AWAY_DAYS) o.eating = MEAL_BREAK;
+    }
     const done = [];
     for (const job of game.jobs) {
-      if (!job.worker || job.kind === 'keep') continue;
+      if (!job.worker || job.kind === 'keep' || job.kind === 'camp') continue;
       const w = team.find((x) => x.id === job.worker);
       if (!w || w.rate <= 0) { job.worker = null; continue; }
+      if (w.obj.eating > 0) continue; // gone back to the camp to eat
       job.progress = Math.min(1, job.progress + (step * pace * Math.min(w.rate, 3)) / job.days);
       if (job.progress >= 1) done.push(job);
     }
@@ -788,9 +941,14 @@ function workOptions(game, map, w) {
       ok: !toolNeed || has(toolNeed), why: toolNeed && !has(toolNeed) ? need(toolNeed) : null });
   }
   if (place === 'camp') {
+    opts.push({ work: 'camp', label: 'Keep the camp: cook, grind grain, watch the little ones', days: 0, ok: true });
     for (const [kind, t] of Object.entries(TOOLS)) {
       const ok = canAfford(game, t.cost);
       opts.push({ work: 'make', tool: kind, label: `Make ${an(t.name.toLowerCase())} ${t.icon} · ${costText(t.cost)}`, days: t.days, ok, why: ok ? null : `Needs ${costText(t.cost)}.` });
+    }
+    // with no pen yet, the flock grazes by the camp and can be kept from here
+    if (!finished(game, 'pen').length && animals(game) > 0 && !game.jobs.some((j) => j.kind === 'keep')) {
+      opts.push({ work: 'keep', label: 'Keep the flock (watch for wild animals)', days: 0, ok: has('staff'), why: has('staff') ? null : need('staff') });
     }
   } else if (place === 'woods') {
     const tree = nearestFeature(game, map, 'T'), brush = nearestFeature(game, map, 'U');
@@ -819,7 +977,7 @@ function workOptions(game, map, w) {
         opts.push({ work: 'shear', label: 'Shear the sheep', days: 1, ok: time && has('sickle'), why: !time ? 'Sheep are sheared in the Barley and Wheat harvest months.' : has('sickle') ? null : need('sickle') });
       }
       if (!game.jobs.some((j) => j.kind === 'keep' && j.buildingId === b.id)) {
-        opts.push({ work: 'keep', label: 'Keep the flock (more milk and lambs)', days: 0, ok: has('staff'), why: has('staff') ? null : need('staff') });
+        opts.push({ work: 'keep', label: 'Keep the flock (more milk and lambs, safe from wild animals)', days: 0, ok: has('staff'), why: has('staff') ? null : need('staff') });
       }
     }
   }
@@ -835,7 +993,11 @@ function placeNote(game, place) {
   if (!b) return '';
   if (!b.done) return 'Waiting to be built';
   if (b.type === 'field') return { unplowed: 'Needs plowing', plowed: 'Plowed, ready to sow', sown: `${b.crop.type} growing`, ripe: `${b.crop.type} is ripe!` }[b.crop.stage] || '';
-  if (b.type === 'pen') return `${game.flock.sheep} sheep · ${game.flock.goats} goats`;
+  if (b.type === 'pen') {
+    const w = watchStatus(game);
+    const watch = w.kept ? 'kept' : w.danger ? '⚠ wild animals!' : w.warning ? `⚠ unwatched, ${w.daysLeft} days left` : 'no one keeping it';
+    return `${game.flock.sheep} sheep · ${game.flock.goats} goats · ${watch}`;
+  }
   return '';
 }
 
@@ -853,7 +1015,7 @@ function placesList(game) {
 function stopJob(game, id) {
   const job = jobOf(game, id);
   if (!job) return;
-  if (job.kind === 'gather' || job.kind === 'keep') game.jobs = game.jobs.filter((j) => j !== job);
+  if (job.kind === 'gather' || job.kind === 'keep' || job.kind === 'camp') game.jobs = game.jobs.filter((j) => j !== job);
   else job.worker = null;
 }
 
@@ -865,6 +1027,8 @@ function moveWorker(game, id, place) {
   if (w.obj.place === place) return null;
   stopJob(game, id);
   w.obj.place = place;
+  // (moving someone does not skip a meal they are waiting for)
+  if (place === 'camp') w.obj.autoCamp = true;
   return null;
 }
 
@@ -935,13 +1099,23 @@ function startWork(game, map, id, opt) {
     return null;
   }
   if (opt.work === 'shear') { game.jobs.push({ ...base, kind: 'shear', x: b.x, y: b.y, days: 1, buildingId: b.id }); return null; }
-  if (opt.work === 'keep') { game.jobs.push({ ...base, kind: 'keep', x: b.x, y: b.y, days: 1, buildingId: b.id }); return null; }
+  if (opt.work === 'camp') {
+    w.obj.autoCamp = true;
+    game.jobs.push({ ...base, kind: 'camp', x: map.start.x, y: map.start.y, days: 1 });
+    return null;
+  }
+  if (opt.work === 'keep') {
+    const at = b || map.start;
+    game.jobs.push({ ...base, kind: 'keep', x: at.x, y: at.y, days: 1, buildingId: b ? b.id : undefined });
+    return null;
+  }
   return 'Unknown work.';
 }
 
 function stopWork(game, id) {
   const job = jobOf(game, id);
   if (!job) return 'Nothing to stop.';
+  if (job.kind === 'camp') { const w = worker(game, id); if (w) w.obj.autoCamp = false; }
   stopJob(game, id);
   return null;
 }
@@ -957,6 +1131,9 @@ function crewView(game, map) {
       label: m ? m.label : 'reconstruction', role: m ? m.role : undefined,
       members: w.kind === 'team' ? w.obj.members.map((x) => ({ name: x.name, age: x.age })) : undefined,
       place: w.obj.place, placeName: placeName(game, w.obj.place),
+      eating: (w.obj.eating || 0) > 0, away: Math.floor(w.obj.away || 0),
+      waitingMeal: !!w.obj.waitingMeal,
+      women: w.kind === 'team' ? w.obj.members.filter((x) => x.sex === 'f').length : undefined,
       tool: tool ? { id: tool.id, kind: tool.kind } : null,
       job: job ? { id: job.id, kind: job.kind, progress: job.progress, crop: job.crop, tool: job.tool, type: job.type } : null,
       options: workOptions(game, map, w),
@@ -1097,6 +1274,10 @@ function rules() {
     marryMonth: MARRY_MONTH,
     tools: TOOLS,
     workAge: WORK_AGE,
+    watchGrace: WATCH_GRACE,
+    awayDays: AWAY_DAYS,
+    mealDays: MEAL_DAYS,
+    lossEvery: LOSS_EVERY,
   };
 }
 
