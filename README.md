@@ -1,8 +1,20 @@
-[README (39).md](https://github.com/user-attachments/files/35703314/README.39.md)
+[README (40).md](https://github.com/user-attachments/files/35706811/README.40.md)
 # Biblical Civilization (bible-civ)
 
 Learn Bible history and world history by building a community through the ages.
 Phase 1: **Genesis: The First Settlement**.
+
+## Version 0.14.0 — Stage B: fields and flock
+
+- **🐑 Flock board** (a third view next to 👪 People and 🗺 Map): a column for each place the herds can be, the camp and each pen. Sheep and goats are cards: drag one to another place to move them all, or use **Move** on the card to move some. A place holds 6 (the camp) or 10 (a pen).
+- **Grazing by place.** Each place has its own grazing (good, thin, bare). Herds eat it down and it grows back, faster in the rainy months, so move herds around. Thin grazing gives less milk and half the lambs; bare gives little milk and no lambs. Lambs also need water near that place.
+- **Wild animals, herd by herd.** A herd is safe with someone **keeping watch by night** (new job, needs a shepherd’s staff), or **kept by day** inside a pen whose walls are sound. Kept by day at the camp or in a worn pen: one animal can still be taken every 12 days. With no one keeping it: as before (15 days, then one every 6 days in a sound pen, every 3 otherwise). One sheep and one goat are always left.
+- **Mending the pen.** Pen walls wear out over about a year and a half (shown as walls %). Below 50% wild animals get in; below 20% the pen holds half as many. **Mend the walls** at the pen: 1 day, 2 wood and 1 stone.
+- **Threshing and winnowing.** Reaping now gives **sheaves**; **Thresh and winnow** at the camp (1 day) turns up to 10 sheaves into grain. The People board shows sheaves waiting.
+- **Fruit trees and vines** (new building, 4 wood): fig trees and vines bear from their third year, in the Summer fruit month. **Tend** them once a year (otherwise half the fruit) and **pick** the fruit. Dried figs and raisins are eaten without cooking.
+- **Skins and leather.** About one animal in 8 dies of old age each year (herds of 6 or more); its skin is kept. **Work skins into leather** (2 skins, 1 day) and **sew a waterskin** (1 leather): each waterskin brings one more jar on every water trip (up to 4).
+- **Library, Daily life:** Threshing and winnowing; Pens and the night watch (with Jubilees 3:16); Fruit trees and vines (with Jubilees 7:1); Skins and leather (with Jubilees 3:26).
+- Saved games: the flock is spread over the pens first, the rest at the camp; pens start with sound walls.
 
 ## Version 0.13.0 — Camp chores (Stage A1): water, firewood, flour, curds
 
