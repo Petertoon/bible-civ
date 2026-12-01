@@ -113,6 +113,7 @@
         <nav class="viewbar" aria-label="Settlement views">
           <div class="views" id="home-views">
             <button type="button" data-hv="people">👪 People<span class="badge hidden" id="idle-badge"></span></button>
+            <button type="button" data-hv="flock">🐑 Flock<span class="badge hidden" id="flock-badge"></span></button>
             <button type="button" data-hv="map">🗺 Map</button>
           </div>
         </nav>
@@ -124,6 +125,13 @@
         <div class="tool-tray" id="tool-tray"></div>
         <div class="board" id="crew-board"></div>
         <p class="muted board-help">Drag a person to a place (on a phone: press and hold, then drag), or use <b>Move to</b> on their card. Drag a tool onto a person to hand it over. Then pick their work on the card.</p>
+      </div>
+
+      <!-- 🐑 Flock: a column for each place the herds can be (the camp and each pen) -->
+      <div class="card people-card hidden" id="flock-view">
+        <div class="counts" id="flock-counts"></div>
+        <div class="board" id="flock-board"></div>
+        <p class="muted board-help">Drag a herd card to another place (on a phone: press and hold, then drag), or use <b>Move</b> on the card to move some of them. Each place has its own grazing: move the herds before it is eaten bare. A herd is safe from wild animals with someone keeping watch by night, or kept by day inside a pen whose walls are sound.</p>
       </div>
 
       <div class="card map-card" id="map-view">
