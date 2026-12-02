@@ -132,9 +132,50 @@ const ENTRIES = [
     deeper: 'Genesis does not say exactly why. Hebrews 11:4 says Abel offered “by faith,” and 1 John 3:12 says Cain’s “own works were evil.” Some readers point to Abel bringing the firstlings and the fat — the best of his flock. Christians and Jews have discussed this question for centuries.',
   },
   {
-    id: 'timeline-adam', cat: 'timeline', title: 'From Adam to Seth', label: 'scripture', refs: 'Genesis 4–5; Jubilees 4', unlock: 'eden',
+    id: 'timeline-adam', cat: 'timeline', title: 'From Adam to Noah', label: 'scripture', refs: 'Genesis 4–5; Jubilees 4', unlock: 'eden',
     explore: 'Genesis gives Adam’s age when Seth was born and how long Adam lived. For the years in between, the game follows the Book of Jubilees, which is in the Ethiopian Bible but not in the KJV or WEB.',
     deeper: 'Years are counted from creation (A.M., “year of the world”). Jubilees counts in “jubilees” of 49 years and “weeks” of 7 years.',
+  },
+  // ---- Phase 2: the generations of Adam (Genesis 5) ----
+  {
+    id: 'enosh', cat: 'people', title: 'Enosh: calling on the LORD', label: 'scripture', refs: 'Genesis 4:26; 5:6–11; Jubilees 4:11–13', unlock: 'enosh',
+    explore: 'Enosh (the KJV spells it Enos) was Seth’s son, born when Seth was 105. Genesis 4:26 says that in his days “began men to call upon the name of the LORD.” He lived 905 years (Genesis 5:11).',
+    deeper: 'His name means “man” or “mortal.” The Book of Jubilees, in the Ethiopian Bible, says Enosh himself began to call on the name of the Lord, and that he married his sister Noam (Jubilees 4:12–13).',
+  },
+  {
+    id: 'long-lives', cat: 'life', title: 'How long they lived', label: 'scripture', refs: 'Genesis 5', unlock: 'generations',
+    explore: 'Genesis 5 lists each father, his age when his son was born, and his whole life: Adam 930 years, Seth 912, Enos 905, Cainan 910, Mahalaleel 895, Jared 962, Enoch 365, Methuselah 969, Lamech 777.',
+    deeper: 'Adding up the ages gives the years since creation that the game uses. After the Flood, lives grow shorter: God said man’s days “shall be an hundred and twenty years” (Genesis 6:3), and by Moses’ time a long life was seventy or eighty years (Psalm 90:10).',
+  },
+  {
+    id: 'wives-of-the-line', cat: 'people', title: 'The wives of Seth’s line', label: 'tradition', refs: 'Jubilees 4:11–33', unlock: 'generations',
+    explore: 'Genesis 5 names the fathers and sons but not the wives. The Book of Jubilees names them: Azura (Seth), Noam (Enosh), Mualeleth (Kenan), Dinah (Mahalalel), Baraka (Jared), Edna (Enoch), another Edna (Methuselah), Betenos (Lamech) and Emzara (Noah).',
+    deeper: 'Jubilees counts years in “jubilees” of 49 years, and some of its years differ from Genesis: it puts Enoch’s birth in year 522 and Methuselah’s in 587, where Genesis 5 gives 622 and 687. The game follows Genesis for years and Jubilees for names.',
+  },
+  {
+    id: 'enoch', cat: 'people', title: 'Enoch walked with God', label: 'scripture', refs: 'Genesis 5:18–24; Hebrews 11:5; Jude 14–15', unlock: 'enoch',
+    explore: 'Enoch, the seventh from Adam, “walked with God” for 300 years, “and he was not; for God took him” (Genesis 5:24). He never died: “By faith Enoch was translated that he should not see death” (Hebrews 11:5).',
+    deeper: 'Jude 14–15 quotes a prophecy of Enoch: “Behold, the Lord cometh with ten thousands of his saints.” The same words are in the First Book of Enoch (1 Enoch 1:9). Jubilees says Enoch was the first to learn writing and to write down the order of the seasons (Jubilees 4:17–18).',
+  },
+  {
+    id: 'book-of-enoch', cat: 'life', title: 'The First Book of Enoch', label: 'tradition', refs: '1 Enoch 1:9; Jude 14–15', unlock: 'enoch',
+    explore: 'The First Book of Enoch is Scripture in the Ethiopian Orthodox Tewahedo Church. Its chapters tell of Enoch’s visions, the Watchers, the order of the sun and moon, and the coming Flood.',
+    deeper: 'It was kept whole in Ge’ez, the old language of Ethiopia; pieces in Aramaic were also found among the Dead Sea Scrolls. The KJV and WEB do not include it, but the Letter of Jude quotes from it (Jude 14–15).',
+  },
+  {
+    id: 'adam-death', cat: 'life', title: 'The death of Adam', label: 'scripture', refs: 'Genesis 3:19; 5:5; Jubilees 4:29–30', unlock: 'adam',
+    explore: 'Adam lived 930 years (Genesis 5:5), long enough to see Lamech, Noah’s father, born. God had told him, “for dust thou art, and unto dust shalt thou return” (Genesis 3:19).',
+    deeper: 'Jubilees says Adam was buried in the land of his creation, the first to be buried in the earth, and that he fell 70 years short of 1000 because “one thousand years are as one day” to God, so he died in the “day” he ate from the tree (Jubilees 4:29–30; compare Psalm 90:4).',
+  },
+  {
+    id: 'two-lamechs', cat: 'people', title: 'Two men named Lamech', label: 'scripture', refs: 'Genesis 4:18–24; 5:25–31', unlock: 'noah',
+    explore: 'Genesis has two Lamechs. Lamech of Cain’s line was the father of Jabal, Jubal and Tubal-cain, and boasted of revenge (Genesis 4:19–24). Lamech of Seth’s line was Methuselah’s son and Noah’s father (Genesis 5:25–29).',
+    deeper: 'Seth’s line also has an Enoch, as Cain’s does: Cain’s son Enoch had a city named for him (Genesis 4:17), while Jared’s son Enoch walked with God (Genesis 5:24).',
+  },
+  {
+    id: 'noah-name', cat: 'people', title: 'Noah: comfort', label: 'scripture', refs: 'Genesis 5:28–32; Jubilees 4:28', unlock: 'noah',
+    explore: 'Lamech named his son Noah, which sounds like the Hebrew word for rest or comfort: “This same shall comfort us concerning our work and toil of our hands, because of the ground which the LORD hath cursed” (Genesis 5:29).',
+    deeper: 'Jubilees gives Lamech’s words almost the same way (Jubilees 4:28). The First Book of Enoch tells of Noah’s unusual birth and how Methuselah went to ask Enoch about him (1 Enoch 106–107).',
   },
 ];
 
@@ -147,8 +188,17 @@ const TIMELINE = [
   { year: '99', event: 'Cain kills Abel', scripture: 'Genesis 4:8 (no year given)', tradition: 'Jubilees 4:2', unlock: 'offerings' },
   { year: '130', event: 'Seth is born', scripture: 'Genesis 5:3', tradition: 'Jubilees 4:7 (agrees)', unlock: 'seth' },
   { year: '134–140', event: 'Azura is born', scripture: 'Genesis 5:4 (“daughters,” no names)', tradition: 'Jubilees 4:8', unlock: 'families' },
-  { year: '235', event: 'Enos is born to Seth', scripture: 'Genesis 5:6 (Seth was 105)', tradition: 'Jubilees 4:11', unlock: 'families' },
-  { year: '930', event: 'Adam dies', scripture: 'Genesis 5:5', tradition: 'Jubilees 4:29–30', unlock: 'families' },
+  { year: '235', event: 'Enos is born to Seth', scripture: 'Genesis 5:6 (Seth was 105)', tradition: 'Jubilees 4:11', unlock: 'enosh' },
+  { year: '325', event: 'Kenan (Cainan) is born to Enosh', scripture: 'Genesis 5:9 (Enos was 90)', tradition: 'Jubilees 4:13', unlock: 'generations' },
+  { year: '395', event: 'Mahalalel is born to Kenan', scripture: 'Genesis 5:12 (Cainan was 70)', tradition: 'Jubilees 4:14 (also 395)', unlock: 'generations' },
+  { year: '460', event: 'Jared is born to Mahalalel', scripture: 'Genesis 5:15 (Mahalaleel was 65)', tradition: 'Jubilees 4:15 (461)', unlock: 'generations' },
+  { year: '622', event: 'Enoch is born to Jared', scripture: 'Genesis 5:18 (Jared was 162)', tradition: 'Jubilees 4:16 (522)', unlock: 'enoch' },
+  { year: '687', event: 'Methuselah is born to Enoch', scripture: 'Genesis 5:21 (Enoch was 65)', tradition: 'Jubilees 4:20 (587)', unlock: 'enoch' },
+  { year: '874', event: 'Lamech is born to Methuselah', scripture: 'Genesis 5:25 (Methuselah was 187)', tradition: 'Jubilees 4:27 (701–707)', unlock: 'adam' },
+  { year: '930', event: 'Adam dies', scripture: 'Genesis 5:5', tradition: 'Jubilees 4:29–30', unlock: 'adam' },
+  { year: '987', event: 'God takes Enoch', scripture: 'Genesis 5:23–24', tradition: 'Jubilees 4:23', unlock: 'adam' },
+  { year: '1042', event: 'Seth dies', scripture: 'Genesis 5:8', tradition: '—', unlock: 'noah' },
+  { year: '1056', event: 'Noah is born to Lamech', scripture: 'Genesis 5:28–29 (Lamech was 182)', tradition: 'Jubilees 4:28', unlock: 'noah' },
 ];
 
 // Search challenges: look up the answer in the Library or your own Bible.
@@ -175,6 +225,17 @@ const CHALLENGES = [
   { id: 'c19', unlock: 'families', ref: 'Genesis 5:24', q: 'Who “walked with God: and he was not; for God took him”?', choices: ['Seth', 'Enoch', 'Methuselah', 'Noah'], answer: 1, reward: { wood: 5 } },
   { id: 'c20', unlock: 'families', ref: 'Genesis 5:27', q: 'Who lived the longest of anyone in Genesis 5?', choices: ['Adam', 'Jared', 'Methuselah', 'Lamech'], answer: 2, reward: { wheat: 3 } },
   { id: 'c21', unlock: 'brothers', ref: 'Jubilees 4:1 (Ethiopian Bible)', tradition: true, q: 'According to the Book of Jubilees, what was the name of the daughter born after Abel?', choices: ['Azura', 'Awan', 'Naamah', 'Adah'], answer: 1, reward: { wood: 3 } },
+  { id: 'c23', unlock: 'enosh', ref: 'Genesis 4:26', q: 'In the days of Enos (Enosh), what did people begin to do?', choices: ['Build cities', 'Call upon the name of the LORD', 'Plant vineyards', 'Make bronze tools'], answer: 1, reward: { stone: 3 } },
+  { id: 'c24', unlock: 'enosh', ref: 'Genesis 5:6', q: 'How old was Seth when his son Enos was born?', choices: ['65', '105', '130', '187'], answer: 1, reward: { wood: 3 } },
+  { id: 'c25', unlock: 'generations', ref: 'Genesis 5:12–15', q: 'Who was the father of Jared?', choices: ['Cainan', 'Enos', 'Mahalaleel', 'Enoch'], answer: 2, reward: { wheat: 3 } },
+  { id: 'c33', unlock: 'generations', ref: 'Jubilees 4:13', tradition: true, q: 'According to the Book of Jubilees, what was the name of Enosh’s wife?', choices: ['Azura', 'Noam', 'Dinah', 'Edna'], answer: 1, reward: { barley: 3 } },
+  { id: 'c26', unlock: 'enoch', ref: 'Genesis 5:22', q: 'Genesis says that after Methuselah was born, Enoch…', choices: ['went to the land of Nod', 'walked with God', 'built a city', 'became a shepherd'], answer: 1, reward: { stone: 3 } },
+  { id: 'c27', unlock: 'enoch', ref: 'Jubilees 4:17', tradition: true, q: 'According to the Book of Jubilees, Enoch was the first person to learn what?', choices: ['Writing', 'Metalworking', 'Farming', 'Music'], answer: 0, reward: { wood: 3 } },
+  { id: 'c28', unlock: 'adam', ref: 'Genesis 5:5', q: 'How many years did Adam live?', choices: ['777', '912', '930', '969'], answer: 2, reward: { stone: 3 } },
+  { id: 'c29', unlock: 'adam', ref: 'Genesis 5:24', q: 'What happened to Enoch at the end of his days on earth?', choices: ['He died and was buried', 'God took him', 'He went to the land of Nod', 'He became a king'], answer: 1, reward: { wheat: 3 } },
+  { id: 'c32', unlock: 'adam', ref: 'Jubilees 4:29', tradition: true, q: 'According to the Book of Jubilees, where was Adam buried?', choices: ['In the land of his creation', 'In the garden of Eden', 'In the land of Nod', 'By the river Euphrates'], answer: 0, reward: { wood: 3 } },
+  { id: 'c30', unlock: 'noah', ref: 'Genesis 5:29', q: 'Why did Lamech name his son Noah?', choices: ['He would build a city', 'He would comfort them in their work and toil', 'He was born in a flood', 'He was the firstborn of Adam'], answer: 1, reward: { barley: 3 } },
+  { id: 'c31', unlock: 'noah', ref: 'Genesis 5:27', q: 'Who lived longest of all the people in Genesis 5?', choices: ['Adam', 'Jared', 'Methuselah', 'Noah'], answer: 2, reward: { wheat: 3 } },
   { id: 'c22', unlock: 'brothers', ref: 'Genesis 5:4', q: 'Genesis names three of Adam’s sons: Cain, Abel and Seth. What else does Genesis 5:4 say Adam had?', choices: ['No other children', 'Sons and daughters', 'One daughter only', 'Twelve sons'], answer: 1, reward: { wheat: 3 } },
 ];
 
