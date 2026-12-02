@@ -275,6 +275,7 @@ function applyGame(r) {
   renderStory();
   renderCrew();
   renderFlock();
+  renderPause();
   MapView.setPeople(peopleOnMap());
   if (selectedTile && !placingType) showTile(MapView.describe(selectedTile.x, selectedTile.y));
 }
@@ -298,12 +299,14 @@ function renderHud() {
     chip(st.hungry ? 'People (hungry!)' : 'People', st.hungry ? '⚠️👪' : '👪', st.people || 0, st.hungry),
     chip('Wood', '🌳', Math.floor(r.wood || 0)),
     chip('Stone', '🧱', Math.floor(r.stone || 0)),
+    ...((g.flock && g.flock.cattle) ? [chip('Cattle', '🐄', g.flock.cattle)] : []),
     chip('Water (jars)', '💧', Math.floor(r.water || 0)),
     chip('Firewood', '🔥', Math.floor(r.firewood || 0)),
     chip('Flour', '🍞', Math.floor(r.flour || 0)),
     chip('Curds and butter', '🧀', Math.floor(r.curds || 0)),
     ...[['barleySheaves', 'Barley sheaves to thresh', '🌾 sheaves'], ['wheatSheaves', 'Wheat sheaves to thresh', '🌾 wheat sheaves'],
-      ['fruit', 'Dried figs and raisins', '🍇'], ['skins', 'Skins', '🐏 skins'], ['leather', 'Leather', '🟫'], ['waterskins', 'Waterskins', '🎒']]
+      ['fruit', 'Dried figs and raisins', '🍇'], ['skins', 'Skins', '🐏 skins'], ['leather', 'Leather', '🟫'], ['waterskins', 'Waterskins', '🎒'],
+      ['harps', 'Harps', '🎵'], ['pipes', 'Pipes', '🎶'], ['ore', 'Copper ore', '⛰ ore'], ['metal', 'Bronze', '🔶']]
       .filter(([k]) => (r[k] || 0) >= 1).map(([k, label, icon]) => chip(label, icon, Math.floor(r[k]))),
     chip('Barley', 'Barley', Math.floor(r.barley || 0)),
     chip('Wheat', 'Wheat', Math.floor(r.wheat || 0)),
@@ -330,6 +333,9 @@ function jobName(j) {
   if (j.kind === 'keep') return 'Keeping the herd by day';
   if (j.kind === 'night') return 'Keeping watch by night';
   if (j.kind === 'mend') return 'Mending the pen walls';
+  if (j.kind === 'craft') return `Making a ${(rules.crafts[j.craft] || { name: 'instrument' }).name.toLowerCase()}`;
+  if (j.kind === 'ore') return 'Digging copper ore';
+  if (j.kind === 'smelt') return 'Smelting bronze';
   if (j.kind === 'tend') return 'Tending the fruit trees and vines';
   if (j.kind === 'pick') return 'Picking the fruit';
   if (j.kind === 'camp') {
@@ -361,6 +367,10 @@ let modalOpen = null; // id of the story card being shown
 
 function stageInfo(id) {
   if (!id) return null;
+  if (id.startsWith('skill:')) {
+    const sk = (rules.skills || []).find((x) => x.id === id.slice(6));
+    return sk ? { ...sk, title: `New skill: ${sk.title}`, id } : null;
+  }
   if (id.startsWith('after:')) {
     const st = rules.story.find((x) => x.id === id.slice(6));
     return st && st.after ? { ...st.after, id } : null;
@@ -380,9 +390,12 @@ function renderStory() {
     $('#story-refs').textContent = stage.refs;
     $('#story-title').textContent = stage.title;
     const tasks = g.storyTasks || [];
-    $('#story-tasks').innerHTML = tasks.length
+    const skills = g.skills || {};
+    const skillRows = stage.id === 'families' ? (rules.skills || []).map((k) =>
+      `<li class="${skills[k.id] ? 'done' : ''}">${skills[k.id] ? '' : '🔒 '}<a href="#" data-skill="${k.id}">${esc(k.title)}</a> (${esc(k.refs)})${skills[k.id] ? '' : ` · ${esc(k.how)}`}</li>`).join('') : '';
+    $('#story-tasks').innerHTML = (tasks.length
       ? tasks.map((t) => `<li class="${t.done ? 'done' : ''}">${esc(t.label)}${t.need && !t.done ? ` (${t.have}/${t.need})` : ''}</li>`).join('')
-      : '<li class="done">The story continues in the next chapters.</li>';
+      : (skillRows ? '<li class="skills-head">Skills of Lamech’s sons (Genesis 4:20–22):</li>' + skillRows : '<li class="done">The story continues in the next chapters.</li>'));
   }
   // Show the next unread story card.
   const next = g.story && g.story.cards && g.story.cards[0];
@@ -554,11 +567,15 @@ function renderLog() {
 
 function renderBuildBar() {
   if (!rules || !gameState) return;
-  $('#build-bar').innerHTML = Object.entries(rules.buildings).map(([type, b]) => `
-    <button class="bld ${placingType === type ? 'active' : ''} ${canAfford(b.cost) ? '' : 'cant'}" data-type="${type}" type="button">
-      <strong>${esc(b.name)}</strong>
-      <small>${costText(b.cost)} · ${b.days} days</small>
-    </button>`).join('');
+  const skills = gameState.skills || {};
+  $('#build-bar').innerHTML = Object.entries(rules.buildings).map(([type, b]) => {
+    const locked = b.skill && !skills[b.skill];
+    return `
+    <button class="bld ${placingType === type ? 'active' : ''} ${canAfford(b.cost) && !locked ? '' : 'cant'}" data-type="${type}" type="button">
+      <strong>${locked ? '🔒 ' : ''}${esc(b.name)}</strong>
+      <small>${locked ? 'Unlocks with ' + esc((rules.skills.find((k) => k.id === b.skill) || {}).title || 'a skill') : `${costText(b.cost)} · ${b.days} days`}</small>
+    </button>`;
+  }).join('');
 }
 
 $('#build-bar').addEventListener('click', (e) => {
@@ -567,6 +584,11 @@ $('#build-bar').addEventListener('click', (e) => {
   const type = btn.dataset.type;
   if (placingType === type) return stopPlacing();
   const b = rules.buildings[type];
+  if (b.skill && !(gameState.skills || {})[b.skill]) {
+    const sk = rules.skills.find((k) => k.id === b.skill);
+    say(`${b.name} unlocks with “${sk.title}” (${sk.refs}). ${sk.how}.`, 'error');
+    return;
+  }
   if (!canAfford(b.cost)) {
     say(`Not enough materials. You need ${costText(b.cost)} for ${an(b.name.toLowerCase())}. Gather wood from trees and stone from rocks.`, 'error');
     return;
@@ -1411,9 +1433,9 @@ settingsForm.volume.addEventListener('change', () => Sound.play('built'));
 // Each person (later, each household) has a card. Move it to a place, hand it a tool,
 // and pick its work there. Field and pen cards on the map show who is there.
 
-const PLACE_COLOR = { camp: '#7a5a3a', woods: '#2f6b34', stones: '#6b6b6b', field: '#a16207', pen: '#6b4a2b', orchard: '#6d3f7a', site: '#64748b' };
+const PLACE_COLOR = { camp: '#7a5a3a', woods: '#2f6b34', stones: '#6b6b6b', field: '#a16207', pen: '#6b4a2b', orchard: '#6d3f7a', forge: '#7c2d12', site: '#64748b' };
 const placeColor = (p) => (p.done === false ? PLACE_COLOR.site : PLACE_COLOR[p.type] || '#64748b');
-const placeIcon = (p) => (p.done === false ? '🏗' : { camp: '🏕', woods: '🌲', stones: '🧱', field: '🌾', pen: '🐑', orchard: '🍇' }[p.type] || '🏗');
+const placeIcon = (p) => (p.done === false ? '🏗' : { camp: '🏕', woods: '🌲', stones: '🧱', field: '🌾', pen: '🐑', orchard: '🍇', forge: '⚒' }[p.type] || '🏗');
 let homeView = (() => { try { return localStorage.getItem('bc_view') || 'people'; } catch (e) { return 'people'; } })();
 
 function setHomeView(v) {
@@ -1542,7 +1564,7 @@ function renderCrew() {
 function placeForTile(t) {
   if (!t) return null;
   if (t.isCamp) return 'camp';
-  if (t.building) return (t.building.done && !['field', 'pen', 'orchard'].includes(t.building.type)) ? null : `b${t.building.id}`;
+  if (t.building) return (t.building.done && !['field', 'pen', 'orchard', 'forge'].includes(t.building.type)) ? null : `b${t.building.id}`;
   if (t.job && t.job.kind === 'gather') return t.job.type === 'R' ? 'stones' : 'woods';
   if (t.featureCode === 'T' || t.featureCode === 'U') return 'woods';
   if (t.featureCode === 'R') return 'stones';
@@ -1570,7 +1592,7 @@ function crewClick(e) {
   if (start) {
     const who = start.closest('[data-who]').dataset.who;
     const w = gameState.crew.find((x) => x.id === who), o = w && w.options[Number(start.dataset.start)];
-    if (o) act('/api/game/start', { who, work: o.work, crop: o.crop, tool: o.tool, job: o.job, chore: o.chore });
+    if (o) act('/api/game/start', { who, work: o.work, crop: o.crop, tool: o.tool, job: o.job, chore: o.chore, craft: o.craft });
     return true;
   }
   const stop = e.target.closest('[data-stop]');
@@ -1619,7 +1641,7 @@ function doDrop(target) {
   if (!target) return;
   if (kind === 'herd') {
     const [herd, from] = id.split('|');
-    if (target.dataset.hcol !== from) act('/api/game/herd', { kind: herd, from, to: target.dataset.hcol, n: 999 }).then((ok) => ok && Sound.play(herd === 'sheep' ? 'sheep' : 'goat'));
+    if (target.dataset.hcol !== from) act('/api/game/herd', { kind: herd, from, to: target.dataset.hcol, n: 999 }).then((ok) => ok && Sound.play(herd === 'goats' ? 'goat' : 'sheep'));
     return;
   }
   if (kind === 'tool') act('/api/game/tool', { tool: Number(id), who: target.dataset.who }).then((ok) => ok && Sound.play('tap'));
@@ -1725,7 +1747,7 @@ function renderFlock() {
   const total = g.flock.sheep + g.flock.goats;
   const risky = g.herds.filter((h) => h.sheep + h.goats > 0 && h.safety !== 'safe');
   const bare = g.herds.filter((h) => h.sheep + h.goats > 0 && h.grazeLabel !== 'good');
-  $('#flock-counts').innerHTML = `<span>🐑 ${g.flock.sheep} sheep · 🐐 ${g.flock.goats} goats</span>` +
+  $('#flock-counts').innerHTML = `<span>🐑 ${g.flock.sheep} sheep · 🐐 ${g.flock.goats} goats${g.flock.cattle ? ` · 🐄 ${g.flock.cattle} cattle` : ''}</span>` +
     (risky.length ? `<span class="${risky.some((h) => h.danger) ? 'cnt-red' : 'cnt-orange'}">🐺 Not safe at night: ${risky.map((h) => esc(h.name)).join(', ')}</span>` : (total ? '<span class="cnt-ok">✓ Every herd is safe</span>' : '')) +
     (bare.length ? `<span class="cnt-orange">🌿 Grazing ${bare.map((h) => `${h.grazeLabel} at ${esc(h.name)}`).join(', ')}</span>` : '');
   badge('#flock-badge', risky.filter((h) => h.danger).length + bare.filter((h) => h.grazeLabel === 'bare').length);
@@ -1735,18 +1757,19 @@ function renderFlock() {
     const color = h.id === 'camp' ? '#7a5a3a' : '#6b4a2b';
     const safe = { safe: '✓ safe', day: 'kept by day only', open: 'no one keeping it' }[h.safety];
     const grazeColor = h.grazeLabel === 'good' ? '#16a34a' : h.grazeLabel === 'thin' ? '#d97706' : '#b91c1c';
-    const cards = ['sheep', 'goats'].filter((k) => h[k] > 0).map((k) => `
-      <div class="tc hc" draggable="true" data-herd="${k}" data-from="${h.id}" data-count="${h[k]}" style="--c:${k === 'sheep' ? '#a3a3a3' : '#8a6a3a'}">
-        <div class="t">${k === 'sheep' ? '🐑' : '🐐'} ${h[k]} ${k}</div>
-        <div class="d">${k === 'sheep' ? 'Wool, some milk' : 'Most of the milk'}</div>
+    const ICON = { sheep: '🐑', goats: '🐐', cattle: '🐄' }, NOTE = { sheep: 'Wool, some milk', goats: 'Most of the milk', cattle: 'Milk; a yoke of oxen plows twice as fast. Each takes the room of two sheep.' };
+    const cards = ['sheep', 'goats', 'cattle'].filter((k) => h[k] > 0).map((k) => `
+      <div class="tc hc" draggable="true" data-herd="${k}" data-from="${h.id}" data-count="${h[k]}" style="--c:${{ sheep: '#a3a3a3', goats: '#8a6a3a', cattle: '#7a4b2a' }[k]}">
+        <div class="t">${ICON[k]} ${h[k]} ${k}</div>
+        <div class="d">${NOTE[k]}</div>
         ${g.herds.length > 1 ? `<div class="pickers"><label>Move <input type="number" min="1" max="${h[k]}" value="${h[k]}" data-n> to
-          <select data-to>${g.herds.filter((x) => x.id !== h.id).map((x) => `<option value="${x.id}">${esc(x.name)} (${x.space - x.sheep - x.goats} room)</option>`).join('')}</select></label>
+          <select data-to>${g.herds.filter((x) => x.id !== h.id).map((x) => `<option value="${x.id}">${esc(x.name)} (${x.space - x.used} room)</option>`).join('')}</select></label>
           <button type="button" class="btn small" data-herd-move>Move</button></div>` : ''}
       </div>`).join('');
     const keepers = h.keepers.map((k) => `<span class="tmr">${k.kind === 'night' ? '🌙 Night watch' : '🦯 By day'}: ${esc(nameOf(k.who))}</span>`).join(' ');
     return `<section class="col" data-hcol="${h.id}" style="--c:${color}">
       <div class="colhead"><div><b>${h.id === 'camp' ? '🏕' : '🐑'} ${esc(h.name.toUpperCase())}</b>
-        <small>${h.sheep + h.goats} of ${h.space} animals · ${h.water ? 'water nearby' : 'no water nearby'}${h.repair !== null ? ` · walls ${h.repair}%` : ''}</small></div></div>
+        <small>${h.used} of ${h.space} room · ${h.water ? 'water nearby' : 'no water nearby'}${h.repair !== null ? ` · walls ${h.repair}%` : ''}</small></div></div>
       <div class="cards">
         <div class="graze"><span>Grazing: <b style="color:${grazeColor}">${h.grazeLabel}</b></span><span class="dbar"><i style="width:${h.graze}%;background:${grazeColor}"></i></span></div>
         <div class="m"><span class="tmr ${h.safety === 'safe' ? '' : h.danger ? 't-red' : 't-orange'}">${h.sheep + h.goats ? safe : 'empty'}</span> ${keepers}</div>
@@ -1763,4 +1786,35 @@ $('#flock-board').addEventListener('click', (e) => {
   const card = btn.closest('[data-herd]');
   act('/api/game/herd', { kind: card.dataset.herd, from: card.dataset.from, to: card.querySelector('[data-to]').value, n: Number(card.querySelector('[data-n]').value) })
     .then((ok) => ok && Sound.play(card.dataset.herd === 'sheep' ? 'sheep' : 'goat'));
+});
+
+
+// A skill's card can be read again from the story strip.
+$('#story-tasks').addEventListener('click', (e) => {
+  const a = e.target.closest('[data-skill]');
+  if (!a) return;
+  e.preventDefault();
+  openStory(`skill:${a.dataset.skill}`, true);
+});
+
+// ---------- ⏸ Pause next to Rename ----------
+// One big button to stop the clock while you look things over, then pick up at the same speed.
+let speedBeforePause = (() => { try { return Number(localStorage.getItem('bc_speed')) || 1; } catch (e) { return 1; } })();
+function renderPause() {
+  const paused = gameState && !gameState.speed;
+  const btn = $('#pause-btn');
+  btn.textContent = paused ? '▶ Resume' : '⏸ Pause';
+  btn.classList.toggle('primary', paused);
+  $('#paused-note').classList.toggle('hidden', !paused);
+}
+$('#pause-btn').addEventListener('click', async () => {
+  if (!gameState) return;
+  if (gameState.speed) {
+    speedBeforePause = gameState.speed;
+    try { localStorage.setItem('bc_speed', String(speedBeforePause)); } catch (e) { /* fine */ }
+    await act('/api/game/speed', { speed: 0 });
+  } else {
+    await act('/api/game/speed', { speed: speedBeforePause || 1 });
+  }
+  renderPause();
 });
