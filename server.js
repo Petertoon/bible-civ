@@ -22,7 +22,7 @@ const game = require('./game');
 const learning = require('./learning');
 const story = require('./story');
 
-const VERSION = '0.15.0';
+const VERSION = '0.16.0';
 const PORT = process.env.PORT || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
@@ -440,7 +440,7 @@ function publicSettlement(s) {
 
 function publicGame(g, map) {
   if (!g) return null;
-  const { lastTick, nextId, ...rest } = g;
+  const { lastTick, nextId, checkpoint, ...rest } = g; // the chapter checkpoint stays on the server
   return {
     ...rest,
     calendar: game.calendar(g.day, g.climate),
@@ -453,9 +453,12 @@ function publicGame(g, map) {
   };
 }
 
-async function createSettlement(uid) {
+async function createSettlement(uid, difficulty) {
   const u = await getUser(uid);
   const data = { map: generate(crypto.randomInt(1, 2 ** 31)), game: game.newGame() };
+  const level = game.DIFFICULTY[difficulty] ? difficulty : 'normal';
+  data.game.difficulty = level;
+  data.game.lives = game.DIFFICULTY[level].lives === Infinity ? null : game.DIFFICULTY[level].lives;
   await pool.query(
     `INSERT INTO settlements (user_id, name, data) VALUES ($1,$2,$3) ON CONFLICT (user_id) DO NOTHING`,
     [uid, `${u.display_name}'s Settlement`.slice(0, 40), data]
@@ -502,8 +505,16 @@ app.get('/api/settlement', requireLogin, wrap(async (req, res) => {
 
 // Start over: a new valley and a new game from the beginning of the story.
 app.post('/api/settlement/reset', requireLogin, wrap(async (req, res) => {
+  // keep what the player has learned (Library points and answers) across a new start
+  const old = await pool.query('SELECT data FROM settlements WHERE user_id=$1', [req.session.userId]);
+  const learned = old.rows[0] && old.rows[0].data && old.rows[0].data.game ? old.rows[0].data.game.learning : null;
   await pool.query('DELETE FROM settlements WHERE user_id=$1', [req.session.userId]);
-  await createSettlement(req.session.userId);
+  await createSettlement(req.session.userId, String(req.body.difficulty || 'normal'));
+  if (learned) {
+    const r = await pool.query('SELECT data FROM settlements WHERE user_id=$1', [req.session.userId]);
+    const d = r.rows[0].data; d.game.learning = learned;
+    await pool.query('UPDATE settlements SET data=$1 WHERE user_id=$2', [d, req.session.userId]);
+  }
   res.json({ ok: true });
 }));
 
@@ -557,6 +568,18 @@ app.post('/api/game/start', requireLogin, gameRoute((d, b) => game.startWork(d.g
   chore: b.chore ? String(b.chore) : undefined, craft: b.craft ? String(b.craft) : undefined,
 })));
 app.post('/api/game/herd', requireLogin, gameRoute((d, b) => game.moveHerd(d.game, String(b.kind || ''), num(b.n) || 0, String(b.from || ''), String(b.to || ''))));
+app.post('/api/game/trouble', requireLogin, gameRoute((d, b) => game.answerTrouble(d.game, num(b.id), String(b.choice || ''))));
+// Difficulty can be lowered at any time; raising it means starting over (Settings → Start over).
+app.post('/api/game/difficulty', requireLogin, gameRoute((d, b) => {
+  const order = ['easy', 'normal', 'hard'], to = String(b.level || ''), from = d.game.difficulty || 'normal';
+  if (!order.includes(to)) return 'Pick Easy, Normal or Hard.';
+  if (order.indexOf(to) > order.indexOf(from)) return 'To play on a harder level, start over in Settings and pick it there.';
+  d.game.difficulty = to;
+  const lives = game.DIFFICULTY[to].lives;
+  d.game.lives = lives === Infinity ? null : Math.min(d.game.lives ?? lives, lives);
+  if (d.game.speed > game.DIFFICULTY[to].maxSpeed) d.game.speed = game.DIFFICULTY[to].maxSpeed;
+  return null;
+}));
 app.post('/api/game/stop', requireLogin, gameRoute((d, b) => game.stopWork(d.game, who(b.who))));
 app.post('/api/game/story-seen', requireLogin, gameRoute((d) => game.storySeen(d.game)));
 app.post('/api/game/creation-seen', requireLogin, gameRoute((d) => { d.game.seenCreation = true; return null; }));
@@ -578,6 +601,7 @@ app.post('/api/library/answer', requireLogin, wrap(async (req, res) => {
   const { row } = await withSettlement(req.session.userId, (data) => {
     game.advance(data.game, data.map);
     result = learning.answer(data.game, String(req.body.id || ''), num(req.body.choice));
+    game.checkStory(data.game, data.map); // a Bible question may finish a chapter
   });
   if (result.error) return res.status(400).json({ error: result.error });
   res.json({ ...result, game: publicGame(row.data.game, row.data.map), library: learning.library(row.data.game) });
