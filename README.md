@@ -1,8 +1,37 @@
-[README (42).md](https://github.com/user-attachments/files/35715631/README.42.md)
+[README (43).md](https://github.com/user-attachments/files/35759308/README.43.md)
 # Biblical Civilization (bible-civ)
 
 Learn Bible history and world history by building a community through the ages.
 Phase 1: **Genesis: The First Settlement**.
+
+## Version 0.18.0 — Bible sources
+
+- **Settings → Bible sources** picks which Bibles the game quotes and lets you read:
+  - **King James only**
+  - **King James and WEB** (the start for new players)
+  - **King James, WEB and the Ethiopian Bible** (Jubilees and 1 Enoch). Players from before 0.18 keep this one.
+- With the Ethiopian Bible off:
+  - the Library reader shows only the chosen versions
+  - Jubilees and Enoch entries, references, timeline column, questions and badge are hidden
+  - story cards use plain Genesis wording
+  - Awan and Azura keep their names, noted as "a name from an old tradition"
+  - the weekly hunt gives a third Genesis verse instead of Jubilees
+  - stars count only the questions you can see
+  - the Brothers chapter asks a new question from Genesis 5:4
+- **Parents** choose this for each child on the Family page. The child can't change it. New child accounts start with the parent's choice.
+- New file: `public/sources.js` (shared by the server and the page).
+
+## Version 0.17.0 — Challenge and replay, part 2: stars, score, weekly Scripture hunt, badges
+
+- **Stars (★★★) for each chapter** (a game rule):
+  - ★ finish the chapter
+  - ★ no lifeline lost during it (on Easy: no long hunger or lost flock)
+  - ★ answer every Bible question from that chapter in the Library. This one can still be earned later.
+  A card shows the stars when a chapter ends, and says how to get any that were missed.
+- **Settlement score:** stars ×100, people ×20, animals ×2, buildings ×15, badges ×25, plus knowledge points. Easy counts ×0.75 and Hard ×1.5. Your best score is kept even if the game starts over. The score chip (⭐ stars · 🏅 badges · points) sits next to the lifelines and opens the Collection.
+- **Friends** now shows each friend's score, stars, badges and difficulty.
+- **🔎 Weekly Scripture hunt** (Library tab): every Monday (midnight, Central time) everyone gets the same 3 verses: two from Genesis 1–5 (KJV) and one from Jubilees 1–12 (Ethiopian Bible). Find which chapter each is in. +5 points each (+3 after a wrong try). Find all 3 for +15 points and a gift of wood, stone and fruit.
+- **🏅 Collection** (Library tab): your score breakdown, stars by chapter, 16 badges, and every verse you found in the hunts. Badges, verses and knowledge are kept for good, even when the game starts over.
 
 ## Version 0.16.0 — Challenge and replay, part 1: lifelines, difficulty, random events, Bible questions
 
