@@ -265,6 +265,7 @@ function gameSounds(before, after) {
 
 function applyGame(r) {
   if (!r || !r.game) return;
+  if (gameState && r.game.resetStamp && r.game.resetStamp !== gameState.resetStamp) { gameState = null; loadSettlement(); return; }
   gameSounds(gameState, r.game);
   gameState = r.game;
   MapView.setGame(gameState, r.features);
@@ -276,6 +277,7 @@ function applyGame(r) {
   renderCrew();
   renderFlock();
   renderPause();
+  renderChallenge();
   MapView.setPeople(peopleOnMap());
   if (selectedTile && !placingType) showTile(MapView.describe(selectedTile.x, selectedTile.y));
 }
@@ -367,6 +369,20 @@ let modalOpen = null; // id of the story card being shown
 
 function stageInfo(id) {
   if (!id) return null;
+  if (id.startsWith('life:')) {
+    const left = Number(id.slice(5));
+    return { id, title: 'A hard time', refs: `${left} lifeline${left === 1 ? '' : 's'} left`, text: [
+      '“Go to the ant, thou sluggard; consider her ways, and be wise: which… provideth her meat in the summer, and gathereth her food in the harvest.” (Proverbs 6:6–8)',
+      `Your family has come through a hard time, but it cost a lifeline. ${left === 1 ? 'Only one is left: if it is lost too, ' : 'If all are lost, '}${(gameState && gameState.difficulty) === 'hard' ? 'the game begins again at Genesis 1.' : 'this chapter begins again.'}`,
+      'Keep food ready and stored, keep someone cooking at the camp, and keep the herds safe.'] };
+  }
+  if (id.startsWith('restart:')) {
+    const hard = id === 'restart:hard';
+    return { id, title: hard ? 'A new beginning' : 'The chapter begins again', refs: 'Lifelines', text: [
+      hard ? 'All your lifelines were lost, so on Hard the game begins again at Genesis 1, in a new valley.' : 'All your lifelines were lost, so the chapter begins again as it was when it started.',
+      'Everything you learned in the Library is kept: your knowledge points and the questions you answered.',
+      '“For a just man falleth seven times, and riseth up again.” (Proverbs 24:16)'] };
+  }
   if (id.startsWith('skill:')) {
     const sk = (rules.skills || []).find((x) => x.id === id.slice(6));
     return sk ? { ...sk, title: `New skill: ${sk.title}`, id } : null;
@@ -394,7 +410,7 @@ function renderStory() {
     const skillRows = stage.id === 'families' ? (rules.skills || []).map((k) =>
       `<li class="${skills[k.id] ? 'done' : ''}">${skills[k.id] ? '' : '🔒 '}<a href="#" data-skill="${k.id}">${esc(k.title)}</a> (${esc(k.refs)})${skills[k.id] ? '' : ` · ${esc(k.how)}`}</li>`).join('') : '';
     $('#story-tasks').innerHTML = (tasks.length
-      ? tasks.map((t) => `<li class="${t.done ? 'done' : ''}">${esc(t.label)}${t.need && !t.done ? ` (${t.have}/${t.need})` : ''}</li>`).join('')
+      ? tasks.map((t) => `<li class="${t.done ? 'done' : ''}">${esc(t.label)}${t.need && !t.done ? ` (${t.have}/${t.need})` : ''}${t.challenge && !t.done ? ' · <a href="#" data-challenge="' + t.challenge + '">Answer it in the Library</a>' : ''}</li>`).join('')
       : (skillRows ? '<li class="skills-head">Skills of Lamech’s sons (Genesis 4:20–22):</li>' + skillRows : '<li class="done">The story continues in the next chapters.</li>'));
   }
   // Show the next unread story card.
@@ -469,9 +485,10 @@ $('#modal-ok').addEventListener('click', async () => {
 $('#story-reread').addEventListener('click', () => gameState && gameState.story && openStory(gameState.story.stage, true));
 
 $('#start-over').addEventListener('click', async () => {
-  if (!confirm('Start over with Adam and Eve in a new valley? Everything in your current settlement will be gone for good.')) return;
+  const level = $('#start-diff').value;
+  if (!confirm(`Start over with Adam and Eve in a new valley, on ${level[0].toUpperCase() + level.slice(1)}? Everything in your current settlement will be gone for good (what you learned in the Library is kept).`)) return;
   try {
-    await api('/api/settlement/reset', { method: 'POST' });
+    await api('/api/settlement/reset', { body: { difficulty: level } });
     say('A new beginning.');
     show('home');
     window.scrollTo(0, 0);
@@ -1817,4 +1834,51 @@ $('#pause-btn').addEventListener('click', async () => {
     await act('/api/game/speed', { speed: speedBeforePause || 1 });
   }
   renderPause();
+});
+
+
+// ---------- Challenge: lifelines, difficulty, troubles (v0.16) ----------
+
+function renderChallenge() {
+  const g = gameState, d = rules.difficulty[g.difficulty || 'normal'];
+  $('#diff-badge').textContent = d.name;
+  $('#diff-badge').className = `diff-badge ${g.difficulty || 'normal'}`;
+  $('#lives').innerHTML = d.lives === null ? '<span class="muted">No lifelines lost on Easy</span>'
+    : Array.from({ length: d.lives }, (_, i) => `<span class="${i < (g.lives ?? d.lives) ? 'on' : 'off'}">❤</span>`).join('') + ` <small>${g.lives ?? d.lives} of ${d.lives} lifelines</small>`;
+  $$('.spd').forEach((b) => { b.disabled = Number(b.dataset.speed) > d.maxSpeed; });
+  // troubles that need an answer, and the latest results
+  const open = (g.troubles || []).filter((t) => !t.done);
+  const recent = (g.troubles || []).filter((t) => t.done && g.day - t.day < 10).slice(0, 2);
+  const box = $('#troubles');
+  box.classList.toggle('hidden', !open.length && !recent.length);
+  box.innerHTML = open.map((t) => {
+    const T = rules.troubles[t.kind], left = t.deadline ? Math.max(0, Math.ceil(t.deadline - g.day)) : null;
+    return `<div class="trouble open"><b>${T.icon} ${esc(T.title)}</b>${left !== null ? ` <span class="tmr t-red">${left} day${left === 1 ? '' : 's'} left</span>` : ''}<div>${esc(t.text)}</div>
+      ${(t.choices || []).map((c) => `<button type="button" class="btn small ${c.id === 'help' ? 'primary' : ''}" data-trouble="${t.id}" data-choice="${c.id}">${esc(c.label)}</button>`).join(' ')}</div>`;
+  }).join('') + recent.map((t) => `<div class="trouble"><b>${rules.troubles[t.kind].icon} ${esc(rules.troubles[t.kind].title)}</b> <span class="muted">${esc(t.result || t.text)}</span></div>`).join('');
+  // Settings
+  $('#diff-now').textContent = d.name;
+  $('#diff-note').textContent = d.note;
+  const order = ['easy', 'normal', 'hard'], at = order.indexOf(g.difficulty || 'normal');
+  $('#diff-lower').innerHTML = `<option value="">—</option>` + order.slice(0, at).map((k) => `<option value="${k}">${rules.difficulty[k].name}</option>`).join('');
+  $('#diff-lower').disabled = at === 0;
+}
+
+$('#troubles').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-trouble]');
+  if (b) act('/api/game/trouble', { id: Number(b.dataset.trouble), choice: b.dataset.choice });
+});
+$('#diff-lower').addEventListener('change', async (e) => {
+  const level = e.target.value;
+  if (!level) return;
+  if (!confirm(`Make this game ${rules.difficulty[level].name}? You can't raise it again without starting over.`)) { e.target.value = ''; return; }
+  if (await act('/api/game/difficulty', { level })) say(`Now playing on ${rules.difficulty[level].name}.`);
+});
+$('#story-tasks').addEventListener('click', (e) => {
+  const a = e.target.closest('[data-challenge]');
+  if (!a) return;
+  e.preventDefault();
+  libTab = 'challenges';
+  show('library');
+  setTimeout(() => { const el = document.querySelector(`.chal[data-id="${a.dataset.challenge}"]`); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); } }, 900);
 });
