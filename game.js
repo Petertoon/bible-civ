@@ -193,6 +193,8 @@ const DIFFICULTY = {
 const HUNGER_DAYS = 20;        // this many days hungry in a row costs a lifeline
 const FLOCK_LOW = 2;           // the flock driven down to its last pair by wild animals costs a lifeline
 // The Bible question each chapter needs (Normal and Hard). Brothers needs the Ethiopian Bible (Jubilees 4:1).
+const Sources = require('./public/sources');
+const GATES_PLAIN = { brothers: 'c22' };
 const GATES = { eden: 'c2', cain: 'c9', abel: 'c10', brothers: 'c21', offerings: 'c12', seth: 'c16' };
 
 // Wild animals and an unwatched flock (a game rule).
@@ -1077,16 +1079,16 @@ function saveCheckpoint(game, map) {
 // Knowledge (Library points and answers) and badges are always kept.
 function loseLife(game, map, why) {
   const d = DIFFICULTY[game.difficulty || 'normal'];
+  game.chapterLivesLost = (game.chapterLivesLost || 0) + 1;   // counts on Easy too, for stars
   if (d.lives === Infinity) { addLog(game, `${why} (On Easy no lifeline is lost.)`); return false; }
   game.lives = (game.lives ?? d.lives) - 1;
   game.livesLost = (game.livesLost || 0) + 1;
-  game.chapterLivesLost = (game.chapterLivesLost || 0) + 1;
   if (game.lives > 0) {
     addLog(game, `${why} A lifeline is lost: ${game.lives} left.`);
     game.story.cards.push(`life:${game.lives}`);
     return false;
   }
-  const keep = { learning: game.learning, badges: game.badges, difficulty: game.difficulty, best: game.best, restarts: (game.restarts || 0) + 1 };
+  const keep = { learning: game.learning, badges: game.badges, difficulty: game.difficulty, best: game.best, restarts: (game.restarts || 0) + 1, helpedTravelers: game.helpedTravelers };
   let fresh, freshMap;
   if (game.difficulty === 'hard' || !game.checkpoint) {
     fresh = newGame(); fresh.seenCreation = true; freshMap = generate(1 + Math.floor(Math.random() * 2147483646));
@@ -1223,6 +1225,7 @@ function answerTrouble(game, id, choice) {
   ];
   const got = gifts[Math.floor(Math.random() * gifts.length)]();
   t.done = true; t.result = `You fed the traveler. In thanks, he left ${got}.`;
+  game.helpedTravelers = (game.helpedTravelers || 0) + 1;
   addLog(game, `🧳 ${t.result} (“Be not forgetful to entertain strangers.” Hebrews 13:2)`);
   return null;
 }
@@ -1919,7 +1922,8 @@ function storyTasks(game, map) {
     need: t.need,
   }));
   // Normal and Hard: the chapter also needs its Bible question, found in the Library.
-  const gate = GATES[stage.id];
+  // Brothers asks a Jubilees question; with the Ethiopian Bible off it asks Genesis 5:4 instead.
+  const gate = !Sources.eth(game.sources) && GATES_PLAIN[stage.id] ? GATES_PLAIN[stage.id] : GATES[stage.id];
   if (gate && DIFFICULTY[game.difficulty || 'normal'].gates) {
     const c = lib.CHALLENGES.find((x) => x.id === gate);
     list.push({ label: `Bible question: “${c.q}” (look in ${c.ref})`, done: !!(game.learning && game.learning.answered[gate]), challenge: gate });
@@ -1929,20 +1933,115 @@ function storyTasks(game, map) {
 
 // Moves the story on when the current chapter's tasks are all done.
 function checkStory(game, map) {
+  moveStory(game, map);
+  upgradeStars(game);
+  checkBadges(game, map);
+}
+
+function moveStory(game, map) {
   for (let guard = 0; guard < 3; guard++) {
     const stage = story.byId[game.story && game.story.stage];
     if (!stage || !stage.tasks.length) return;
     if (!storyTasks(game, map).every((t) => t.done)) return;
     if (stage.done) stage.done(game, storyApi);
     if (stage.after) game.story.cards.push(`after:${stage.id}`);
+    awardStars(game, stage.id);
     const next = story.STAGES[stage.index + 1];
     game.story.stage = next ? next.id : null;
     if (next) {
       if (next.start) next.start(game, storyApi);
       game.story.cards.push(next.id);
+      game.chapterLivesLost = 0;
       saveCheckpoint(game, map);
     }
     game.workers = adults(game);
+  }
+}
+
+// ---------- stars, score and badges (v0.17) ----------
+// Stars for a finished chapter (a game rule):
+//   ★ finish the chapter
+//   ★ no hard times in the chapter (no lifeline lost; on Easy, no hunger or lost flock either)
+//   ★ every Bible question from that chapter answered in the Library (this one can be earned later)
+const chapterQuestions = (id, game) => (game ? learning().visibleQs(game) : lib.CHALLENGES).filter((c) => c.unlock === id);
+const allAnswered = (game, id) => chapterQuestions(id, game).every((c) => game.learning && game.learning.answered[c.id]);
+const learning = () => require('./learning'); // loaded late: learning.js also loads story.js
+
+function awardStars(game, id) {
+  game.stars = game.stars || {};
+  const why = { done: true, safe: !(game.chapterLivesLost > 0), learned: allAnswered(game, id) };
+  const n = 1 + (why.safe ? 1 : 0) + (why.learned ? 1 : 0);
+  const old = game.stars[id];
+  game.stars[id] = { n: Math.max(n, old ? old.n : 0), safe: why.safe || !!(old && old.safe), learned: why.learned || !!(old && old.learned) };
+  game.story.cards.push(`stars:${id}`);
+  addLog(game, `Chapter finished: ${'★'.repeat(game.stars[id].n)}${'☆'.repeat(3 - game.stars[id].n)}`);
+  keepBest(game);
+}
+
+// The third star can come later, when the last of a chapter's Bible questions is answered.
+function upgradeStars(game) {
+  for (const [id, s] of Object.entries(game.stars || {})) {
+    if (s.learned || !allAnswered(game, id)) continue;
+    s.learned = true; s.n = Math.min(3, s.n + 1);
+    addLog(game, `⭐ A star for ${story.byId[id].title}: all of its Bible questions are answered.`);
+    keepBest(game);
+  }
+}
+
+const SCORE_RATE = { easy: 0.75, normal: 1, hard: 1.5 };
+function scoreOf(game) {
+  const stars = Object.values(game.stars || {}).reduce((n, s) => n + s.n, 0);
+  const people = (game.households || []).reduce((n, h) => n + (h.members ? h.members.length : 0), 0);
+  const flock = game.flock ? (game.flock.sheep || 0) + (game.flock.goats || 0) + 2 * ((game.herds && Object.values(game.herds).reduce((n, h) => n + (h.cattle || 0), 0)) || 0) : 0;
+  const buildings = (game.buildings || []).filter((b) => b.done).length;
+  const badges = Object.keys(game.badges || {}).length;
+  const knowledge = (game.learning && game.learning.points) || 0;
+  const parts = { stars: stars * 100, people: people * 20, flock: flock * 2, buildings: buildings * 15, badges: badges * 25, knowledge };
+  const rate = SCORE_RATE[game.difficulty || 'normal'];
+  const total = Math.round(Object.values(parts).reduce((a, b) => a + b, 0) * rate);
+  return { total, rate, parts, stars, maxStars: story.STAGES.filter((s) => s.tasks.length).length * 3 };
+}
+
+function keepBest(game) {
+  game.best = game.best || {};
+  const sc = scoreOf(game);
+  if (!game.best.score || sc.total > game.best.score) game.best.score = sc.total;
+  game.best.stars = game.best.stars || {};
+  for (const [id, s] of Object.entries(game.stars || {})) game.best.stars[id] = Math.max(game.best.stars[id] || 0, s.n);
+}
+
+// Badges are kept for good, even when the game starts over.
+const BADGES = [
+  { id: 'home', icon: '🏠', title: 'A roof overhead', how: 'Build the first shelter.', test: (g) => finished(g, 'shelter').length >= 1 },
+  { id: 'student', icon: '📜', title: 'Student of the Word', how: 'Answer 10 Bible questions in the Library.', test: (g) => Object.keys(g.learning.answered).length >= 10 },
+  { id: 'scribe', icon: '📚', title: 'Scribe', how: 'Answer every Bible question in the Library.', test: (g) => learning().visibleQs(g).every((c) => g.learning.answered[c.id]) },
+  { id: 'ethiopian', icon: '📖', title: 'Reader of Jubilees and Enoch', how: 'Answer a question from the Ethiopian Bible.', test: (g) => lib.CHALLENGES.some((c) => /Jubilees|Enoch/.test(c.ref) && g.learning.answered[c.id]) },
+  { id: 'shepherd', icon: '🐑', title: 'Good shepherd', how: 'Grow the flock and herd to 20 animals.', test: (g) => g.flock.sheep + g.flock.goats >= 20 },
+  { id: 'harvest', icon: '🌾', title: 'Harvest home', how: 'Reap 25 fields of grain.', test: (g) => g.stats.reaped >= 25 },
+  { id: 'stranger', icon: '🧳', title: 'Kind to strangers', how: 'Feed a traveler who asks for help (Hebrews 13:2).', test: (g) => (g.helpedTravelers || 0) >= 1 },
+  { id: 'music', icon: '🎵', title: 'Harp and pipe', how: 'Make a harp or a pipe (Genesis 4:21).', test: (g) => (g.resources.harps || 0) + (g.resources.pipes || 0) >= 1 },
+  { id: 'smith', icon: '⚒', title: 'Bronze worker', how: 'Make a bronze tool (Genesis 4:22).', test: (g) => (g.tools || []).some((t) => /bronze|plowPoint/.test(t.kind)) },
+  { id: 'star3', icon: '⭐', title: 'Three stars', how: 'Earn all 3 stars in a chapter.', test: (g) => Object.values(g.stars || {}).some((s) => s.n >= 3) },
+  { id: 'allstars', icon: '🌟', title: 'Every star', how: 'Earn all 3 stars in every chapter of Genesis 3–5.', test: (g) => story.STAGES.filter((s) => s.tasks.length).every((s) => g.stars && g.stars[s.id] && g.stars[s.id].n >= 3) },
+  { id: 'steady', icon: '❤', title: 'Never went hungry', how: 'Reach Sons and daughters on Normal or Hard without losing a lifeline.', test: (g) => g.difficulty !== 'easy' && g.story.stage === 'families' && !g.livesLost && !g.restarts },
+  { id: 'hard', icon: '🔥', title: 'Through the fire', how: 'Reach Sons and daughters on Hard.', test: (g) => g.difficulty === 'hard' && g.story.stage === 'families' },
+  { id: 'hunter', icon: '🔎', title: 'Scripture hunter', how: 'Finish a weekly Scripture hunt.', test: (g) => (g.learning.huntsDone || 0) >= 1 },
+  { id: 'hunter4', icon: '🏅', title: 'Faithful hunter', how: 'Finish 4 weekly Scripture hunts.', test: (g) => (g.learning.huntsDone || 0) >= 4 },
+  { id: 'verses', icon: '💎', title: 'Verse collector', how: 'Collect 10 verses in Scripture hunts.', test: (g) => (g.learning.verses || []).length >= 10 },
+];
+
+function checkBadges(game) {
+  if (!game.learning) game.learning = { points: 0, answered: {}, tries: {} };
+  game.badges = game.badges || {};
+  for (const b of BADGES) {
+    if (game.badges[b.id]) continue;
+    let ok = false;
+    try { ok = !!b.test(game); } catch (e) { ok = false; }
+    if (!ok) continue;
+    game.badges[b.id] = { at: Date.now(), year: Math.floor(game.day / story.YEAR_DAYS) + 1 };
+    game.story.cards.push(`badge:${b.id}`);
+    addLog(game, `${b.icon} New badge: ${b.title}.`);
+    keepBest(game);
   }
 }
 
@@ -2006,6 +2105,10 @@ function rules() {
     mendCost: MEND_COST,
     difficulty: Object.fromEntries(Object.entries(DIFFICULTY).map(([k, v]) => [k, { ...v, lives: v.lives === Infinity ? null : v.lives }])),
     troubles: TROUBLES,
+    badges: BADGES.map(({ test, ...b }) => b),
+    stages: story.STAGES.map((st) => ({ id: st.id, title: st.title, refs: st.refs, tasks: st.tasks.length })),
+    scoreRate: SCORE_RATE,
+    chapterQs: Object.fromEntries(story.STAGES.map((st) => [st.id, chapterQuestions(st.id).map((c) => ({ id: c.id, eth: learning().isEth(c) }))])),
     campCap: CAMP_CAP,
     mealDays: MEAL_DAYS,
     lossEvery: LOSS_EVERY,
@@ -2013,4 +2116,5 @@ function rules() {
 }
 
 module.exports = { newGame, migrate, advance, setSpeed, build, gather, remove, fieldWork, shear, offer, storySeen, checkStory, storyTasks, flockStatus, rules, calendar,
-  crewView, placesList, moveWorker, giveTool, startWork, stopWork, herdView, moveHerd, answerTrouble, saveCheckpoint, DIFFICULTY };
+  crewView, placesList, moveWorker, giveTool, startWork, stopWork, herdView, moveHerd, answerTrouble, saveCheckpoint, DIFFICULTY,
+  scoreOf, checkBadges, keepBest, BADGES };
