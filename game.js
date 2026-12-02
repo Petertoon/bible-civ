@@ -96,6 +96,11 @@ const BUILDINGS = {
     ground: ['G', 'F', 'H', 'S'],
     note: 'A place of worship and offering, as Abel and Noah built (Genesis 4:4; 8:20).',
   },
+  pillar: {
+    name: 'Memorial stone', cost: { stone: 4 }, days: 1,
+    ground: ['G', 'F', 'H', 'S'],
+    note: 'A standing stone to remember someone who has died, as Jacob set a pillar on Rachel’s grave (Genesis 35:20).',
+  },
 };
 
 // What a worker can gather from things on the map.
@@ -195,7 +200,8 @@ const FLOCK_LOW = 2;           // the flock driven down to its last pair by wild
 // The Bible question each chapter needs (Normal and Hard). Brothers needs the Ethiopian Bible (Jubilees 4:1).
 const Sources = require('./public/sources');
 const GATES_PLAIN = { brothers: 'c22' };
-const GATES = { eden: 'c2', cain: 'c9', abel: 'c10', brothers: 'c21', offerings: 'c12', seth: 'c16' };
+const GATES = { eden: 'c2', cain: 'c9', abel: 'c10', brothers: 'c21', offerings: 'c12', seth: 'c16',
+  enosh: 'c23', generations: 'c25', enoch: 'c26', adam: 'c28', noah: 'c30' };
 
 // Wild animals and an unwatched flock (a game rule).
 // After WATCH_GRACE days with no one keeping the flock, wild animals take one
@@ -334,7 +340,19 @@ const isGrown = (m) => m.created || m.age >= GROWN_AGE;
 const adults = (game) => people(game).filter(isGrown).length;
 
 // Brings games saved by older versions up to date.
+// v0.19: birth years (since creation) and family ties for the people of Phase 1.
+function lineTies(game) {
+  const ps = people(game), by = (n) => ps.find((m) => m.name === n && (m.label === 'scripture' || m.label === 'tradition' || m.created));
+  const adam = by('Adam');
+  if (!adam) return;
+  const born = { Adam: 0, Eve: 0, Cain: 64, Abel: 71, Awan: 78, Seth: 130, Azura: 134 };
+  for (const [n, y] of Object.entries(born)) { const m = by(n); if (m && m.born === undefined) m.born = y; }
+  for (const n of ['Cain', 'Abel', 'Awan', 'Seth', 'Azura']) { const m = by(n); if (m && !m.father) { m.father = adam.id; } }
+  const eve = by('Eve'); if (eve && !eve.wifeOf) eve.wifeOf = adam.id;
+}
+
 function migrate(game) {
+  if (game.households) lineTies(game);
   if (!game.climate) {
     game.climate = 'mist';
     addLog(game, 'A mist goes up from the earth and waters the ground (Genesis 2:6).');
@@ -933,7 +951,7 @@ function familyEvents(game, c) {
   // Wheat harvest and feasting: well-fed families may welcome a child.
   if (c.monthIndex === BIRTH_FEAST_MONTH && !game.hungry) {
     for (const h of game.households) {
-      if (h.biblical) continue; // biblical births follow the story, not chance
+      if (h.biblical || h.line) continue; // biblical births follow the story, not chance
       const parents = h.members.filter((m) => m.parent);
       const kids = h.members.filter((m) => !m.parent && !isGrown(m)).length;
       if (parents.length === 2 && kids < MAX_CHILDREN && grain() >= seedReserve(game) + 5 && Math.random() < 0.6) {
@@ -950,7 +968,7 @@ function familyEvents(game, c) {
     const home = freeShelter(game);
     if (!home) return;
     for (const h of game.households) {
-      if (h.biblical) continue;
+      if (h.biblical || h.line) continue;
       const child = h.members.find((m) => !m.parent && m.age >= 16);
       if (!child) continue;
       h.members = h.members.filter((m) => m.id !== child.id);
@@ -1839,7 +1857,7 @@ function crewView(game, map) {
     return {
       id: w.id, kind: w.kind, name: w.name, rate: w.rate,
       age: m ? m.age : undefined, sex: m ? m.sex : undefined, created: m ? !!m.created : undefined,
-      label: m ? m.label : 'reconstruction', role: m ? m.role : undefined,
+      label: m ? m.label : w.obj.line ? 'scripture' : 'reconstruction', role: m ? m.role : undefined,
       members: w.kind === 'team' ? w.obj.members.map((x) => ({ name: x.name, age: x.age })) : undefined,
       place: w.obj.place, placeName: placeName(game, w.obj.place),
       eating: (w.obj.eating || 0) > 0, away: Math.floor(w.obj.away || 0),
@@ -1879,11 +1897,79 @@ const storyApi = {
       }
     }
   },
+  // ---- Phase 2: the generations of Adam (Genesis 5) ----
+  // The year since creation (A.M.), counted from anyone whose birth year is known.
+  am(game) { return yearAM(game); },
+  // Jump ahead to a year since creation.
+  toYear(game, year) { const n = Math.max(0, year - yearAM(game)); storyApi.passYears(game, n); return n; },
+  // A child born in Seth's line, into the player's own family (the one with person cards).
+  bornLine(game, p) {
+    const h = game.households.find((x) => x.biblical) || game.households[0];
+    const m = { id: game.nextPerson++, age: Math.max(0, yearAM(game) - p.born), ...p };
+    h.members.push(m);
+    return m;
+  },
+  // A wife for a man of the line. If she comes from outside the family, she joins his household.
+  marry(game, husband, p) {
+    const hm = people(game).find((m) => m.name === husband && m.label === 'scripture');
+    if (!hm) return null;
+    const h = game.households.find((x) => x.members.includes(hm));
+    const w = { id: game.nextPerson++, sex: 'f', age: Math.max(16, hm.age - 3), parent: true, wifeOf: hm.id, ...p };
+    hm.parent = true;
+    h.members.push(w);
+    return w;
+  },
+  // Someone of the line dies (or, for Enoch, is taken). A widow stays in her household.
+  dies(game, name, note) {
+    for (const h of [...game.households]) {
+      const m = h.members.find((x) => x.name === name && (x.label === 'scripture' || x.created));
+      if (!m) continue;
+      stopJob(game, `p${m.id}`);
+      for (const t of game.tools) if (t.holder === `p${m.id}`) t.holder = null;
+      h.members = h.members.filter((x) => x !== m);
+      game.remembered.push({ name: m.name, note, ref: m.ref });
+      if (!h.members.length) dropHousehold(game, h);
+      return m;
+    }
+    return null;
+  },
+  // The family with person cards becomes the given man's household: him, his wife and his children.
+  // Everyone else in it moves out by couple into households of their own (House of Seth and so on).
+  newGeneration(game, headName) {
+    lineTies(game);
+    const main = game.households.find((x) => x.biblical);
+    const head = main && main.members.find((m) => m.name === headName);
+    if (!head) return;
+    const keep = (m) => m === head || m.wifeOf === head.id || m.father === head.id;
+    const leaving = main.members.filter((m) => !keep(m));
+    const groups = new Map();
+    for (const m of leaving) {
+      const key = m.sex === 'm' ? m.id : m.wifeOf && leaving.some((x) => x.id === m.wifeOf) ? m.wifeOf : m.father && leaving.some((x) => x.id === m.father) ? m.father : m.id;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(m);
+    }
+    for (const [key, members] of groups) {
+      const man = members.find((m) => m.id === key) || members[0];
+      const home = freeShelter(game);
+      const h = { id: Math.max(...game.households.map((x) => x.id)) + 1, name: `House of ${man.name}`, home: home ? home.id : 'camp', line: true,
+        note: 'A household of Seth’s line, named in Genesis 5.', members };
+      for (const m of members) {
+        stopJob(game, `p${m.id}`);
+        for (const t of game.tools) if (t.holder === `p${m.id}`) t.holder = game.tools.some((x) => x.holder === `h${h.id}`) ? null : `h${h.id}`;
+      }
+      game.households.push(h);
+    }
+    main.members = main.members.filter(keep);
+    const wife = main.members.find((m) => m.wifeOf === head.id);
+    main.name = wife ? `${head.name} and ${wife.name}` : head.name;
+    if (groups.size) addLog(game, `${[...groups.values()].map((g) => `${g.find((m) => m.sex === 'm') ? 'House of ' + g.find((m) => m.sex === 'm').name : g[0].name}`).join(', ')} now live${groups.size === 1 ? 's' : ''} in a household of their own. ${head.name}’s family is the one you lead.`);
+  },
   // Many years go by at once, so the story can follow the Bible's timeline.
   passYears(game, years) {
     if (years <= 0) return;
     game.day += years * story.YEAR_DAYS;
     for (const m of people(game)) m.age += years;
+    if (years >= 40) for (const h of game.households) if (!h.biblical && !h.line) renewFamily(game, h, years);
     ensureHerds(game);
     for (const p of herdPlaceIds(game)) {
       const h = game.herds[p], total = herdCount(h), grown = Math.min(placeSpace(game, p), total * 2);
@@ -1910,6 +1996,35 @@ const storyApi = {
   },
 };
 
+// The year since creation, from anyone in the line whose birth year is known (a game rule:
+// years follow Genesis 5 in the KJV and WEB).
+function yearAM(game) {
+  for (const m of people(game)) if (m.born !== undefined) return m.born + m.age;
+  const adam = people(game).find((m) => m.name === 'Adam');
+  return adam ? adam.age : Math.floor(game.day / story.YEAR_DAYS);
+}
+
+function dropHousehold(game, h) {
+  stopJob(game, `h${h.id}`);
+  for (const t of game.tools) if (t.holder === `h${h.id}`) t.holder = null;
+  game.households = game.households.filter((x) => x !== h);
+}
+
+// After a long jump, a made-up family (not named in Scripture) is led by its grandchildren.
+function renewFamily(game, h, years) {
+  const dadAge = 26 + Math.floor(Math.random() * 16);
+  h.members = []; // names are picked one by one, so no two in the family share a name
+  const dad = { id: game.nextPerson++, name: pickName(game, 'm'), sex: 'm', age: dadAge, parent: true };
+  h.members.push(dad);
+  const mom = { id: game.nextPerson++, name: pickName(game, 'f'), sex: 'f', age: dadAge - 2 - Math.floor(Math.random() * 4), parent: true };
+  h.members.push(mom);
+  for (let i = 0, n = 1 + Math.floor(Math.random() * 3); i < n; i++) {
+    const sex = Math.random() < 0.5 ? 'm' : 'f';
+    h.members.push({ id: game.nextPerson++, name: pickName(game, sex), sex, age: 2 + Math.floor(Math.random() * 14) });
+  }
+  addLog(game, `${years} years passed in the ${h.name}. ${dad.name} and ${mom.name}, of a later generation, lead the family now.`);
+}
+
 function storyTasks(game, map) {
   const stage = story.byId[game.story && game.story.stage];
   if (!stage) return null;
@@ -1919,7 +2034,7 @@ function storyTasks(game, map) {
     label: t.label,
     done: !!t.check(game, f, st),
     have: t.have ? Math.floor(t.have(game, f, st)) : undefined,
-    need: t.need,
+    need: typeof t.need === 'function' ? t.need(game, f, st) : t.need,
   }));
   // Normal and Hard: the chapter also needs its Bible question, found in the Library.
   // Brothers asks a Jubilees question; with the Ethiopian Bible off it asks Genesis 5:4 instead.
@@ -1949,6 +2064,7 @@ function moveStory(game, map) {
     const next = story.STAGES[stage.index + 1];
     game.story.stage = next ? next.id : null;
     if (next) {
+      game.story.base = { ...game.stats, answered: Object.keys((game.learning && game.learning.answered) || {}).length };
       if (next.start) next.start(game, storyApi);
       game.story.cards.push(next.id);
       game.chapterLivesLost = 0;
@@ -2022,11 +2138,12 @@ const BADGES = [
   { id: 'music', icon: '🎵', title: 'Harp and pipe', how: 'Make a harp or a pipe (Genesis 4:21).', test: (g) => (g.resources.harps || 0) + (g.resources.pipes || 0) >= 1 },
   { id: 'smith', icon: '⚒', title: 'Bronze worker', how: 'Make a bronze tool (Genesis 4:22).', test: (g) => (g.tools || []).some((t) => /bronze|plowPoint/.test(t.kind)) },
   { id: 'star3', icon: '⭐', title: 'Three stars', how: 'Earn all 3 stars in a chapter.', test: (g) => Object.values(g.stars || {}).some((s) => s.n >= 3) },
-  { id: 'allstars', icon: '🌟', title: 'Every star', how: 'Earn all 3 stars in every chapter of Genesis 3–5.', test: (g) => story.STAGES.filter((s) => s.tasks.length).every((s) => g.stars && g.stars[s.id] && g.stars[s.id].n >= 3) },
-  { id: 'steady', icon: '❤', title: 'Never went hungry', how: 'Reach Sons and daughters on Normal or Hard without losing a lifeline.', test: (g) => g.difficulty !== 'easy' && g.story.stage === 'families' && !g.livesLost && !g.restarts },
-  { id: 'hard', icon: '🔥', title: 'Through the fire', how: 'Reach Sons and daughters on Hard.', test: (g) => g.difficulty === 'hard' && g.story.stage === 'families' },
+  { id: 'allstars', icon: '🌟', title: 'Every star', how: 'Earn all 3 stars in every chapter.', test: (g) => story.STAGES.filter((s) => s.tasks.length).every((s) => g.stars && g.stars[s.id] && g.stars[s.id].n >= 3) },
+  { id: 'steady', icon: '❤', title: 'Never went hungry', how: 'Finish Phase 1 on Normal or Hard without losing a lifeline.', test: (g) => g.difficulty !== 'easy' && !!(g.stars || {}).families && !g.livesLost && !g.restarts },
+  { id: 'hard', icon: '🔥', title: 'Through the fire', how: 'Finish Phase 1 on Hard.', test: (g) => g.difficulty === 'hard' && !!(g.stars || {}).families },
   { id: 'hunter', icon: '🔎', title: 'Scripture hunter', how: 'Finish a weekly Scripture hunt.', test: (g) => (g.learning.huntsDone || 0) >= 1 },
   { id: 'hunter4', icon: '🏅', title: 'Faithful hunter', how: 'Finish 4 weekly Scripture hunts.', test: (g) => (g.learning.huntsDone || 0) >= 4 },
+  { id: 'phase2', icon: '📜', title: 'The book of the generations', how: 'Reach Noah’s birth in Phase 2 (Genesis 5:29).', test: (g) => ['noah'].includes(g.story.stage) || !!(g.stars || {}).noah },
   { id: 'verses', icon: '💎', title: 'Verse collector', how: 'Collect 10 verses in Scripture hunts.', test: (g) => (g.learning.verses || []).length >= 10 },
 ];
 
@@ -2053,7 +2170,8 @@ function storySeen(game) {
 
 // Genesis 4:3-4: Cain brings grain, Abel a lamb from the flock.
 function offer(game, map, x, y) {
-  if (!game.story || game.story.stage !== 'offerings') return 'Offerings are part of the story later on.';
+  const stage = game.story && story.byId[game.story.stage];
+  if (!stage || !(stage.id === 'offerings' || stage.offering)) return 'Offerings are part of the story later on.';
   const altar = game.buildings.find((b) => b.x === x && b.y === y && b.type === 'altar' && b.done);
   if (!altar) return 'Bring offerings at a finished altar.';
   const grain = game.resources.barley + game.resources.wheat;
@@ -2067,7 +2185,9 @@ function offer(game, map, x, y) {
   }
   takeAnimals(game, 'sheep', 1);
   game.stats.offerings += 1;
-  addLog(game, 'Cain brought of the fruit of the ground, and Abel brought of the firstlings of his flock. (Genesis 4:3–4)');
+  addLog(game, stage.id === 'offerings'
+    ? 'Cain brought of the fruit of the ground, and Abel brought of the firstlings of his flock. (Genesis 4:3–4)'
+    : 'The family gathered at the altar and called upon the name of the LORD, bringing grain and a lamb. (Genesis 4:26)');
   return null;
 }
 
@@ -2106,7 +2226,7 @@ function rules() {
     difficulty: Object.fromEntries(Object.entries(DIFFICULTY).map(([k, v]) => [k, { ...v, lives: v.lives === Infinity ? null : v.lives }])),
     troubles: TROUBLES,
     badges: BADGES.map(({ test, ...b }) => b),
-    stages: story.STAGES.map((st) => ({ id: st.id, title: st.title, refs: st.refs, tasks: st.tasks.length })),
+    stages: story.STAGES.map((st) => ({ id: st.id, title: st.title, refs: st.refs, tasks: st.tasks.length, phase: st.phase || 1, offering: st.id === 'offerings' || !!st.offering })),
     scoreRate: SCORE_RATE,
     chapterQs: Object.fromEntries(story.STAGES.map((st) => [st.id, chapterQuestions(st.id).map((c) => ({ id: c.id, eth: learning().isEth(c) }))])),
     campCap: CAMP_CAP,
@@ -2117,4 +2237,4 @@ function rules() {
 
 module.exports = { newGame, migrate, advance, setSpeed, build, gather, remove, fieldWork, shear, offer, storySeen, checkStory, storyTasks, flockStatus, rules, calendar,
   crewView, placesList, moveWorker, giveTool, startWork, stopWork, herdView, moveHerd, answerTrouble, saveCheckpoint, DIFFICULTY,
-  scoreOf, checkBadges, keepBest, BADGES };
+  scoreOf, checkBadges, keepBest, BADGES, storyApi, yearAM };
