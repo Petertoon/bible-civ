@@ -427,7 +427,8 @@ function renderStory() {
   if (!stage) { strip.classList.add('hidden'); }
   else {
     strip.classList.remove('hidden');
-    $('#story-num').textContent = stage.number;
+    $('#story-num').textContent = stage.phase === 2 ? `${stage.number} · Phase 2` : stage.number;
+    $('.brand-sub').textContent = stage.phase === 2 ? 'Genesis: The Generations of Adam' : 'Genesis: The First Settlement';
     $('#story-refs').textContent = stage.refs;
     $('#story-title').textContent = stage.title;
     const tasks = g.storyTasks || [];
@@ -702,8 +703,9 @@ function showTile(t) {
     const family = (gameState.households || []).find((h) => h.home === t.building.id);
     const status = family ? `Home of the ${family.name}` : t.building.done ? 'Finished' : `Being built: ${Math.floor((t.job ? t.job.progress : 0) * 100)}%`;
     box.innerHTML = `<strong>${esc(b.name)}</strong><span>${esc(b.note)}</span><span class="muted">${status} · on ${esc(t.terrain.toLowerCase())}</span>${where}`;
-    const offering = t.building.type === 'altar' && t.building.done && gameState.story && gameState.story.stage === 'offerings'
-      ? `<button class="btn small primary" data-act="offer" type="button">Bring the offerings (5 grain and 1 sheep)</button> ` : '';
+    const offerStage = gameState.story && (rules.stages || []).find((x) => x.id === gameState.story.stage);
+    const offering = t.building.type === 'altar' && t.building.done && offerStage && offerStage.offering
+      ? `<button class="btn small primary" data-act="offer" type="button">Bring ${offerStage.id === 'offerings' ? 'the offerings' : 'an offering'} (5 grain and 1 sheep)</button> ` : '';
     actions.innerHTML = offering + (t.building.done
       ? `<button class="btn small danger" data-act="remove" type="button">Take down (half the materials back)</button>`
       : `<button class="btn small" data-act="remove" type="button">Stop building (all materials back)</button>`);
@@ -842,6 +844,7 @@ function renderLibrary() {
   const body = $('#lib-body');
   if (libTab === 'scripture') return renderReader();
   if (libTab === 'timeline') return renderTimeline();
+  ethLegend();
   if (libTab === 'challenges') return renderChallenges();
   if (libTab === 'hunt') return renderHunt();
   if (libTab === 'collection') return renderCollection();
@@ -895,13 +898,15 @@ async function renderReader() {
   } catch (err) { body.innerHTML = `<div class="reader">${esc(err.message)}</div>`; }
 }
 
+function ethLegend() { $$('.eth-legend').forEach((el) => el.classList.toggle('hidden', !Sources.eth(mySources()))); }
+
 function renderTimeline() {
   const rows = libData.timeline;
   const intro = libData.entries.find((e) => e.id === 'timeline-adam');
   $('#lib-body').innerHTML = `
     <div class="entry" style="margin-bottom:12px">
       <span class="tag scripture">Bible</span> ${libData.eth ? '<span class="tag tradition">Ethiopian Bible</span>' : ''}
-      <h3>From Adam to Seth</h3>
+      <h3>${esc(intro && !intro.locked ? intro.title : 'From Adam to Noah')}</h3>
       <p>${linkRefs(intro && !intro.locked ? intro.explore : '')}</p>
       <p class="muted">${esc(intro && !intro.locked ? intro.deeper : '')}</p>
     </div>
