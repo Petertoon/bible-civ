@@ -114,6 +114,8 @@
           </div>
           <button class="sound-btn" id="sound-btn" type="button" aria-label="Sound on or off">🔊</button>
         </div>
+        <div class="lives-row"><span id="diff-badge" class="diff-badge">Normal</span><span id="lives" class="lives" title="Lifelines"></span></div>
+        <div id="troubles" class="troubles hidden"></div>
         <nav class="viewbar" aria-label="Settlement views">
           <div class="views" id="home-views">
             <button type="button" data-hv="people">👪 People<span class="badge hidden" id="idle-badge"></span></button>
@@ -332,8 +334,23 @@
         </form>
       </div>
       <div class="card">
+        <h3>Difficulty</h3>
+        <p>You are playing on <b id="diff-now">Normal</b>. <span id="diff-note"></span></p>
+        <label class="inline-label">Make it easier
+          <select id="diff-lower"></select>
+        </label>
+        <p class="muted">You can make the game easier at any time. To play on a harder level, start over below and pick it.</p>
+      </div>
+      <div class="card">
         <h3>Start over</h3>
-        <p>Begin again with Adam and Eve in a brand-new valley. Your current settlement will be gone for good.</p>
+        <p>Begin again with Adam and Eve in a brand-new valley. Your current settlement will be gone for good, but everything you have learned in the Library is kept.</p>
+        <label class="inline-label">Difficulty for the new game
+          <select id="start-diff">
+            <option value="easy">Easy: for children, no lifelines lost</option>
+            <option value="normal" selected>Normal: 3 lifelines, Bible questions move the story on</option>
+            <option value="hard">Hard: lose all lifelines and start from Genesis 1, top speed 2×</option>
+          </select>
+        </label>
         <button class="btn danger" id="start-over" type="button">Start over</button>
       </div>
       <div class="card adult-only">
