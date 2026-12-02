@@ -1,8 +1,25 @@
-[README (41).md](https://github.com/user-attachments/files/35713660/README.41.md)
+[README (42).md](https://github.com/user-attachments/files/35715631/README.42.md)
 # Biblical Civilization (bible-civ)
 
 Learn Bible history and world history by building a community through the ages.
 Phase 1: **Genesis: The First Settlement**.
+
+## Version 0.16.0 — Challenge and replay, part 1: lifelines, difficulty, random events, Bible questions
+
+- **Difficulty levels**, picked when you start over (Settings → Start over):
+  - **Easy:** for children. No lifelines are lost and no Bible questions are needed to move on.
+  - **Normal:** 3 lifelines. Lose them all and the chapter starts again from where it began. Each chapter needs its Bible question.
+  - **Hard:** 3 lifelines. Lose them all and the game starts over from Genesis 1 in a new valley. Top speed is 2×, and troubles come more often.
+  - You can make a game easier at any time (Settings → Difficulty), but not harder without starting over. What you learned in the Library is always kept.
+- **Lifelines (❤):** shown under the speed buttons. A lifeline is lost when the family goes **20 days hungry**, or when **wild animals take the flock down to its last pair**. Each loss shows a story card; losing the last one shows a restart card.
+- **Random events ("troubles"):** about one month in six (Normal), something happens. The warning box under the resources shows what needs an answer and how many days are left.
+  - 🤒 **A sick herd:** send a shepherd to that herd within 5 days, or 2 animals die.
+  - 🐛 **Pests in a field:** send anyone to that field within 3 days, or half the crop is lost.
+  - 🔥 **Fire at the camp:** some firewood and wood burn (less if someone is keeping the camp).
+  - 🌫 **A lean season of mist:** grazing grows back at half speed for two months.
+  - 🧳 **A traveler needs help:** give 5 food or send them away. Helping brings a random gift in return (Hebrews 13:2).
+  - 🍯 **Wild bees:** +5 honey and fruit.
+- **Bible questions move the story on (Normal and Hard):** each chapter has one Bible question in its task list, with a link straight to that question in the Library. The *Brothers* chapter's question is from the Ethiopian Bible (Jubilees 4:1).
 
 ## Version 0.15.0 — Stage C: skills of Lamech's sons, and a Pause button
 
