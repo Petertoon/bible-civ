@@ -20,9 +20,10 @@ const { pool, init } = require('./db');
 const { generate } = require('./mapgen');
 const game = require('./game');
 const learning = require('./learning');
+const Sources = require('./public/sources');
 const story = require('./story');
 
-const VERSION = '0.16.0';
+const VERSION = '0.18.0';
 const PORT = process.env.PORT || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
@@ -71,10 +72,11 @@ async function insertUser(fields) {
   for (let tries = 0; tries < 5; tries++) {
     try {
       const r = await pool.query(
-        `INSERT INTO users (username, display_name, email, password_hash, account_type, parent_id, friend_code, is_admin)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+        `INSERT INTO users (username, display_name, email, password_hash, account_type, parent_id, friend_code, is_admin, prefs)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
         [fields.username, fields.displayName, fields.email || null, fields.passwordHash,
-         fields.accountType, fields.parentId || null, friendCode(), !!fields.isAdmin]
+         fields.accountType, fields.parentId || null, friendCode(), !!fields.isAdmin,
+         { sources: fields.sources || Sources.DEFAULT_NEW }]
       );
       return r.rows[0].id;
     } catch (e) {
@@ -98,7 +100,15 @@ function publicUser(u) {
     bibleVersion: u.bible_version,
     isAdmin: u.is_admin,
     prefs: soundPrefs(u.prefs),
+    sources: sourcesOf(u),
+    sourcesLocked: u.account_type === 'child', // a parent sets this for a child
   };
+}
+
+// Bible sources (v0.18). Players from before v0.18 have none saved and keep all three.
+function sourcesOf(u) {
+  const s = u && u.prefs && u.prefs.sources;
+  return Sources.LEVELS[s] ? s : Sources.DEFAULT_OLD;
 }
 
 // Sound settings, with safe defaults: sound on, volume 70, reading aloud off.
@@ -106,6 +116,7 @@ function soundPrefs(p = {}, next = {}) {
   const pick = (k, d) => (next[k] !== undefined ? next[k] : p && p[k] !== undefined ? p[k] : d);
   const vol = Number.parseInt(pick('volume', 70), 10);
   return {
+    ...(p && p.sources ? { sources: p.sources } : {}), // changed only through setSources
     sound: pick('sound', true) === true || pick('sound', true) === 'on',
     volume: Number.isFinite(vol) ? Math.max(0, Math.min(100, vol)) : 70,
     readAloud: pick('readAloud', false) === true || pick('readAloud', false) === 'on',
@@ -255,9 +266,12 @@ app.post('/api/settings', requireLogin, wrap(async (req, res) => {
     if (backup && !EMAIL_RE.test(backup)) return res.status(400).json({ error: 'Backup email is not valid.' });
   }
   const prefs = req.body.prefs ? soundPrefs(u.prefs, req.body.prefs) : soundPrefs(u.prefs);
+  if (u.account_type !== 'child' && Sources.LEVELS[req.body.sources]) prefs.sources = req.body.sources;
+  const sources = prefs.sources || sourcesOf(u);
+  const version = Sources.level(sources).versions.includes(bible) ? bible : 'KJV';
   await pool.query(
     'UPDATE users SET theme=$1, bible_version=$2, display_name=$3, backup_email=$4, prefs=$5 WHERE id=$6',
-    [theme, bible, displayName, backup, prefs, u.id]
+    [theme, version, displayName, backup, prefs, u.id]
   );
   res.json({ user: publicUser(await getUser(u.id)) });
 }));
@@ -342,7 +356,7 @@ app.post('/api/children', requireLogin, wrap(requireAdult), wrap(async (req, res
   if (taken.rowCount) return res.status(400).json({ error: 'That username is already in use.' });
   await insertUser({
     username, displayName, passwordHash: await bcrypt.hash(password, 10),
-    accountType: 'child', parentId: req.user.id,
+    accountType: 'child', parentId: req.user.id, sources: sourcesOf(req.user),
   });
   res.json({ ok: true });
 }));
@@ -351,6 +365,18 @@ async function ownChild(parentId, childId) {
   const r = await pool.query('SELECT * FROM users WHERE id=$1 AND parent_id=$2', [childId, parentId]);
   return r.rows[0];
 }
+
+// A parent picks which Bible sources a child's game uses. The child can't change it.
+app.post('/api/children/:id/sources', requireLogin, wrap(requireAdult), wrap(async (req, res) => {
+  const child = await ownChild(req.user.id, Number(req.params.id));
+  if (!child) return res.status(404).json({ error: 'Child account not found.' });
+  const sources = String(req.body.sources || '');
+  if (!Sources.LEVELS[sources]) return res.status(400).json({ error: 'Pick a Bible sources choice.' });
+  const prefs = { ...(child.prefs || {}), sources };
+  const version = Sources.level(sources).versions.includes(child.bible_version) ? child.bible_version : 'KJV';
+  await pool.query('UPDATE users SET prefs=$1, bible_version=$2 WHERE id=$3', [prefs, version, child.id]);
+  res.json({ ok: true, sources });
+}));
 
 app.post('/api/children/:id/password', requireLogin, wrap(requireAdult), wrap(async (req, res) => {
   const child = await ownChild(req.user.id, Number(req.params.id));
@@ -450,6 +476,7 @@ function publicGame(g, map) {
     herds: map ? game.herdView(g, map) : null,
     places: game.placesList(g),
     learningSummary: learning.summary(g),
+    score: game.scoreOf(g),
   };
 }
 
@@ -482,6 +509,8 @@ async function withSettlement(uid, fn) {
     const data = row.data;
     if (!data.game) data.game = game.newGame(); // settlements made before Step 3
     game.migrate(data.game);                    // add anything newer versions need
+    const who = await client.query('SELECT prefs FROM users WHERE id=$1', [uid]);
+    data.game.sources = sourcesOf(who.rows[0]);  // Bible sources setting (v0.18)
     const result = fn(data, row);
     await client.query('UPDATE settlements SET data=$1, updated_at=now() WHERE id=$2', [data, row.id]);
     await client.query('COMMIT');
@@ -590,11 +619,33 @@ app.get('/api/library', requireLogin, wrap(async (req, res) => {
   res.json(learning.library(row.data.game));
 }));
 
-app.get('/api/bible/:version/:chapter', requireLogin, (req, res) => {
-  const c = learning.chapter(String(req.params.version).toUpperCase(), req.params.chapter, String(req.query.book || ''));
+app.get('/api/bible/:version/:chapter', requireLogin, wrap(async (req, res) => {
+  const version = String(req.params.version).toUpperCase();
+  const u = await getUser(req.session.userId);
+  if (!Sources.level(sourcesOf(u)).versions.includes(version)) {
+    return res.status(403).json({ error: 'That Bible is turned off in Settings → Bible sources.' });
+  }
+  const c = learning.chapter(version, req.params.chapter, String(req.query.book || ''));
   if (!c) return res.status(404).json({ error: 'That chapter is not in the Library yet.' });
   res.json(c);
-});
+}));
+
+// Weekly Scripture hunt (v0.17): the same 3 verses for everyone this week.
+app.get('/api/hunt', requireLogin, wrap(async (req, res) => {
+  const { row } = await withSettlement(req.session.userId, (data) => { learning.hunt(data.game); });
+  res.json(learning.hunt(row.data.game));
+}));
+
+app.post('/api/hunt/answer', requireLogin, wrap(async (req, res) => {
+  let result;
+  const { row } = await withSettlement(req.session.userId, (data) => {
+    game.advance(data.game, data.map);
+    result = learning.huntAnswer(data.game, String(req.body.id || ''), num(req.body.choice));
+    game.checkStory(data.game, data.map); // badges
+  });
+  if (result.error) return res.status(400).json({ error: result.error });
+  res.json({ ...result, hunt: learning.hunt(row.data.game), game: publicGame(row.data.game, row.data.map) });
+}));
 
 app.post('/api/library/answer', requireLogin, wrap(async (req, res) => {
   let result;
