@@ -47,6 +47,8 @@ const STAGES = [
       '“And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD.” (Genesis 4:1)',
       'Bring in your first harvest. Then the years pass: Genesis does not say when Cain was born, but the Book of Jubilees (in the Ethiopian Bible) puts it in years 64–70 after creation.',
     ],
+    // shown instead when the player's Bible sources leave out the Ethiopian Bible (v0.18)
+    textPlain: { 1: 'Bring in your first harvest. Then the years pass: Genesis does not say how many years went by before Cain was born.' },
     tasks: [
       { label: 'Reap your first harvest', check: (g) => g.stats.reaped >= 1 },
     ],
@@ -102,6 +104,7 @@ const STAGES = [
       '“And Abel was a keeper of sheep, but Cain was a tiller of the ground.” (Genesis 4:2)',
       'Years have passed. Cain works the fields and Abel watches the flock. Adam and Eve also have a daughter: Scripture says Adam “begat sons and daughters” (Genesis 5:4), and the Book of Jubilees (in the Ethiopian Bible) names her Awan. Grow the farm, grow the flock, and build an altar.',
     ],
+    textPlain: { 1: 'Years have passed. Cain works the fields and Abel watches the flock. Adam and Eve also have a daughter: Scripture says Adam “begat sons and daughters” (Genesis 5:4) but does not name them. The game calls her Awan, a name from an old tradition. Grow the farm, grow the flock, and build an altar.' },
     tasks: [
       { label: 'Have 3 fields', check: (g, f) => f(g, 'field') >= 3, have: (g, f) => f(g, 'field'), need: 3 },
       { label: 'Grow the flock to 12 animals', check: (g) => g.flock.sheep + g.flock.goats >= 12, have: (g) => g.flock.sheep + g.flock.goats, need: 12 },
@@ -216,7 +219,7 @@ const byId = Object.fromEntries(STAGES.map((s, i) => [s.id, { ...s, index: i }])
 // What the page needs: titles, text and task labels (no rule code).
 function publicStages() {
   return STAGES.map((s) => ({
-    id: s.id, title: s.title, refs: s.refs, text: s.text,
+    id: s.id, title: s.title, refs: s.refs, text: s.text, textPlain: s.textPlain || null,
     tasks: s.tasks.map((t) => ({ label: t.label })),
     after: s.after || null,
   }));
