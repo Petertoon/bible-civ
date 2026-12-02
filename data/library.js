@@ -175,6 +175,7 @@ const CHALLENGES = [
   { id: 'c19', unlock: 'families', ref: 'Genesis 5:24', q: 'Who “walked with God: and he was not; for God took him”?', choices: ['Seth', 'Enoch', 'Methuselah', 'Noah'], answer: 1, reward: { wood: 5 } },
   { id: 'c20', unlock: 'families', ref: 'Genesis 5:27', q: 'Who lived the longest of anyone in Genesis 5?', choices: ['Adam', 'Jared', 'Methuselah', 'Lamech'], answer: 2, reward: { wheat: 3 } },
   { id: 'c21', unlock: 'brothers', ref: 'Jubilees 4:1 (Ethiopian Bible)', tradition: true, q: 'According to the Book of Jubilees, what was the name of the daughter born after Abel?', choices: ['Azura', 'Awan', 'Naamah', 'Adah'], answer: 1, reward: { wood: 3 } },
+  { id: 'c22', unlock: 'brothers', ref: 'Genesis 5:4', q: 'Genesis names three of Adam’s sons: Cain, Abel and Seth. What else does Genesis 5:4 say Adam had?', choices: ['No other children', 'Sons and daughters', 'One daughter only', 'Twelve sons'], answer: 1, reward: { wheat: 3 } },
 ];
 
 const POINTS = { first: 10, retry: 5 }; // knowledge points: right the first time, or after a wrong try
