@@ -51,6 +51,12 @@ module.exports = function friends(app, { pool, getUser, wrap, requireLogin, tooM
       people: (g.households || []).reduce((n, h) => n + (h.members ? h.members.length : 0), 0),
       chapter: storyTitle(g),
       ...learning.summary(g),
+      score: game.scoreOf(g).total,
+      best: (g.best && g.best.score) || 0,
+      stars: game.scoreOf(g).stars,
+      maxStars: game.scoreOf(g).maxStars,
+      badges: Object.keys(g.badges || {}).length,
+      difficulty: g.difficulty || 'normal',
     };
   }
 
@@ -197,7 +203,7 @@ module.exports = function friends(app, { pool, getUser, wrap, requireLogin, tooM
       name: nameOf(them),
       settlement: { name: row.name, map: row.data.map, game: pub },
       chapter: storyTitle(g),
-      profile: learning.profile(g),
+      profile: { ...learning.profile(g), score: game.scoreOf(g), badges: Object.keys(g.badges || {}), stars: g.stars || {} },
       mine: mine ? learning.summary(mine.data.game) : null,
     });
   }));
