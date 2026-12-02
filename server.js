@@ -23,7 +23,7 @@ const learning = require('./learning');
 const Sources = require('./public/sources');
 const story = require('./story');
 
-const VERSION = '0.18.0';
+const VERSION = '0.19.0';
 const PORT = process.env.PORT || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
