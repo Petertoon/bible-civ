@@ -211,6 +211,14 @@ const createMapView = () => {
 
   function drawAnimal(kind, px, py) {
     const z = zoom;
+    if (kind === 'cow') { // bigger, brown and white, with horns
+      ctx.fillStyle = '#7a4b2a'; ctx.beginPath(); ctx.ellipse(px, py, 6.5 * z, 4 * z, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#efe6d6'; ctx.beginPath(); ctx.ellipse(px - 1.5 * z, py - 0.5 * z, 2.2 * z, 1.6 * z, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#5a361d'; ctx.beginPath(); ctx.ellipse(px + 6 * z, py - 2 * z, 2.3 * z, 2 * z, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#e8dcc0'; ctx.lineWidth = Math.max(1, 0.8 * z);
+      ctx.beginPath(); ctx.moveTo(px + 5.5 * z, py - 3.6 * z); ctx.lineTo(px + 4.5 * z, py - 5.5 * z); ctx.moveTo(px + 7 * z, py - 3.6 * z); ctx.lineTo(px + 8 * z, py - 5.5 * z); ctx.stroke();
+      return;
+    }
     ctx.fillStyle = kind === 'sheep' ? '#f4f1e8' : '#8a6440';
     ctx.beginPath(); ctx.ellipse(px, py, 4.5 * z, 3 * z, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = kind === 'sheep' ? '#3b3b3b' : '#4a3523';
@@ -295,6 +303,16 @@ const createMapView = () => {
       box(px, top, 0.8, 16, '#a88a5c', '#6f5a3a');
       ctx.fillStyle = '#4a3523';
       ctx.fillRect(px + 6 * z, top - 8 * z, 6 * z, 9 * z);
+    } else if (type === 'tent') {
+      // a dark goat-hair tent on poles
+      ctx.fillStyle = '#3d3229';
+      ctx.beginPath(); ctx.moveTo(px - 15 * z, top + 1 * z); ctx.lineTo(px - 9 * z, top - 13 * z); ctx.lineTo(px + 9 * z, top - 15 * z); ctx.lineTo(px + 15 * z, top - 1 * z); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#5b4a3c'; ctx.fillRect(px - 3 * z, top - 9 * z, 6 * z, 9 * z);
+      if (b && lived.has(b.id)) { ctx.fillStyle = 'rgba(235,235,235,0.7)'; for (const [dx, dy, r] of [[10, -20, 3], [12, -26, 4]]) { ctx.beginPath(); ctx.arc(px + dx * z, top + dy * z, r * z, 0, Math.PI * 2); ctx.fill(); } }
+    } else if (type === 'forge') {
+      box(px, top, 0.45, 10, '#8a5a3a', '#6b4430');
+      ctx.fillStyle = '#ff9a3c'; ctx.beginPath(); ctx.arc(px, top - 6 * z, 3 * z, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(80,80,80,.6)'; ctx.beginPath(); ctx.arc(px + 2 * z, top - 18 * z, 3.5 * z, 0, Math.PI * 2); ctx.fill();
     } else if (type === 'orchard') {
       // a few fig trees and a row of vines on stakes; fruit shows when ripe
       for (const [dx, dy, r] of [[-9, -3, 6], [8, -5, 6], [0, 4, 5]]) {
@@ -556,6 +574,7 @@ const createMapView = () => {
         const kinds = [];
         for (let k = 0; k < Math.min(4, h.sheep); k++) kinds.push('sheep');
         for (let k = 0; k < Math.min(4, h.goats); k++) kinds.push('goat');
+        for (let k = 0; k < Math.min(2, h.cattle || 0); k++) kinds.unshift('cow');
         if (!kinds.length) continue;
         if (h.id === 'camp') {
           if (!map.start) continue;
