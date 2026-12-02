@@ -16,6 +16,14 @@
 
 const YEAR_DAYS = 60;
 
+// Phase 2 helpers
+const since = (g, k) => (g.stats[k] || 0) - ((g.story.base || {})[k] || 0);       // counted from the chapter's start
+const answeredSince = (g) => Object.keys((g.learning && g.learning.answered) || {}).length - ((g.story.base || {}).answered || 0);
+const homeCount = (g, f) => f(g, 'shelter') + f(g, 'tent');
+const everyHome = { label: 'Every family has a home', check: (g, f) => homeCount(g, f) >= g.households.length, have: (g, f) => homeCount(g, f), need: (g) => g.households.length };
+// a wife named only in the Book of Jubilees
+const wifeNote = (who, verse, extra = '') => `${who}’s wife. Genesis says he “begat sons and daughters” but does not name his wife. The Book of Jubilees (${verse}), in the Ethiopian Bible, gives her name${extra}.`;
+
 // Jump ahead until Adam is the given age.
 function toAdamAge(g, api, age) {
   const adam = api.person(g, 'Adam');
@@ -179,7 +187,175 @@ const STAGES = [
       'The family of Adam is growing. Scripture does not name most of these sons and daughters, so the game gives their families its own names. The House of Tavor, a family of Adam’s descendants, has moved into the new shelter.',
       'From here, keep your people fed and housed. Grown children marry and start their own households when an empty shelter is waiting.',
     ],
-    tasks: [],
+    tasks: [
+      { label: 'Have 3 households', check: (g) => g.households.length >= 3, have: (g) => g.households.length, need: 3 },
+      { label: 'Learn tents and cattle (Genesis 4:20)', check: (g) => !!(g.skills || {}).jabal },
+    ],
+    after: {
+      title: 'The end of Phase 1',
+      refs: 'Genesis 5:1',
+      text: [
+        'You have finished Phase 1: The First Settlement.',
+        '“This is the book of the generations of Adam.” (Genesis 5:1)',
+        'Phase 2 follows Seth’s line through the generations that Genesis 5 counts, one family after another, toward Noah. Many years pass between chapters, and older families move into households of their own.',
+      ],
+    },
+  },
+
+  // ---------------- Phase 2: the generations of Adam (Genesis 5) ----------------
+  // Years follow Genesis 5 in the KJV and WEB. The Book of Jubilees gives some different
+  // years; the Library timeline shows both. Wives' names come from Jubilees 4.
+  {
+    id: 'enosh',
+    phase: 2,
+    offering: true, // the altar's offering button is open in this chapter
+    title: 'Calling on the name of the LORD',
+    refs: 'Genesis 4:26; 5:6',
+    start: (g, api) => {
+      const seth = api.person(g, 'Seth'), azura = api.person(g, 'Azura');
+      if (seth && azura) { azura.wifeOf = seth.id; azura.parent = true; seth.parent = true; }
+      if (api.person(g, 'Awan')) api.removePerson(g, 'Awan', 'Adam’s daughter. The Book of Jubilees says she became Cain’s wife and bore him Enoch, in the land of Nod (Jubilees 4:9).');
+      const n = api.toYear(g, 235);
+      api.bornLine(g, { name: 'Enosh', sex: 'm', born: 235, father: seth && seth.id, label: 'scripture', ref: 'Genesis 4:26; 5:6', note: 'Seth’s son, born when Seth was 105 (Genesis 5:6). The KJV spells his name Enos.' });
+      api.log(g, `${n} years pass. When Seth was 105 years old, his son Enosh was born. (Genesis 5:6)`);
+      api.newGeneration(g, 'Seth');
+    },
+    text: [
+      '“And to Seth, to him also there was born a son; and he called his name Enos: then began men to call upon the name of the LORD.” (Genesis 4:26)',
+      'More than a hundred years have passed. Adam and Eve now keep a household of their own, and you lead Seth’s family. Every family needs a home.',
+      'The Book of Jubilees, in the Ethiopian Bible, says Seth married his sister Azura, and that Enosh “began to call on the name of the Lord on the earth” (Jubilees 4:11–12).',
+    ],
+    tasks: [
+      everyHome,
+      { label: 'Call on the name of the LORD: bring an offering at the altar', check: (g) => since(g, 'offerings') >= 1 },
+      { label: 'Have 4 fields', check: (g, f) => f(g, 'field') >= 4, have: (g, f) => f(g, 'field'), need: 4 },
+    ],
+  },
+  {
+    id: 'generations',
+    phase: 2,
+    title: 'The generations of Adam',
+    refs: 'Genesis 5:9–17',
+    start: (g, api) => {
+      const n = api.toYear(g, 460);
+      api.marry(g, 'Enosh', { name: 'Noam', label: 'tradition', ref: 'Jubilees 4:13', note: wifeNote('Enosh', 'Jubilees 4:13', ', Noam, and says she was his sister') });
+      const kenan = api.bornLine(g, { name: 'Kenan', sex: 'm', born: 325, father: api.person(g, 'Enosh').id, label: 'scripture', ref: 'Genesis 5:9', note: 'Enosh’s son, born when Enosh was 90 (Genesis 5:9). The KJV spells his name Cainan.' });
+      api.marry(g, 'Kenan', { name: 'Mualeleth', label: 'tradition', ref: 'Jubilees 4:14', note: wifeNote('Kenan', 'Jubilees 4:14', ', Mualeleth, and says she was his sister') });
+      const mah = api.bornLine(g, { name: 'Mahalalel', sex: 'm', born: 395, father: kenan.id, label: 'scripture', ref: 'Genesis 5:12', note: 'Kenan’s son, born when Kenan was 70 (Genesis 5:12). The KJV spells his name Mahalaleel.' });
+      api.marry(g, 'Mahalalel', { name: 'Dinah', label: 'tradition', ref: 'Jubilees 4:15', note: wifeNote('Mahalalel', 'Jubilees 4:15', ', Dinah, the daughter of Barakiel') });
+      api.bornLine(g, { name: 'Jared', sex: 'm', born: 460, father: mah.id, label: 'scripture', ref: 'Genesis 5:15', note: 'Mahalalel’s son, born when Mahalalel was 65 (Genesis 5:15).' });
+      api.log(g, `${n} years pass. Kenan, Mahalalel and Jared are born, one generation after another. (Genesis 5:9–15)`);
+      api.newGeneration(g, 'Mahalalel');
+    },
+    text: [
+      '“And Enos lived ninety years, and begat Cainan… And Cainan lived seventy years and begat Mahalaleel… And Mahalaleel lived sixty and five years, and begat Jared.” (Genesis 5:9, 12, 15)',
+      'More than two hundred years have passed, and three generations were born. Each older family keeps a household, and you lead Mahalalel’s.',
+      'People lived very long lives in these generations: Adam is still living, and he is now 460 years old (Genesis 5:5).',
+    ],
+    tasks: [
+      everyHome,
+      { label: 'Grow the flock and herd to 20 animals', check: (g) => g.flock.sheep + g.flock.goats + (g.flock.cattle || 0) >= 20, have: (g) => g.flock.sheep + g.flock.goats + (g.flock.cattle || 0), need: 20 },
+      { label: 'Store 40 grain', check: (g, f, st) => st.grain >= 40, have: (g, f, st) => st.grain, need: 40 },
+    ],
+  },
+  {
+    id: 'enoch',
+    phase: 2,
+    title: 'Enoch walked with God',
+    refs: 'Genesis 5:18–22',
+    start: (g, api) => {
+      const n = api.toYear(g, 687);
+      api.marry(g, 'Jared', { name: 'Baraka', label: 'tradition', ref: 'Jubilees 4:16', note: wifeNote('Jared', 'Jubilees 4:16', ', Baraka, the daughter of Rasujal') });
+      const enoch = api.bornLine(g, { name: 'Enoch', sex: 'm', born: 622, father: api.person(g, 'Jared').id, label: 'scripture', ref: 'Genesis 5:18', note: 'Jared’s son, born when Jared was 162 (Genesis 5:18). The seventh from Adam (Jude 14).' });
+      api.marry(g, 'Enoch', { name: 'Edna', label: 'tradition', ref: 'Jubilees 4:20', note: wifeNote('Enoch', 'Jubilees 4:20', ', Edna, the daughter of Danel') });
+      api.bornLine(g, { name: 'Methuselah', sex: 'm', born: 687, father: enoch.id, label: 'scripture', ref: 'Genesis 5:21', note: 'Enoch’s son, born when Enoch was 65 (Genesis 5:21).' });
+      api.log(g, `${n} years pass. Enoch is born to Jared, and Methuselah to Enoch. (Genesis 5:18–21)`);
+      api.newGeneration(g, 'Enoch');
+    },
+    text: [
+      '“And Enoch lived sixty and five years, and begat Methuselah: And Enoch walked with God after he begat Methuselah three hundred years, and begat sons and daughters.” (Genesis 5:21–22)',
+      'Enoch is “the seventh from Adam” (Jude 14). You lead his family now. Learn from the Scriptures as he did.',
+      'The Book of Jubilees says Enoch was the first who “learnt writing and knowledge and wisdom,” and wrote down the signs of heaven so that people might know the seasons of the years (Jubilees 4:17). The First Book of Enoch, also in the Ethiopian Bible, is named for him.',
+    ],
+    tasks: [
+      everyHome,
+      { label: 'Learn from the Scriptures: answer 3 Bible questions in the Library', check: (g) => answeredSince(g) >= 3, have: (g) => Math.max(0, answeredSince(g)), need: 3 },
+      { label: 'Reap 4 harvests in this chapter', check: (g) => since(g, 'reaped') >= 4, have: (g) => since(g, 'reaped'), need: 4 },
+    ],
+  },
+  {
+    id: 'adam',
+    phase: 2,
+    offering: true,
+    title: 'All the days of Adam',
+    refs: 'Genesis 5:5',
+    start: (g, api) => {
+      const n = api.toYear(g, 930);
+      api.marry(g, 'Methuselah', { name: 'Edna', label: 'tradition', ref: 'Jubilees 4:27', note: wifeNote('Methuselah', 'Jubilees 4:27', ', Edna, the daughter of Azrial (not the same Edna who was Enoch’s wife)') });
+      api.bornLine(g, { name: 'Lamech', sex: 'm', born: 874, father: api.person(g, 'Methuselah').id, label: 'scripture', ref: 'Genesis 5:25', note: 'Methuselah’s son, born when Methuselah was 187 (Genesis 5:25). Not the Lamech of Cain’s line (Genesis 4:18).' });
+      api.log(g, `${n} years pass. Lamech is born to Methuselah. (Genesis 5:25)`);
+      api.dies(g, 'Adam', 'Formed from the dust of the ground. “And all the days that Adam lived were nine hundred and thirty years: and he died” (Genesis 5:5). The Book of Jubilees says all his sons buried him in the land of his creation (Jubilees 4:29).');
+      api.dies(g, 'Eve', '“The mother of all living” (Genesis 3:20). Scripture does not say when Eve died; the game remembers her with Adam.');
+      api.log(g, 'Adam has died, 930 years old. (Genesis 5:5)');
+      api.newGeneration(g, 'Methuselah');
+    },
+    text: [
+      '“And all the days that Adam lived were nine hundred and thirty years: and he died.” (Genesis 5:5)',
+      'Adam has died, as God had said: “for dust thou art, and unto dust shalt thou return” (Genesis 3:19). Scripture does not say when Eve died; the game remembers them together.',
+      'The Book of Jubilees says all of Adam’s sons buried him in the land of his creation, and that he was the first to be buried in the earth (Jubilees 4:29).',
+      'Set up a memorial stone to remember him. You lead Methuselah’s family now.',
+    ],
+    tasks: [
+      { label: 'Set up a memorial stone', check: (g, f) => f(g, 'pillar') >= 1 },
+      everyHome,
+      { label: 'Bring an offering at the altar', check: (g) => since(g, 'offerings') >= 1 },
+    ],
+    done: (g, api) => {
+      const n = api.toYear(g, 987);
+      api.dies(g, 'Enoch', '“And Enoch walked with God: and he was not; for God took him” (Genesis 5:24). He did not die: “By faith Enoch was translated that he should not see death” (Hebrews 11:5).');
+      api.log(g, `${n} years pass. Enoch walked with God, and he was not; for God took him. (Genesis 5:24)`);
+    },
+    after: {
+      title: 'God took Enoch',
+      refs: 'Genesis 5:23–24; Hebrews 11:5',
+      text: [
+        '“And all the days of Enoch were three hundred sixty and five years: And Enoch walked with God: and he was not; for God took him.” (Genesis 5:23–24)',
+        '“By faith Enoch was translated that he should not see death; and was not found, because God had translated him: for before his translation he had this testimony, that he pleased God.” (Hebrews 11:5)',
+        'The Book of Jubilees says Enoch was taken into the Garden of Eden, where he writes down the deeds of the generations (Jubilees 4:23).',
+      ],
+    },
+  },
+  {
+    id: 'noah',
+    phase: 2,
+    title: 'Comfort for our toil',
+    refs: 'Genesis 5:28–29',
+    start: (g, api) => {
+      const n = api.toYear(g, 1056);
+      api.dies(g, 'Seth', '“And all the days of Seth were nine hundred and twelve years: and he died” (Genesis 5:8).');
+      api.marry(g, 'Lamech', { name: 'Betenos', label: 'tradition', ref: 'Jubilees 4:28', note: wifeNote('Lamech', 'Jubilees 4:28', ', Betenos, the daughter of Barakiil') });
+      api.bornLine(g, { name: 'Noah', sex: 'm', born: 1056, father: api.person(g, 'Lamech').id, label: 'scripture', ref: 'Genesis 5:28–29', note: 'Lamech’s son, born when Lamech was 182 (Genesis 5:28). “This same shall comfort us” (Genesis 5:29).' });
+      api.log(g, `${n} years pass. Seth has died, 912 years old (Genesis 5:8). Noah is born to Lamech. (Genesis 5:28–29)`);
+      api.newGeneration(g, 'Lamech');
+    },
+    text: [
+      '“And Lamech lived an hundred eighty and two years, and begat a son: And he called his name Noah, saying, This same shall comfort us concerning our work and toil of our hands, because of the ground which the LORD hath cursed.” (Genesis 5:28–29)',
+      'Seth has died, 912 years old (Genesis 5:8). You lead Lamech’s family now. This Lamech is of Seth’s line, not the Lamech of Cain’s line in Genesis 4.',
+      'The ground is still under the curse, and work is hard. Bring in big harvests to feed every family.',
+    ],
+    tasks: [
+      everyHome,
+      { label: 'Reap 6 harvests in this chapter', check: (g) => since(g, 'reaped') >= 6, have: (g) => since(g, 'reaped'), need: 6 },
+      { label: 'Store 60 grain', check: (g, f, st) => st.grain >= 60, have: (g, f, st) => st.grain, need: 60 },
+    ],
+    after: {
+      title: 'Noah grows up',
+      refs: 'Genesis 5:30–32',
+      text: [
+        '“And Noah was five hundred years old: and Noah begat Shem, Ham, and Japheth.” (Genesis 5:32)',
+        'Phase 2 continues in the next update: the earth grows wicked, and Noah builds the ark (Genesis 6–9).',
+      ],
+    },
   },
 ];
 
@@ -219,7 +395,7 @@ const byId = Object.fromEntries(STAGES.map((s, i) => [s.id, { ...s, index: i }])
 // What the page needs: titles, text and task labels (no rule code).
 function publicStages() {
   return STAGES.map((s) => ({
-    id: s.id, title: s.title, refs: s.refs, text: s.text, textPlain: s.textPlain || null,
+    id: s.id, title: s.title, refs: s.refs, text: s.text, textPlain: s.textPlain || null, phase: s.phase || 1,
     tasks: s.tasks.map((t) => ({ label: t.label })),
     after: s.after || null,
   }));
