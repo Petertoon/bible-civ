@@ -518,3 +518,9 @@ fieldset.sound-set legend { font-weight: 700; padding: 0 4px; }
 .tmr.t-red { background: #b91c1c; color: #fff; }
 .tc.hc .pickers input[type=number] { width: 54px; font: inherit; font-size: 13px; padding: 2px 4px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
 .tc.hc .pickers label { flex-wrap: wrap; }
+/* ⏸ Pause next to Rename */
+.head-btns { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+#pause-btn { font-weight: 700; min-width: 110px; }
+.paused-note { font-size: 13px; font-weight: 700; color: #b45309; background: #fef3c7; border: 1px solid #f59e0b; border-radius: 999px; padding: 3px 10px; }
+.story-tasks .skills-head { list-style: none; font-weight: 700; margin-left: -4px; }
+.story-tasks a[data-skill] { color: inherit; text-decoration: underline; }
