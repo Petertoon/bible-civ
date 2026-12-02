@@ -278,6 +278,7 @@ function applyGame(r) {
   renderFlock();
   renderPause();
   renderChallenge();
+  renderScoreChip();
   MapView.setPeople(peopleOnMap());
   if (selectedTile && !placingType) showTile(MapView.describe(selectedTile.x, selectedTile.y));
 }
@@ -367,7 +368,18 @@ function sowingText() {
 
 let modalOpen = null; // id of the story card being shown
 
+// Story cards, cleaned for the player's Bible sources (v0.18).
 function stageInfo(id) {
+  const info = stageInfoRaw(id);
+  if (!info || Sources.eth(mySources())) return info;
+  const text = (info.text || []).map((t, i) => (info.textPlain && info.textPlain[i]) || Sources.text(t)).filter(Boolean);
+  return { ...info, refs: Sources.refs(info.refs, mySources()), text };
+}
+const mySources = () => (me && me.sources) || 'all';
+const srcText = (t) => Sources.text(t, mySources());
+const srcRefs = (t) => Sources.refs(t, mySources());
+
+function stageInfoRaw(id) {
   if (!id) return null;
   if (id.startsWith('life:')) {
     const left = Number(id.slice(5));
@@ -375,6 +387,19 @@ function stageInfo(id) {
       '“Go to the ant, thou sluggard; consider her ways, and be wise: which… provideth her meat in the summer, and gathereth her food in the harvest.” (Proverbs 6:6–8)',
       `Your family has come through a hard time, but it cost a lifeline. ${left === 1 ? 'Only one is left: if it is lost too, ' : 'If all are lost, '}${(gameState && gameState.difficulty) === 'hard' ? 'the game begins again at Genesis 1.' : 'this chapter begins again.'}`,
       'Keep food ready and stored, keep someone cooking at the camp, and keep the herds safe.'] };
+  }
+  if (id.startsWith('stars:')) {
+    const sid = id.slice(6), st = (gameState.stars || {})[sid] || { n: 1 }, ch = (rules.stages || []).find((x) => x.id === sid);
+    const qs = ((rules.chapterQs || {})[sid] || []).filter((q) => Sources.eth(mySources()) || !q.eth);
+    return { id, title: `Chapter finished: ${'★'.repeat(st.n)}${'☆'.repeat(3 - st.n)}`, refs: ch ? ch.title : '', text: [
+      '★ You finished the chapter.',
+      st.safe ? '★ No hard times: no one went hungry for long and the flock was kept.' : '☆ A lifeline was lost in this chapter, so this star was missed. Play carefully next time.',
+      st.learned ? `★ All ${qs.length} Bible questions from this chapter are answered.` : `☆ Answer all ${qs.length} Bible questions from this chapter in the Library (Challenges) to earn this star. You can still earn it later.`,
+      'Stars add to your settlement score, which your friends can see.'] };
+  }
+  if (id.startsWith('badge:')) {
+    const b = (rules.badges || []).find((x) => x.id === id.slice(6)) || { icon: '🏅', title: 'Badge', how: '' };
+    return { id, title: `${b.icon} New badge: ${b.title}`, refs: 'Badges', text: [b.how, 'Badges are kept for good, even if the game starts over. See them all in Library → Collection.'] };
   }
   if (id.startsWith('restart:')) {
     const hard = id === 'restart:hard';
@@ -408,7 +433,7 @@ function renderStory() {
     const tasks = g.storyTasks || [];
     const skills = g.skills || {};
     const skillRows = stage.id === 'families' ? (rules.skills || []).map((k) =>
-      `<li class="${skills[k.id] ? 'done' : ''}">${skills[k.id] ? '' : '🔒 '}<a href="#" data-skill="${k.id}">${esc(k.title)}</a> (${esc(k.refs)})${skills[k.id] ? '' : ` · ${esc(k.how)}`}</li>`).join('') : '';
+      `<li class="${skills[k.id] ? 'done' : ''}">${skills[k.id] ? '' : '🔒 '}<a href="#" data-skill="${k.id}">${esc(k.title)}</a> (${esc(srcRefs(k.refs))})${skills[k.id] ? '' : ` · ${esc(k.how)}`}</li>`).join('') : '';
     $('#story-tasks').innerHTML = (tasks.length
       ? tasks.map((t) => `<li class="${t.done ? 'done' : ''}">${esc(t.label)}${t.need && !t.done ? ` (${t.have}/${t.need})` : ''}${t.challenge && !t.done ? ' · <a href="#" data-challenge="' + t.challenge + '">Answer it in the Library</a>' : ''}</li>`).join('')
       : (skillRows ? '<li class="skills-head">Skills of Lamech’s sons (Genesis 4:20–22):</li>' + skillRows : '<li class="done">The story continues in the next chapters.</li>'));
@@ -516,12 +541,12 @@ function renderPeople() {
         const label = { scripture: 'Bible', tradition: 'name from tradition', reconstruction: 'game family' }[m.label];
         return `
         <li><span>${esc(m.name)}, ${m.age}${m.created ? ' <span class="muted">(created)</span>' : ''}</span>
-          <span>${label ? `<span class="tag ${m.label}" title="${esc(m.note || '')}">${label}</span> ` : ''}<span class="tag ${works ? 'work' : ''}">${esc(job)}</span></span></li>
-        ${m.label === 'tradition' && m.note ? `<li class="person-note">${esc(m.note)}</li>` : ''}`;
+          <span>${label ? `<span class="tag ${m.label}" title="${esc(personNote(m))}">${label}</span> ` : ''}<span class="tag ${works ? 'work' : ''}">${esc(job)}</span></span></li>
+        ${m.label === 'tradition' && m.note ? `<li class="person-note">${esc(personNote(m))}</li>` : ''}`;
       }).join('')}
       </ul>
     </div>`).join('') + ((g.remembered || []).length ? `
-    <div class="house"><h4>Remembered</h4><ul>${g.remembered.map((r) => `<li class="person-note"><span><b>${esc(r.name)}</b>: ${esc(r.note)}</span></li>`).join('')}</ul></div>` : '');
+    <div class="house"><h4>Remembered</h4><ul>${g.remembered.map((r) => `<li class="person-note"><span><b>${esc(r.name)}</b>: ${esc(srcText(r.note))}</span></li>`).join('')}</ul></div>` : '');
   const days = st.eatPerDay ? Math.floor((Math.max(0, st.grain - st.seedReserve) + (g.resources.milk || 0) * rules.milkFood) / st.eatPerDay) : 0;
   const note = `${st.people} people, ${st.adults} working. They eat about ${st.eatPerDay.toFixed(1)} food a day: milk first, then barley, then wheat. ` +
     `${st.seedReserve} grain is kept back as seed for your fields. Food on hand lasts about ${days} days. ` +
@@ -578,7 +603,7 @@ function renderWork() {
 function renderLog() {
   const list = gameState.log;
   $('#log').innerHTML = list.length
-    ? list.map((l) => `<li>${esc(l.text)}</li>`).join('')
+    ? list.map((l) => `<li>${esc(srcText(l.text))}</li>`).join('')
     : '<li class="muted">Your family has just arrived in the valley.</li>';
 }
 
@@ -782,10 +807,17 @@ $('#rename').addEventListener('click', async () => {
 let libData = null;
 let libTab = 'scripture';
 let reader = { version: null, chapter: 1, hl: null, eth: { book: 'jubilees', chapter: 4, hl: null } };
+// A person whose name comes from Jubilees, when the Ethiopian Bible is off.
+function personNote(m) {
+  if (!m.note || Sources.eth(mySources())) return m.note || '';
+  return `${srcText(m.note)} The name comes from an old tradition.`.trim();
+}
+
 const LABEL_NAME = { scripture: 'Bible', tradition: 'Ethiopian Bible', history: 'History', game: 'Game' };
 
 async function loadLibrary() {
   if (!reader.version) reader.version = (me && me.bibleVersion) || 'KJV';
+  if (!Sources.level(mySources()).versions.includes(reader.version)) reader.version = 'KJV';
   try {
     libData = await api('/api/library');
     renderLibrary();
@@ -796,7 +828,7 @@ async function loadLibrary() {
 function linkRefs(text) {
   return esc(text).replace(/Genesis (\d+):(\d+)(?:[–-](\d+))?/g, (m, c, a, b) =>
     Number(c) <= 5 ? `<a href="#" class="ref" data-ch="${c}" data-v1="${a}" data-v2="${b || a}">${m}</a>` : m)
-    .replace(/(Jubilees|1 Enoch) (\d+):(\d+)(?:[–-](\d+))?/g, (m, bk, c, a, b) =>
+    .replace(/(Jubilees|1 Enoch) (\d+):(\d+)(?:[–-](\d+))?/g, (m, bk, c, a, b) => !Sources.eth(mySources()) ? m :
       `<a href="#" class="ref" data-book="${bk === 'Jubilees' ? 'jubilees' : 'enoch'}" data-ch="${c}" data-v1="${a}" data-v2="${b || a}">${m}</a>`);
 }
 
@@ -811,6 +843,8 @@ function renderLibrary() {
   if (libTab === 'scripture') return renderReader();
   if (libTab === 'timeline') return renderTimeline();
   if (libTab === 'challenges') return renderChallenges();
+  if (libTab === 'hunt') return renderHunt();
+  if (libTab === 'collection') return renderCollection();
   const list = entries.filter((e) => e.cat === libTab);
   body.innerHTML = `<div class="lib-grid">${list.map((e) => e.locked
     ? `<div class="entry locked">🔒 Discover this as the story goes on</div>`
@@ -833,7 +867,8 @@ async function renderReader() {
       ? await api(`/api/bible/ETH/${reader.eth.chapter}?book=${reader.eth.book}`)
       : await api(`/api/bible/${reader.version}/${reader.chapter}`);
     const hl = eth ? reader.eth.hl : reader.hl;
-    const verBtns = `<div class="ver-btns">${[['KJV', 'KJV'], ['WEB', 'WEB'], ['ETH', 'Ethiopian Bible']].map(([k, label]) =>
+    const allowed = Sources.level(mySources()).versions;
+    const verBtns = allowed.length < 2 ? '' : `<div class="ver-btns">${[['KJV', 'KJV'], ['WEB', 'WEB'], ['ETH', 'Ethiopian Bible']].filter(([k]) => allowed.includes(k)).map(([k, label]) =>
       `<button data-ver="${k}" class="${c.version === k ? 'active' : ''}">${label}</button>`).join('')}</div>`;
     const nav = eth
       ? `<div class="eth-nav">
@@ -865,16 +900,16 @@ function renderTimeline() {
   const intro = libData.entries.find((e) => e.id === 'timeline-adam');
   $('#lib-body').innerHTML = `
     <div class="entry" style="margin-bottom:12px">
-      <span class="tag scripture">Bible</span> <span class="tag tradition">Ethiopian Bible</span>
+      <span class="tag scripture">Bible</span> ${libData.eth ? '<span class="tag tradition">Ethiopian Bible</span>' : ''}
       <h3>From Adam to Seth</h3>
       <p>${linkRefs(intro && !intro.locked ? intro.explore : '')}</p>
       <p class="muted">${esc(intro && !intro.locked ? intro.deeper : '')}</p>
     </div>
     <table class="tl">
-      <thead><tr><th>Year</th><th>Event</th><th>Scripture</th><th>Jubilees (Ethiopian Bible)</th></tr></thead>
+      <thead><tr><th>Year</th><th>Event</th><th>Scripture</th>${libData.eth ? '<th>Jubilees (Ethiopian Bible)</th>' : ''}</tr></thead>
       <tbody>${rows.map((r) => r.locked
         ? `<tr class="locked"><td class="yr">?</td><td colspan="3">🔒 Discover this as the story goes on</td></tr>`
-        : `<tr><td class="yr">${esc(r.year)}</td><td>${esc(r.event)}</td><td>${linkRefs(r.scripture)}<span class="jub">${r.tradition === "—" ? "" : "Jubilees: " + linkRefs(r.tradition)}</span></td><td>${linkRefs(r.tradition)}</td></tr>`).join('')}
+        : `<tr><td class="yr">${esc(r.year)}</td><td>${esc(r.event)}</td><td>${linkRefs(r.scripture)}${libData.eth ? `<span class="jub">${r.tradition === "—" ? "" : "Jubilees: " + linkRefs(r.tradition)}</span></td><td>${linkRefs(r.tradition)}` : ''}</td></tr>`).join('')}
       </tbody>
     </table>`;
 }
@@ -957,6 +992,7 @@ $('#lib-body').addEventListener('click', async (e) => {
   const step = e.target.closest('.eth-nav button[data-step]');
   if (step) { reader.eth.chapter += Number(step.dataset.step); reader.eth.hl = null; renderReader(); $('#lib-body').scrollIntoView({ block: 'start' }); return; }
   const pick = e.target.closest('.chal .choices button');
+  if (pick && pick.closest('[data-hunt]')) return; // the weekly hunt has its own handler
   if (pick) {
     const card = pick.closest('.chal');
     const out = card.querySelector('.result');
@@ -988,6 +1024,12 @@ function fillSettings() {
   f.displayName.value = me.displayName;
   f.theme.value = me.theme;
   f.bibleVersion.value = me.bibleVersion;
+  f.sources.value = me.sources || 'all';
+  f.sources.disabled = !!me.sourcesLocked;
+  $('#sources-note').textContent = me.sourcesLocked
+    ? 'Your parent chooses which Bibles your game uses.'
+    : 'Which Bibles the game quotes and lets you read. The Ethiopian Bible adds the Books of Jubilees and 1 Enoch.';
+  syncVersionChoices(f);
   if (f.backupEmail) f.backupEmail.value = me.backupEmail || '';
   const p = me.prefs || {};
   f.sound.checked = p.sound !== false;
@@ -1001,6 +1043,14 @@ function fillSettings() {
 
 $('#form-settings').theme.addEventListener('change', (e) => { setTheme(e.target.value); MapView.redraw(); });
 
+// "King James only" leaves just KJV as the Bible text.
+function syncVersionChoices(f) {
+  const allowed = Sources.level(f.sources.value).versions;
+  [...f.bibleVersion.options].forEach((o) => { o.hidden = !allowed.includes(o.value); });
+  if (!allowed.includes(f.bibleVersion.value)) f.bibleVersion.value = 'KJV';
+}
+$('#form-settings').sources.addEventListener('change', (e) => syncVersionChoices(e.target.form));
+
 $('#form-settings').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.target; busy(f, true);
@@ -1009,9 +1059,12 @@ $('#form-settings').addEventListener('submit', async (e) => {
     if (me.accountType !== 'adult') delete body.backupEmail;
     body.prefs = { sound: f.sound.checked, volume: Number(f.volume.value), readAloud: f.readAloud.checked };
     delete body.sound; delete body.volume; delete body.readAloud;
+    if (me.sourcesLocked) delete body.sources;
+    const changed = body.sources && body.sources !== me.sources;
     const { user } = await api('/api/settings', { body });
     me = user;
     signedIn(user);
+    if (changed) { reader.version = null; libData = null; loadSettlement(); }
     show('settings');
     say('Settings saved.');
   } catch (err) { say(err.message, 'error'); }
@@ -1053,6 +1106,9 @@ async function loadChildren() {
           <div><strong>${esc(c.displayName)}</strong> <span class="muted">@${esc(c.username)}</span></div>
           <div class="muted">Friend code ${esc(c.friendCode)}</div>
         </div>
+        <label class="child-src">Bible sources
+          <select data-act="sources">${Object.entries(Sources.LEVELS).map(([k, l]) => `<option value="${k}" ${c.sources === k ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select>
+        </label>
         <div class="child-actions">
           <button class="btn small" data-act="password">New password</button>
           <button class="btn small" data-act="code">Support code</button>
@@ -1062,6 +1118,16 @@ async function loadChildren() {
       </div>`).join('');
   } catch (err) { box.innerHTML = ''; say(err.message, 'error'); }
 }
+
+$('#children').addEventListener('change', async (e) => {
+  const sel = e.target.closest('select[data-act="sources"]');
+  if (!sel) return;
+  const card = sel.closest('.child');
+  try {
+    await api(`/api/children/${card.dataset.id}/sources`, { body: { sources: sel.value } });
+    say(`${card.querySelector('strong').textContent}'s game now uses: ${Sources.level(sel.value).name}.`);
+  } catch (err) { say(err.message, 'error'); }
+});
 
 $('#children').addEventListener('click', async (e) => {
   const btn = e.target.closest('button[data-act]');
@@ -1227,6 +1293,7 @@ function renderFriends() {
         <div class="fr-card" data-id="${p.id}" data-user="${p.userId}">
           <div><h3>${esc(p.name)}</h3><div class="muted">${p.settlement ? esc(p.settlement) : 'No settlement yet'}${p.year ? ` · Year ${p.year}` : ''}</div></div>
           ${p.chapter ? `<div class="muted">Story: ${esc(p.chapter)}</div>` : ''}
+          ${p.settlement ? `<div class="score-line">🏆 <b>${(p.score || 0).toLocaleString()}</b> pts · ⭐ ${p.stars || 0}/${p.maxStars || 0} · 🏅 ${p.badges || 0} badges · ${esc((p.difficulty || 'normal')[0].toUpperCase() + (p.difficulty || 'normal').slice(1))}</div>` : ''}
           <div class="nums">
             <div><strong>${p.points ?? 0}</strong><span>points</span></div>
             <div><strong>${p.discovered ?? 0}/${p.totalEntries ?? 0}</strong><span>discovered</span></div>
@@ -1882,3 +1949,92 @@ $('#story-tasks').addEventListener('click', (e) => {
   show('library');
   setTimeout(() => { const el = document.querySelector(`.chal[data-id="${a.dataset.challenge}"]`); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); } }, 900);
 });
+
+
+// ---------- Stars, score, weekly hunt, badges and collection (v0.17) ----------
+
+let huntData = null;
+
+function renderScoreChip() {
+  const sc = gameState && gameState.score;
+  if (!sc) return;
+  const badges = Object.keys(gameState.badges || {}).length;
+  $('#score-chip').innerHTML = `⭐ ${sc.stars}/${sc.maxStars} · 🏅 ${badges} · <b>${sc.total.toLocaleString()}</b> pts`;
+}
+$('#score-chip').addEventListener('click', (e) => { e.preventDefault(); libTab = 'collection'; show('library'); });
+
+async function renderHunt() {
+  const body = $('#lib-body');
+  try { huntData = await api('/api/hunt'); } catch (err) { body.innerHTML = `<p class="muted">${esc(err.message)}</p>`; return; }
+  const h = huntData;
+  const left = Math.max(0, h.endsAt - Date.now()), days = Math.floor(left / 864e5), hours = Math.floor((left % 864e5) / 36e5);
+  const gift = Object.entries(h.reward.gift).map(([k, v]) => `+${v} ${k}`).join(', ');
+  body.innerHTML = `<div class="hunt-head">
+      <h3>🔎 This week's Scripture hunt</h3>
+      <p class="muted">Everyone gets the same 3 verses this week. Find which chapter each one is in: open the chapters in the Scripture tab and read until you find it. Found verses go into your collection.</p>
+      <p><b>${h.questions.filter((q) => q.found).length} of ${h.questions.length} found</b> · new verses in ${days} day${days === 1 ? '' : 's'} ${hours} hr · find all 3 for +${h.reward.points} points and ${gift}</p>
+      ${h.done ? '<div class="result good">✔ You finished this week\'s hunt. Come back Monday for new verses.</div>' : ''}
+    </div>
+    <div class="lib-grid">${h.questions.map((q) => `<div class="chal hunt ${q.found ? 'solved' : ''}" data-hunt="${q.id}">
+      <span class="tag ${q.book === 'Genesis' ? 'scripture' : 'tradition'}">${q.book === 'Genesis' ? 'Bible (KJV)' : 'Ethiopian Bible'}</span>
+      <blockquote class="hunt-verse">“${esc(q.text)}”</blockquote>
+      ${q.found ? `<div class="result good">✔ Found: ${linkRefs(q.ref)}</div>`
+        : `<div class="q">Which chapter is this verse in?</div>
+           <div class="choices">${q.choices.map((c, i) => `<button data-choice="${i}" type="button">${esc(c)}</button>`).join('')}</div>
+           <div class="look muted">Read: ${q.choices.map((c) => { const n = c.split(' ').pop(); return q.book === 'Genesis' ? `<a href="#" class="ref" data-ch="${n}" data-v1="0" data-v2="0">${esc(c)}</a>` : `<a href="#" class="ref" data-book="jubilees" data-ch="${n}" data-v1="0" data-v2="0">${esc(c)}</a>`; }).join(' · ')}</div>
+           <div class="result"></div>`}
+    </div>`).join('')}</div>
+    <p class="muted" style="margin-top:10px">Weekly hunts finished: ${h.huntsDone} · verses collected: ${h.verses}</p>`;
+}
+
+$('#lib-body').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-hunt] [data-choice]');
+  if (!btn) return;
+  const card = btn.closest('[data-hunt]');
+  card.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+  try {
+    const r = await api('/api/hunt/answer', { body: { id: card.dataset.hunt, choice: Number(btn.dataset.choice) } });
+    if (r.correct) {
+      Sound.play('built');
+      say(r.finished ? `Hunt finished! All 3 verses found: +${r.points} points, plus the weekly reward.` : `Found it: ${r.ref} (+${r.points} points). It's in your collection.`);
+      if (r.game) applyGame({ game: r.game });
+      if (libData && r.game && r.game.learning) libData.points = r.game.learning.points;
+      renderLibrary();
+    } else {
+      Sound.play('error');
+      card.querySelector('.result').textContent = r.hint;
+      btn.classList.add('wrong');
+      card.querySelectorAll('button').forEach((b) => { if (!b.classList.contains('wrong')) b.disabled = false; });
+    }
+  } catch (err) { say(err.message, 'error'); card.querySelectorAll('button').forEach((b) => { b.disabled = false; }); }
+});
+
+const shownBadges = () => rules.badges.filter((b) => b.id !== 'ethiopian' || Sources.eth(mySources()) || (gameState && gameState.badges && gameState.badges.ethiopian));
+
+async function renderCollection() {
+  const body = $('#lib-body');
+  // make sure the hunt record (and the verse collection) is fresh
+  try { huntData = await api('/api/hunt'); } catch (e) { /* show what we have */ }
+  const g = gameState || {}, sc = g.score || { total: 0, parts: {}, stars: 0, maxStars: 0, rate: 1 };
+  const earned = g.badges || {};
+  const verses = (g.learning && g.learning.verses) || [];
+  const chapters = (rules.stages || []).filter((st) => st.tasks > 0);
+  const P = sc.parts || {};
+  body.innerHTML = `
+    <div class="card coll">
+      <h3>Settlement score: ${sc.total.toLocaleString()}</h3>
+      <p class="muted">Stars ${P.stars || 0} · people ${P.people || 0} · flock ${P.flock || 0} · buildings ${P.buildings || 0} · badges ${P.badges || 0} · knowledge ${P.knowledge || 0}${sc.rate !== 1 ? ` · × ${sc.rate} for ${rules.difficulty[g.difficulty || 'normal'].name}` : ''}${g.best && g.best.score ? ` · best ever ${g.best.score.toLocaleString()}` : ''}</p>
+      <h4>Stars (${sc.stars} of ${sc.maxStars})</h4>
+      <div class="star-list">${chapters.map((st) => { const s = (g.stars || {})[st.id]; return `<div class="star-row"><span>${esc(st.title)}</span><span class="stars">${s ? '★'.repeat(s.n) + '☆'.repeat(3 - s.n) : '<span class="muted">not yet</span>'}</span></div>`; }).join('')}</div>
+      <p class="muted">★ finish the chapter · ★ no lifeline lost in it · ★ answer all its Bible questions (can be earned later)</p>
+    </div>
+    <div class="card coll">
+      <h3>Badges (${Object.keys(earned).length} of ${shownBadges().length})</h3>
+      <div class="badge-grid">${shownBadges().map((b) => `<div class="badge ${earned[b.id] ? 'on' : ''}"><div class="b-icon">${earned[b.id] ? b.icon : '🔒'}</div><b>${esc(b.title)}</b><small>${esc(b.how)}</small>${earned[b.id] ? `<small class="muted">Earned in year ${earned[b.id].year}</small>` : ''}</div>`).join('')}</div>
+    </div>
+    <div class="card coll">
+      <h3>Verse collection (${verses.length})</h3>
+      ${verses.length ? verses.map((v) => `<div class="verse-card"><div class="refs">${linkRefs(v.ref)} <span class="muted">${v.version === 'ETH' ? 'Ethiopian Bible' : v.version}</span></div><div>“${esc(v.text)}”</div></div>`).join('')
+        : '<p class="muted">Verses you find in the weekly Scripture hunt are kept here, even if the game starts over.</p>'}
+    </div>`;
+}
