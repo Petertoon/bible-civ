@@ -321,6 +321,11 @@ const createMapView = () => {
         if (b && b.ripe) { ctx.fillStyle = '#7b3f8f'; for (const [fx, fy] of [[-2, -1], [2, 1], [0, -3]]) { ctx.beginPath(); ctx.arc(px + (dx + fx) * z, top + (dy + fy) * z - 10 * z, 1.4 * z, 0, Math.PI * 2); ctx.fill(); } }
       }
       if (b && b.repair !== undefined) { /* not used for orchards */ }
+    } else if (type === 'pillar') {
+      // a standing memorial stone (Genesis 35:20)
+      ctx.fillStyle = '#8d877b'; ctx.fillRect(px - 3 * z, top - 16 * z, 6 * z, 16 * z);
+      ctx.fillStyle = '#a8a294'; ctx.fillRect(px - 3 * z, top - 16 * z, 3 * z, 16 * z);
+      ctx.fillStyle = '#6f6a60'; ctx.beginPath(); ctx.moveTo(px - 3 * z, top - 16 * z); ctx.lineTo(px, top - 19 * z); ctx.lineTo(px + 3 * z, top - 16 * z); ctx.fill();
     } else if (type === 'altar') {
       box(px, top, 0.32, 8, '#9a958a', '#b5b0a5');
       ctx.fillStyle = '#e8902f';
