@@ -1,8 +1,22 @@
-[README (43).md](https://github.com/user-attachments/files/35759308/README.43.md)
+[README (44).md](https://github.com/user-attachments/files/35770757/README.44.md)
 # Biblical Civilization (bible-civ)
 
 Learn Bible history and world history by building a community through the ages.
 Phase 1: **Genesis: The First Settlement**.
+
+## Version 0.19.0 — Phase 2, part A: the generations of Adam (Genesis 5)
+
+- **Phase 1 now has an ending:** *Sons and daughters* asks for 3 households and Jabal's tents and cattle, then shows an "End of Phase 1" card.
+- **Five new chapters**, with years from Genesis 5 (KJV and WEB), counted from creation:
+  1. *Calling on the name of the LORD* (year 235): Enosh is born (Genesis 4:26)
+  2. *The generations of Adam* (460): Kenan, Mahalalel and Jared are born
+  3. *Enoch walked with God* (687): Methuselah is born; answer 3 Bible questions
+  4. *All the days of Adam* (930): Adam dies and you set up a memorial stone (new building). Afterward, in year 987, God takes Enoch (Genesis 5:24; Hebrews 11:5)
+  5. *Comfort for our toil* (1056): Seth has died, and Noah is born (Genesis 5:29)
+- **Generations:** you lead the newest father's family, with a card for each person. Older couples move into their own houses (House of Seth, House of Enosh…), each shown as one card. "Every family has a home" is a task in each chapter. After a long time jump, the game's made-up families pass to a later generation.
+- **Wives' names** come from Jubilees 4 (Noam, Mualeleth, Dinah, Baraka, Edna, Edna, Betenos) and are labeled as tradition. With the Ethiopian Bible turned off, the notes say only that the names come from an old tradition. Awan leaves with Cain (Jubilees 4:9).
+- **Library:** 8 new entries, 11 new timeline rows (Genesis years next to Jubilees years), 11 new Bible questions (3 of them from the Ethiopian Bible), and a new badge.
+- The altar's offering button is open again in the Enosh and Adam chapters.
 
 ## Version 0.18.0 — Bible sources
 
