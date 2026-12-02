@@ -114,7 +114,7 @@
           </div>
           <button class="sound-btn" id="sound-btn" type="button" aria-label="Sound on or off">🔊</button>
         </div>
-        <div class="lives-row"><span id="diff-badge" class="diff-badge">Normal</span><span id="lives" class="lives" title="Lifelines"></span></div>
+        <div class="lives-row"><span id="diff-badge" class="diff-badge">Normal</span><span id="lives" class="lives" title="Lifelines"></span><a href="#" id="score-chip" class="score-chip" title="Score, stars and badges"></a></div>
         <div id="troubles" class="troubles hidden"></div>
         <nav class="viewbar" aria-label="Settlement views">
           <div class="views" id="home-views">
@@ -226,6 +226,8 @@
           <button class="lib-tab" data-tab="timeline">Timeline</button>
           <button class="lib-tab" data-tab="life">Daily life</button>
           <button class="lib-tab" data-tab="challenges">Challenges</button>
+          <button class="lib-tab" data-tab="hunt">🔎 Weekly hunt</button>
+          <button class="lib-tab" data-tab="collection">🏅 Collection</button>
         </div>
         <div class="labels-key">
           <span class="tag scripture">Bible</span> what Scripture says
@@ -311,6 +313,13 @@
           <label>Your name<input name="displayName" maxlength="40"></label>
           <label>Look
             <select name="theme"><option value="ranch">Ranch</option><option value="dark">Dark</option></select></label>
+          <label>Bible sources
+            <select name="sources">
+              <option value="kjv">King James only</option>
+              <option value="kjvweb">King James and WEB</option>
+              <option value="all">King James, WEB and the Ethiopian Bible</option>
+            </select>
+            <small class="muted" id="sources-note">Which Bibles the game quotes and lets you read. The Ethiopian Bible adds the Books of Jubilees and 1 Enoch.</small></label>
           <label>Bible text
             <select name="bibleVersion"><option value="KJV">King James Version (KJV)</option><option value="WEB">World English Bible (WEB)</option></select></label>
           <fieldset class="sound-set">
@@ -390,6 +399,7 @@
   <script src="/map.js"></script>
   <script src="/sound.js"></script>
   <script src="/creation.js"></script>
+  <script src="/sources.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>
