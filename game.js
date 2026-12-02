@@ -11,6 +11,8 @@
 // and the server never moves the clock more than MAX_STEP_MS per check-in.
 
 const story = require('./story');
+const lib = require('./data/library');
+const { generate } = require('./mapgen');
 
 const DAY_MS = 10000;        // 1 game day = 10 real seconds at 1x speed
 const MAX_STEP_MS = 15000;   // closed tab = paused clock
@@ -181,6 +183,17 @@ const MEND_COST = { wood: 2, stone: 1 };
 const OLD_AGE = 8;                               // about one animal in 8 dies of old age each year (herds of 6 or more): its skin is kept
 const ORCHARD = { bearsAfter: 3, yield: 8, fruitMonth: 11, untendedShare: 0.5 };
 const THRESH = { days: 1, sheaves: 10 };         // threshing and winnowing on the threshing floor at the camp
+
+// ---------- Challenge: difficulty, lifelines, troubles (v0.16) ----------
+const DIFFICULTY = {
+  easy:   { name: 'Easy',   lives: Infinity, maxSpeed: 4, eventChance: 0.10, gates: false, note: 'For children: no lifelines lost, no Bible questions needed to move on.' },
+  normal: { name: 'Normal', lives: 3,        maxSpeed: 4, eventChance: 0.17, gates: true,  note: 'Three lifelines; lose them all and the chapter starts over. Each chapter needs its Bible question.' },
+  hard:   { name: 'Hard',   lives: 3,        maxSpeed: 2, eventChance: 0.25, gates: true,  note: 'Three lifelines; lose them all and the game starts over from Genesis 1. Top speed 2×.' },
+};
+const HUNGER_DAYS = 20;        // this many days hungry in a row costs a lifeline
+const FLOCK_LOW = 2;           // the flock driven down to its last pair by wild animals costs a lifeline
+// The Bible question each chapter needs (Normal and Hard). Brothers needs the Ethiopian Bible (Jubilees 4:1).
+const GATES = { eden: 'c2', cain: 'c9', abel: 'c10', brothers: 'c21', offerings: 'c12', seth: 'c16' };
 
 // Wild animals and an unwatched flock (a game rule).
 // After WATCH_GRACE days with no one keeping the flock, wild animals take one
@@ -354,6 +367,9 @@ function migrate(game) {
   }
   for (const k of ['barleySheaves', 'wheatSheaves', 'skins', 'leather', 'waterskins', 'fruit']) if (game.resources[k] === undefined) game.resources[k] = 0;
   ensureHerds(game);
+  if (!game.difficulty) game.difficulty = 'normal';
+  if (game.lives === undefined) game.lives = DIFFICULTY[game.difficulty].lives === Infinity ? null : DIFFICULTY[game.difficulty].lives;
+  if (!game.troubles) game.troubles = [];
   game.workers = adults(game);
   game.version = 6;
   return game;
@@ -701,7 +717,7 @@ function wildAnimals(game, step) {
 function herdDay(game, map, step) {
   ensureHerds(game);
   const season = calendar(game.day, game.climate).season;
-  const regrow = GRAZE_REGROW[season === 'dry' ? 'dry' : 'rainy'];
+  const regrow = GRAZE_REGROW[season === 'dry' ? 'dry' : 'rainy'] * (game.leanUntil && game.day < game.leanUntil ? 0.5 : 1);
   let milk = 0;
   for (const p of herdPlaceIds(game)) {
     const h = game.herds[p], g = game.graze[p] ?? 1;
@@ -1026,6 +1042,7 @@ function newMonth(game, map, c) {
   }
   if (c.monthIndex === 0) for (const b of finished(game, 'orchard')) b.ripe = false; // unpicked fruit falls
   checkSkills(game, c);
+  rollTrouble(game, map, c);
 }
 
 // Stage C: the skills of Lamech's sons (Genesis 4:20-22) come to the family one at a time,
@@ -1047,9 +1064,173 @@ function checkSkills(game, c) {
   addLog(game, `New skill: ${def.title} (${def.refs}).`);
 }
 
+// ---------- checkpoints and lifelines ----------
+
+// A copy of the game and map at the start of each chapter, to go back to.
+function saveCheckpoint(game, map) {
+  const copy = { ...game };
+  delete copy.checkpoint;
+  game.checkpoint = JSON.stringify({ game: copy, map });
+}
+
+// Lose a lifeline. With none left: Normal starts the chapter over, Hard starts the whole game over.
+// Knowledge (Library points and answers) and badges are always kept.
+function loseLife(game, map, why) {
+  const d = DIFFICULTY[game.difficulty || 'normal'];
+  if (d.lives === Infinity) { addLog(game, `${why} (On Easy no lifeline is lost.)`); return false; }
+  game.lives = (game.lives ?? d.lives) - 1;
+  game.livesLost = (game.livesLost || 0) + 1;
+  game.chapterLivesLost = (game.chapterLivesLost || 0) + 1;
+  if (game.lives > 0) {
+    addLog(game, `${why} A lifeline is lost: ${game.lives} left.`);
+    game.story.cards.push(`life:${game.lives}`);
+    return false;
+  }
+  const keep = { learning: game.learning, badges: game.badges, difficulty: game.difficulty, best: game.best, restarts: (game.restarts || 0) + 1 };
+  let fresh, freshMap;
+  if (game.difficulty === 'hard' || !game.checkpoint) {
+    fresh = newGame(); fresh.seenCreation = true; freshMap = generate(1 + Math.floor(Math.random() * 2147483646));
+    migrate(fresh);
+    fresh.story.cards = ['restart:hard', ...fresh.story.cards];
+  } else {
+    const saved = JSON.parse(game.checkpoint);
+    fresh = saved.game; freshMap = saved.map;
+    fresh.checkpoint = game.checkpoint;
+    fresh.story.cards = ['restart:chapter', ...(fresh.story.cards || [])];
+  }
+  for (const k of Object.keys(game)) delete game[k];
+  Object.assign(game, fresh, keep, { lives: d.lives, chapterLivesLost: 0, lastTick: Date.now(), resetStamp: Date.now() });
+  for (const k of Object.keys(map)) delete map[k];
+  Object.assign(map, freshMap);
+  if (!game.checkpoint) saveCheckpoint(game, map);
+  addLog(game, game.difficulty === 'hard' ? 'All lifelines are lost. The game begins again at Genesis 1.' : 'All lifelines are lost. The chapter begins again.');
+  return true;
+}
+
+// Lifelines are lost to a long hunger, or to the flock being driven down to its last pair.
+function checkHardship(game, map, step) {
+  if (game.hungry) game.hungerDays = (game.hungerDays || 0) + step; else game.hungerDays = 0;
+  if (game.hungerDays >= HUNGER_DAYS) { game.hungerDays = 0; return loseLife(game, map, `Your people went hungry for ${HUNGER_DAYS} days.`); }
+  const flock = game.flock.sheep + game.flock.goats;
+  if (flock >= 6) game.flockRecovered = true;
+  if (game.flockRecovered && flock <= FLOCK_LOW && (game.flockLost || 0) > (game.flockLostAtLife || 0)) {
+    game.flockRecovered = false; game.flockLostAtLife = game.flockLost;
+    return loseLife(game, map, 'Wild animals have taken almost all of your flock.');
+  }
+  return false;
+}
+
+// ---------- troubles: random events (v0.16) ----------
+// About one month in six (Normal) something happens. Some need an answer before a deadline.
+const TROUBLES = {
+  sickFlock: { title: 'A sick herd', icon: '🤒' },
+  pests: { title: 'Pests in a field', icon: '🐛' },
+  fire: { title: 'Fire at the camp', icon: '🔥' },
+  leanMist: { title: 'A lean season of mist', icon: '🌫' },
+  traveler: { title: 'A traveler needs help', icon: '🧳' },
+  bees: { title: 'Wild bees', icon: '🍯' },
+};
+
+function rollTrouble(game, map, c) {
+  if (c.year < 1 && c.monthIndex < 6) return;                  // a quiet first half-year
+  const d = DIFFICULTY[game.difficulty || 'normal'];
+  if (Math.random() > d.eventChance) return;
+  ensureHerds(game);
+  const choices = [];
+  const herds = herdPlaceIds(game).filter((p) => herdCount(game.herds[p]) >= 3);
+  if (herds.length) choices.push('sickFlock');
+  const sown = finished(game, 'field').filter((b) => b.crop && b.crop.stage === 'sown');
+  if (sown.length) choices.push('pests');
+  if ((game.resources.firewood || 0) + (game.resources.wood || 0) > 10) choices.push('fire');
+  choices.push('leanMist', 'traveler', 'bees');
+  const kind = choices[Math.floor(Math.random() * choices.length)];
+  const t = { id: game.nextId++, kind, day: game.day };
+  if (kind === 'sickFlock') {
+    t.place = herds[Math.floor(Math.random() * herds.length)];
+    t.deadline = game.day + 5;
+    t.text = `The herd at the ${placeName(game, t.place).toLowerCase()} is sick. Send a shepherd with a staff to keep that herd within 5 days, or 2 animals will die.`;
+  } else if (kind === 'pests') {
+    const b = sown[Math.floor(Math.random() * sown.length)];
+    t.place = `b${b.id}`; t.deadline = game.day + 3;
+    t.text = `Pests are in the ${placeName(game, t.place).toLowerCase()}. Send anyone to that field within 3 days to drive them off, or half the crop is lost.`;
+  } else if (kind === 'fire') {
+    const kept = game.jobs.some((j) => j.kind === 'camp' && j.worker);
+    const share = kept ? 0.1 : 0.3;
+    const lostFw = Math.floor((game.resources.firewood || 0) * share), lostW = Math.floor((game.resources.wood || 0) * share);
+    game.resources.firewood -= lostFw; game.resources.wood -= lostW;
+    t.text = `A cooking fire got away. ${lostFw} firewood and ${lostW} wood burned.${kept ? ' Someone was keeping the camp, so it was put out quickly.' : ' With no one keeping the camp, it burned longer.'}`;
+    t.done = true;
+  } else if (kind === 'leanMist') {
+    game.leanUntil = game.day + 2 * DAYS_PER_MONTH;
+    t.text = 'The mist is thin this season (a game event). For two months the grazing grows back at half speed: move herds where the grass is good.';
+    t.done = true;
+  } else if (kind === 'traveler') {
+    t.deadline = game.day + 5;
+    t.text = 'A traveler from the land of Nod is hungry and asks for food. Give 5 grain (or curds or fruit), or send them on their way.';
+    t.choices = [{ id: 'help', label: 'Give 5 food' }, { id: 'away', label: 'Send them away' }];
+  } else if (kind === 'bees') {
+    game.resources.fruit = Math.min(CAMP_CAP.fruit, (game.resources.fruit || 0) + 5);
+    t.text = 'Wild bees were found in an old tree: +5 honey and wild fruit for the family.';
+    t.done = true;
+  }
+  game.troubles = [t, ...(game.troubles || [])].slice(0, 12);
+  addLog(game, `${TROUBLES[kind].icon} ${TROUBLES[kind].title}: ${t.text}`);
+}
+
+// Each step: troubles that were answered in time, or that ran out of time.
+function checkTroubles(game, map) {
+  for (const t of game.troubles || []) {
+    if (t.done) continue;
+    if (t.kind === 'sickFlock') {
+      if (keptBy(game, t.place, 'keep') || keptBy(game, t.place, 'night')) { t.done = true; t.result = 'A shepherd came and nursed the herd back to health.'; addLog(game, `🤒 ${t.result}`); continue; }
+      if (game.day >= t.deadline) {
+        const h = (game.herds || {})[t.place];
+        let died = 0;
+        for (let i = 0; i < 2 && h; i++) { const k = h.sheep >= h.goats ? 'sheep' : 'goats'; if (h[k] > 0 && game.flock[k] > 1) { h[k] -= 1; died++; syncFlock(game); } }
+        t.done = true; t.result = `No shepherd came in time: ${died} animal${died === 1 ? '' : 's'} died.`; addLog(game, `🤒 ${t.result}`);
+      }
+    } else if (t.kind === 'pests') {
+      const b = game.buildings.find((x) => `b${x.id}` === t.place);
+      if (!b || !b.crop || b.crop.stage !== 'sown') { t.done = true; continue; }
+      if (crew(game).some((w) => w.obj.place === t.place && w.rate > 0)) { t.done = true; t.result = 'Someone came to the field and drove the pests away.'; addLog(game, `🐛 ${t.result}`); continue; }
+      if (game.day >= t.deadline) { b.crop.pests = true; t.done = true; t.result = 'No one came in time: half of that crop is lost.'; addLog(game, `🐛 ${t.result}`); }
+    } else if (t.kind === 'traveler' && game.day >= t.deadline) {
+      t.done = true; t.result = 'The traveler went on their way.';
+    }
+  }
+}
+
+// The player answers a trouble that asks for a choice (the traveler).
+function answerTrouble(game, id, choice) {
+  const t = (game.troubles || []).find((x) => x.id === id);
+  if (!t || t.done) return 'That is already over.';
+  if (t.kind !== 'traveler') return 'There is nothing to choose here.';
+  if (choice === 'away') { t.done = true; t.result = 'You sent the traveler on their way.'; addLog(game, `🧳 ${t.result}`); return null; }
+  const r = game.resources;
+  let need = 5;
+  for (const k of ['fruit', 'curds', 'barley', 'wheat']) {
+    const keepSeed = k === 'barley' || k === 'wheat' ? Math.max(0, seedReserve(game) / 2) : 0;
+    const take = Math.min(need, Math.max(0, (r[k] || 0) - keepSeed));
+    r[k] -= take; need -= take;
+  }
+  if (need > 0.01) return 'You do not have 5 food to spare (seed grain is kept back).';
+  // a gift in return: a tool, two animals, or wisdom
+  const gifts = [
+    () => { game.tools.push({ id: game.nextId++, kind: 'staff', holder: null }); return 'a shepherd’s staff'; },
+    () => { addAnimals(game, 'goats', 2); return 'two goats'; },
+    () => { const L = game.learning || (game.learning = { points: 0, answered: {}, tries: {} }); L.points += 10; return '10 knowledge points from the stories he told'; },
+    () => { game.resources.stone += 6; return '6 stone he had carried'; },
+  ];
+  const got = gifts[Math.floor(Math.random() * gifts.length)]();
+  t.done = true; t.result = `You fed the traveler. In thanks, he left ${got}.`;
+  addLog(game, `🧳 ${t.result} (“Be not forgetful to entertain strangers.” Hebrews 13:2)`);
+  return null;
+}
+
 // ---------- the clock ----------
 
 function advance(game, map, now = Date.now()) {
+  if (!game.checkpoint && game.story && game.story.stage) saveCheckpoint(game, map);
   const elapsed = Math.max(0, Math.min(now - (game.lastTick || now), MAX_STEP_MS));
   game.lastTick = now;
   if (!game.speed) return false;
@@ -1071,6 +1252,8 @@ function advance(game, map, now = Date.now()) {
     game.resources.milk = Math.max(0, (game.resources.milk || 0) * (1 - MILK_SPOIL * step)); // fresh milk spoils
     feed(game, step);
     wildAnimals(game, step);
+    checkTroubles(game, map);
+    if (checkHardship(game, map, step)) return true; // a lifeline ran out: the game was reset
     game.workers = adults(game);
     if (game.climate === 'rain' && after.season !== before.season) {
       addLog(game, after.season === 'rainy' ? 'The early rains have come.' : 'The rains have ended. The dry season begins.');
@@ -1218,6 +1401,8 @@ function advance(game, map, now = Date.now()) {
 
 function setSpeed(game, speed) {
   if (!SPEEDS.includes(speed)) return 'That speed is not available.';
+  const cap = DIFFICULTY[game.difficulty || 'normal'].maxSpeed;
+  if (speed > cap) return `On ${DIFFICULTY[game.difficulty].name} the top speed is ${cap}×.`;
   game.speed = speed;
   return null;
 }
@@ -1294,10 +1479,11 @@ function finishFieldJob(game, job) {
   } else if (job.kind === 'reap') {
     const crop = b.crop.type;
     const amount = Math.round(CROPS[crop].yield * job.ground * (b.crop.late ? 0.8 : 1));
-    game.resources[`${crop}Sheaves`] = (game.resources[`${crop}Sheaves`] || 0) + amount;
+    const got = b.crop.pests ? Math.floor(amount / 2) : amount;
+    game.resources[`${crop}Sheaves`] = (game.resources[`${crop}Sheaves`] || 0) + got;
     b.crop = { stage: 'unplowed' };
     game.stats.reaped += 1;
-    addLog(game, `Reaped: ${amount} sheaves of ${crop}. Thresh and winnow them at the camp to get the grain.`);
+    addLog(game, `Reaped: ${got} sheaves of ${crop}${got < amount ? ' (pests took half)' : ''}. Thresh and winnow them at the camp to get the grain.`);
   }
 }
 
@@ -1726,12 +1912,19 @@ function storyTasks(game, map) {
   if (!stage) return null;
   const st = flockStatus(game, map);
   const f = (g, type) => finished(g, type).length;
-  return stage.tasks.map((t) => ({
+  const list = stage.tasks.map((t) => ({
     label: t.label,
     done: !!t.check(game, f, st),
     have: t.have ? Math.floor(t.have(game, f, st)) : undefined,
     need: t.need,
   }));
+  // Normal and Hard: the chapter also needs its Bible question, found in the Library.
+  const gate = GATES[stage.id];
+  if (gate && DIFFICULTY[game.difficulty || 'normal'].gates) {
+    const c = lib.CHALLENGES.find((x) => x.id === gate);
+    list.push({ label: `Bible question: “${c.q}” (look in ${c.ref})`, done: !!(game.learning && game.learning.answered[gate]), challenge: gate });
+  }
+  return list;
 }
 
 // Moves the story on when the current chapter's tasks are all done.
@@ -1747,6 +1940,7 @@ function checkStory(game, map) {
     if (next) {
       if (next.start) next.start(game, storyApi);
       game.story.cards.push(next.id);
+      saveCheckpoint(game, map);
     }
     game.workers = adults(game);
   }
@@ -1810,6 +2004,8 @@ function rules() {
     graze: { thin: GRAZE_THIN, bare: GRAZE_BARE },
     orchard: ORCHARD,
     mendCost: MEND_COST,
+    difficulty: Object.fromEntries(Object.entries(DIFFICULTY).map(([k, v]) => [k, { ...v, lives: v.lives === Infinity ? null : v.lives }])),
+    troubles: TROUBLES,
     campCap: CAMP_CAP,
     mealDays: MEAL_DAYS,
     lossEvery: LOSS_EVERY,
@@ -1817,4 +2013,4 @@ function rules() {
 }
 
 module.exports = { newGame, migrate, advance, setSpeed, build, gather, remove, fieldWork, shear, offer, storySeen, checkStory, storyTasks, flockStatus, rules, calendar,
-  crewView, placesList, moveWorker, giveTool, startWork, stopWork, herdView, moveHerd };
+  crewView, placesList, moveWorker, giveTool, startWork, stopWork, herdView, moveHerd, answerTrouble, saveCheckpoint, DIFFICULTY };
