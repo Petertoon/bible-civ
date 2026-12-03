@@ -213,6 +213,52 @@ const ENTRIES = [
     explore: 'Noah’s three sons were Shem, Ham and Japheth (Genesis 5:32). They, their wives, Noah and his wife, eight people in all, went into the ark (Genesis 7:13; 1 Peter 3:20).',
     deeper: 'Genesis does not name the sons’ wives. The Book of Jubilees names them Sedeqetelebab (Shem), Ne’elatama’uk (Ham) and Adataneses (Japheth), and says each later named a city after his wife (Jubilees 7:14–16).',
   },
+  // ---- Phase 2, part C: the Flood (Genesis 7–9) ----
+  {
+    id: 'life-in-ark', cat: 'life', title: 'A year in the ark', label: 'scripture', refs: 'Genesis 6:16, 21; 7:11; 8:13–14', unlock: 'inark',
+    explore: 'Noah’s family went into the ark on the 17th day of the 2nd month of Noah’s 600th year, and came out when the earth was dry, on the 27th day of the 2nd month of the next year (Genesis 7:11; 8:14): about 370 days.',
+    deeper: 'Genesis does not describe the daily work, but it tells of rooms, three stories, a window and a door, and food gathered “for thee, and for them” (Genesis 6:14–21). Caring for every kind of animal for a year was a great labor. The game’s chores (feeding, watering, mucking out, tending) are a picture of that work, not a record of it.',
+  },
+  {
+    id: 'clean-unclean', cat: 'life', title: 'By sevens and by twos', label: 'scripture', refs: 'Genesis 7:2–3, 8–9; 8:20', unlock: 'animals',
+    explore: 'God told Noah to take clean beasts and birds “by sevens” and other beasts by two, the male and his female (Genesis 7:2–3). The extra clean animals were later used for Noah’s offering (Genesis 8:20).',
+    deeper: 'Readers differ on whether “by sevens” means seven animals or seven pairs. Genesis does not list which animals were clean; the list comes later, in the Law of Moses (Leviticus 11). Sheep, goats and cattle are clean.',
+  },
+  {
+    id: 'methuselah', cat: 'people', title: 'Methuselah', label: 'scripture', refs: 'Genesis 5:21–27', unlock: 'animals',
+    explore: 'Methuselah, Enoch’s son, lived 969 years, longer than anyone else in the Bible (Genesis 5:27).',
+    deeper: 'Adding up the years in Genesis 5, he died in the year of the Flood: born in year 687, he lived 969 years, to 1656, when Noah was 600 (Genesis 7:6). His son Lamech died five years earlier.',
+  },
+  {
+    id: 'the-flood', cat: 'life', title: 'The Flood', label: 'scripture', refs: 'Genesis 7:11–24; 8:13–14', unlock: 'covenant',
+    explore: 'In Noah’s 600th year, on the 17th day of the second month, “were all the fountains of the great deep broken up, and the windows of heaven were opened” (Genesis 7:11). Rain fell for forty days and forty nights, and the waters prevailed 150 days.',
+    deeper: 'The waters rose fifteen cubits above the mountains (Genesis 7:20). The earth was dry on the 27th day of the second month of the next year (Genesis 8:14), so Noah’s family was in the ark a little over a year.',
+  },
+  {
+    id: 'raven-dove', cat: 'life', title: 'The raven and the dove', label: 'scripture', refs: 'Genesis 8:6–12', unlock: 'covenant',
+    explore: 'Noah sent out a raven, which went to and fro until the waters dried. Then he sent a dove three times: the first time she came back, the second time she brought an olive leaf, and the third time she did not return (Genesis 8:7–12).',
+    deeper: 'The olive leaf showed that trees were growing again on lower ground. The dove with an olive branch is still a picture of peace today.',
+  },
+  {
+    id: 'ararat', cat: 'places', title: 'The mountains of Ararat', label: 'scripture', refs: 'Genesis 8:4; Jubilees 5:28', unlock: 'covenant',
+    explore: 'The ark rested “upon the mountains of Ararat” in the seventh month (Genesis 8:4). Ararat is a land, not only one peak: the old kingdom of Urartu, in the high country of today’s eastern Turkey and Armenia.',
+    deeper: 'The Book of Jubilees names the mountain Lubar, “one of the mountains of Ararat,” and says Noah later planted vines there and was buried there (Jubilees 5:28; 7:1; 10:15).',
+  },
+  {
+    id: 'rainbow-covenant', cat: 'life', title: 'The rainbow covenant', label: 'scripture', refs: 'Genesis 8:20–9:17', unlock: 'covenant',
+    explore: 'God promised never again to destroy every living thing with a flood, and set his bow in the cloud as the token of the covenant “between me and you and every living creature” (Genesis 9:12–13).',
+    deeper: 'God also blessed Noah’s family as he had blessed Adam: “Be fruitful, and multiply, and replenish the earth” (Genesis 9:1). Now the animals would fear people, and people could eat meat as well as plants (Genesis 9:2–3).',
+  },
+  {
+    id: 'feast-of-weeks', cat: 'life', title: 'The covenant renewed each year', label: 'tradition', refs: 'Jubilees 6:1, 15–21', unlock: 'covenant',
+    explore: 'The Book of Jubilees says Noah came out of the ark at the new moon of the third month and built an altar on the mountain (Jubilees 6:1).',
+    deeper: 'Jubilees says the feast of weeks was ordained in that month, to be kept once a year to renew the covenant (Jubilees 6:17). In the Law of Moses the feast of weeks comes in the third month too (Exodus 19:1; Leviticus 23:15–16).',
+  },
+  {
+    id: 'enoch-vision', cat: 'life', title: 'Enoch’s vision of the ark', label: 'tradition', refs: '1 Enoch 89:1–9', unlock: 'covenant',
+    explore: 'In the First Book of Enoch, Enoch sees the history of the world in a dream, with people shown as animals. Noah is a white bull who is taught a secret and builds “a great vessel,” and three bulls go in with him (1 Enoch 89:1).',
+    deeper: 'Enoch sees seven water torrents pouring from a high roof, the vessel floating on the water, and then the waters going down (1 Enoch 89:2–8).',
+  },
 ];
 
 // Year-by-year: what Scripture says, and what Jubilees adds.
@@ -241,6 +287,10 @@ const TIMELINE = [
   { year: '1422', event: 'Jared dies', scripture: 'Genesis 5:20', tradition: '—', unlock: 'wickedness' },
   { year: '1536', event: 'God gives the 120 years (as many count it)', scripture: 'Genesis 6:3', tradition: 'Jubilees 5:8', unlock: 'wickedness' },
   { year: '1556', event: 'Shem, Ham and Japheth are born', scripture: 'Genesis 5:32 (Noah was 500)', tradition: 'Jubilees 4:33 (1207–1212)', unlock: 'arkcommand' },
+  { year: '1651', event: 'Lamech dies', scripture: 'Genesis 5:31', tradition: '—', unlock: 'animals' },
+  { year: '1656', event: 'Methuselah dies; the Flood begins', scripture: 'Genesis 5:27; 7:6, 11', tradition: 'Jubilees 5:23 (1308)', unlock: 'animals' },
+  { year: '1657', event: 'Noah comes out of the ark', scripture: 'Genesis 8:13–19', tradition: 'Jubilees 5:31–6:1 (1309)', unlock: 'covenant' },
+  { year: '2006', event: 'Noah dies, 950 years old', scripture: 'Genesis 9:28–29', tradition: 'Jubilees 10:15–16', unlock: 'covenant' },
 ];
 
 // Search challenges: look up the answer in the Library or your own Bible.
@@ -286,6 +336,15 @@ const CHALLENGES = [
   { id: 'c40', unlock: 'arkcommand', ref: '1 Enoch 10:1', tradition: true, q: 'In the First Book of Enoch, which angel was sent to warn Noah of the flood?', choices: ['Michael', 'Gabriel', 'Uriel', 'Raphael'], answer: 2, reward: { stone: 3 } },
   { id: 'c38', unlock: 'ark', ref: 'Genesis 6:16', q: 'How many stories (decks) did the ark have?', choices: ['One', 'Two', 'Three', 'Seven'], answer: 2, reward: { wood: 4 } },
   { id: 'c39', unlock: 'ark', ref: 'Genesis 5:32', q: 'Who were Noah’s three sons?', choices: ['Cain, Abel and Seth', 'Shem, Ham and Japheth', 'Jabal, Jubal and Tubal-cain', 'Enos, Cainan and Jared'], answer: 1, reward: { wheat: 3 } },
+  { id: 'c42', unlock: 'animals', ref: 'Genesis 7:2', q: 'How did the clean beasts go into the ark?', choices: ['By twos', 'By sevens', 'By tens', 'One of each'], answer: 1, reward: { wheat: 3 } },
+  { id: 'c43', unlock: 'animals', ref: 'Genesis 7:12', q: 'How long did the rain fall upon the earth?', choices: ['Seven days', 'Forty days and forty nights', 'A hundred and fifty days', 'A whole year'], answer: 1, reward: { barley: 3 } },
+  { id: 'c46', unlock: 'animals', ref: 'Genesis 7:16', q: 'Who shut Noah in the ark?', choices: ['Noah himself', 'His sons', 'The LORD', 'Methuselah'], answer: 2, reward: { wood: 3 } },
+  { id: 'c44', unlock: 'covenant', ref: 'Genesis 9:13', q: 'What did God set in the cloud as the token of his covenant?', choices: ['A star', 'His bow (the rainbow)', 'A dove', 'An olive branch'], answer: 1, reward: { stone: 3 } },
+  { id: 'c45', unlock: 'covenant', ref: 'Genesis 8:11', q: 'What did the dove bring back to Noah in her mouth?', choices: ['A fig', 'An olive leaf', 'A stone', 'A feather'], answer: 1, reward: { wood: 3 } },
+  { id: 'c47', unlock: 'covenant', ref: 'Genesis 8:4', q: 'Where did the ark come to rest?', choices: ['Mount Sinai', 'The mountains of Ararat', 'Mount Carmel', 'The Mount of Olives'], answer: 1, reward: { stone: 3 } },
+  { id: 'c48', unlock: 'covenant', ref: 'Jubilees 5:28', tradition: true, q: 'According to the Book of Jubilees, on which mountain of Ararat did the ark rest?', choices: ['Lubar', 'Hermon', 'Sinai', 'Zion'], answer: 0, reward: { wheat: 3 } },
+  { id: 'c49', unlock: 'inark', ref: 'Genesis 7:24', q: 'How many days did the waters prevail upon the earth?', choices: ['40', '100', '150', '365'], answer: 2, reward: { wheat: 3 } },
+  { id: 'c50', unlock: 'inark', ref: 'Genesis 8:6–7', q: 'What was the first bird Noah sent out of the window?', choices: ['A dove', 'A raven', 'An eagle', 'A sparrow'], answer: 1, reward: { barley: 3 } },
   { id: 'c22', unlock: 'brothers', ref: 'Genesis 5:4', q: 'Genesis names three of Adam’s sons: Cain, Abel and Seth. What else does Genesis 5:4 say Adam had?', choices: ['No other children', 'Sons and daughters', 'One daughter only', 'Twelve sons'], answer: 1, reward: { wheat: 3 } },
 ];
 
