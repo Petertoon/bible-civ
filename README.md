@@ -1,8 +1,47 @@
-[README (45).md](https://github.com/user-attachments/files/35823687/README.45.md)
+[README (46).md](https://github.com/user-attachments/files/35828460/README.46.md)
 # Biblical Civilization (bible-civ)
 
 Learn Bible history and world history by building a community through the ages.
 Phase 1: **Genesis: The First Settlement**.
+
+## Version 0.23.0 — A year in the ark
+
+- **New chapter 17, *A year in the ark*** (Genesis 7:11–8:14), between boarding and the new land. It runs from day 0 (the 17th day of the 2nd month of Noah's 600th year) to day 370, when the earth is dry. **One game day is one day of the Flood year**: about an hour at 1×, or 15 minutes at 4×. The game calendar stays still in the ark, so everyone ages one year, not six.
+- **The People board becomes the ark's three stories:** Lower (cattle, great beasts), Second (sheep, goats, stores), Third (birds, the family's rooms).
+- **Chores** with care meters (fed, water, clean, health) that run down each day (slower on Easy, faster on Hard):
+  - 🧺 "Do all the chores" keeps a story steady.
+  - Feed, water and muck out catch up faster.
+  - 🩹 Tend, 🐦 feed the birds, and 🛢 mend a leak with pitch.
+  
+  Hay is used only for what the animals eat; when it's gone, they're fed grain.
+- **Ark troubles** (with a countdown in Flood days): a leak, a sick animal, lambs and kids born (tend them for 2 more lambs), damp in the hay.
+- **The Genesis days:** story cards on day 40 (the rain stops), 150 (rests on Ararat), 224 (mountaintops seen), 264 (the window), 314 (601st year), 370 (go forth). You send the raven and the dove (three times, a week apart) and remove the covering yourself, from the 🚢 ark panel.
+- **Stars only:** no animal is ever lost, and no lifeline is lost in the ark. The care star needs 15 or fewer days with poor care.
+- The family eats sparingly in the ark (a game rule), and the goats give milk when they are fed.
+- Boarding now also asks for **150 hay** (a new camp chore, "Cut hay for the ark").
+- **The Flood scene is split in two:** scenes 1–3 when the door is shut, and scenes 4–8 when you come out. "Watch the Flood" in the Library plays all 8. The map shows only water and the ark during the Flood.
+- **Library:** "A year in the ark" entry and 2 Bible questions.
+
+## Version 0.22.0 — Phase 2, part C: the Flood (Genesis 7–9)
+
+- **Chapter 16, *Come thou and all thy house* (year 1656):**
+  - Lamech and Methuselah die (Methuselah in the year of the Flood).
+  - The finished ark now holds herds (room for 200, always safe). Lead 14 sheep and goats into it on the 🐑 Flock board ("by sevens", Genesis 7:2), move Noah's family of eight into it, and keep 100 grain in store.
+- **🌊 The Flood scene** (`creation.js`, 8 scenes, about 2½ minutes, verses from Genesis 7–9, read aloud if turned on):
+  1. two and two unto Noah
+  2. the LORD shut him in, and the rain
+  3. the waters prevailed
+  4. God remembered Noah: a wind
+  5. the mountains of Ararat
+  6. the raven and the dove with the olive leaf
+  7. going out of the ark, and the altar
+  8. the bow in the cloud
+  
+  It plays when the story reaches it, and can be watched again from the Library ("Watch the Flood").
+- **A new land:** Noah's family comes out into a new valley (a new map) with the animals from the ark and the stores they carried. The other households are remembered together with Genesis 7:23. The climate changes from the mist to **rain and seasons** (Genesis 8:22).
+- **Chapter 17, *The bow in the cloud* (1657):** build an altar and bring an offering, give every family a home, sow 2 fields, and plant a vineyard (an orchard, Genesis 9:20). Then an "End of Phase 2" card.
+- **Library:** 8 new entries (clean and unclean animals, Methuselah, the Flood, the raven and the dove, Ararat, the rainbow covenant, and from the Ethiopian Bible the covenant feast and Enoch's vision of the ark), 4 timeline rows (to Noah's death in 2006) and 7 Bible questions.
+- Men of violence stop after the Flood. Noah's death year (2006, Genesis 9:29) is in the Genesis table for later phases.
 
 ## Version 0.21.0 — Phase 2, part B: the ark (Genesis 6)
 
