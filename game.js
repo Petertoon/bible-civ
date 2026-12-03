@@ -96,6 +96,20 @@ const BUILDINGS = {
     ground: ['G', 'F', 'H', 'S'],
     note: 'A place of worship and offering, as Abel and Noah built (Genesis 4:4; 8:20).',
   },
+  ark: {
+    name: 'Ark', cost: { wood: 80, pitch: 24 }, days: 0, after: 'ark',
+    ground: ['G', 'F', 'H'],
+    note: 'Of gopher wood, three hundred cubits long, with three stories, a door and a window, pitched within and without (Genesis 6:14–16).',
+    // built in parts, so several workers can each take one (Genesis 6:14–16)
+    parts: [
+      { name: 'keel and frame', days: 40 },
+      { name: 'lower story', days: 30 },
+      { name: 'second story', days: 30 },
+      { name: 'third story and roof', days: 35 },
+      { name: 'door and window', days: 15 },
+      { name: 'pitch within and without', days: 25 },
+    ],
+  },
   pillar: {
     name: 'Memorial stone', cost: { stone: 4 }, days: 1,
     ground: ['G', 'F', 'H', 'S'],
@@ -142,6 +156,7 @@ const PLACES = {
   camp: { name: 'Camp', icon: '🏕' },
   woods: { name: 'Woods', icon: '🌲' },
   stones: { name: 'Stony ground', icon: '🧱' },
+  auto: { name: 'On their own (Auto)', icon: '🏡' },
 };
 const WORK_AGE = 8;
 
@@ -168,9 +183,10 @@ const CHORES = {
   churn: { name: 'Make curds and butter', icon: '🧀', days: 0.25, uses: 4, gives: { curds: 2 }, note: 'Milk churned in a skin bag; curds keep, milk spoils' },
   thresh: { name: 'Thresh and winnow', icon: '🌾', days: 1, manual: true, note: 'Beat the sheaves on the threshing floor and toss the grain in the wind' },
   tan: { name: 'Work skins into leather', icon: '🟫', days: 1, manual: true, from: 'skins', uses: 2, gives: { leather: 1 }, note: 'Scrape, soak and dry the skins' },
+  pitch: { name: 'Boil pitch', icon: '🛢', days: 0.5, manual: true, from: 'wood', uses: 3, gives: { pitch: 1 }, after: 'arkcommand', note: 'Resin from the wood, boiled down to seal the ark (Genesis 6:14)' },
   waterskin: { name: 'Sew a waterskin', icon: '🎒', days: 0.5, manual: true, from: 'leather', uses: 1, gives: { waterskins: 1 }, note: 'Each waterskin brings 1 more jar of water on every trip' },
 };
-const CAMP_CAP = { water: 30, firewood: 40, flour: 40, curds: 30, leather: 20, waterskins: 4, skins: 30, fruit: 40 };
+const CAMP_CAP = { water: 30, firewood: 40, flour: 40, curds: 30, leather: 20, waterskins: 4, skins: 30, fruit: 40, pitch: 60 };
 const COOK_USES = { water: 0.5, firewood: 0.25 };  // per unit of food made ready
 const CURDS_FOOD = 0.5;                            // food in one unit of curds (two milk)
 const MILK_SPOIL = 0.1;                            // a tenth of the milk spoils each day
@@ -201,7 +217,8 @@ const FLOCK_LOW = 2;           // the flock driven down to its last pair by wild
 const Sources = require('./public/sources');
 const GATES_PLAIN = { brothers: 'c22' };
 const GATES = { eden: 'c2', cain: 'c9', abel: 'c10', brothers: 'c21', offerings: 'c12', seth: 'c16',
-  enosh: 'c23', generations: 'c25', enoch: 'c26', adam: 'c28', noah: 'c30' };
+  enosh: 'c23', generations: 'c25', enoch: 'c26', adam: 'c28', noah: 'c30',
+  wickedness: 'c34', arkcommand: 'c36', ark: 'c38' };
 
 // Wild animals and an unwatched flock (a game rule).
 // After WATCH_GRACE days with no one keeping the flock, wild animals take one
@@ -397,10 +414,19 @@ function migrate(game) {
 
 // Everyone who can be given work: Adam's family one by one, other households as one card each.
 function workRate(m) {
-  if (m.created || m.age >= GROWN_AGE) return 1;
-  if (m.age >= WORK_AGE) return 0.5;
-  return 0;
+  const base = m.created || m.age >= GROWN_AGE ? 1 : m.age >= WORK_AGE ? 0.5 : 0;
+  return base * speedOf(m);
 }
+// v0.20 (a game rule): after 150 years in the game, people slow down by a tenth each century,
+// down to 30%. (Years in the game are their age, since everyone is born in the game or
+// joins it near the start.)
+const OLD_START = 150;
+function speedOf(m) {
+  if (!m || m.age <= OLD_START) return 1;
+  return Math.max(0.3, Math.round((1 - 0.1 * (m.age - OLD_START) / 100) * 100) / 100);
+}
+// A card on Auto: a household (team card) or one person of your family.
+const onAuto = (h, m) => !!(h.auto || (m && m.auto));
 function crew(game) {
   const list = [];
   for (const h of game.households) {
@@ -793,7 +819,9 @@ function takeRaw(game, need) {
   return Math.max(0, need);
 }
 
-const dailyNeed = (game) => people(game).reduce((n, m) => n + (isGrown(m) ? EAT.adult : EAT.child), 0);
+// Families on Auto feed themselves, so they don't eat from the camp.
+const dailyNeed = (game) => game.households.reduce((n, h) => n + (h.auto ? 0
+  : h.members.filter((m) => !m.auto).reduce((k, m) => k + (isGrown(m) ? EAT.adult : EAT.child), 0)), 0);
 
 // Whoever keeps the camp makes food ready: Adam's family by the card on "Keep the camp",
 // other households by their own women and girls.
@@ -998,6 +1026,7 @@ function moveIn(game, shelter) {
 // Things that happen when a new month begins.
 function newMonth(game, map, c) {
   familyEvents(game, c);
+  if (c.monthIndex === 0) autoYear(game);
   for (const b of finished(game, 'field')) {
     if (b.crop.stage === 'sown' && CROPS[b.crop.type].ripeMonth === c.monthIndex) b.crop.stage = 'ripe';
   }
@@ -1149,6 +1178,9 @@ const TROUBLES = {
   leanMist: { title: 'A lean season of mist', icon: '🌫' },
   traveler: { title: 'A traveler needs help', icon: '🧳' },
   bees: { title: 'Wild bees', icon: '🍯' },
+  raiders: { title: 'Men of violence', icon: '⚔' },
+  autoAsk: { title: 'A family asks for help', icon: '🏡' },
+  autoGift: { title: 'A surprise gift', icon: '🎁' },
 };
 
 function rollTrouble(game, map, c) {
@@ -1163,6 +1195,9 @@ function rollTrouble(game, map, c) {
   if (sown.length) choices.push('pests');
   if ((game.resources.firewood || 0) + (game.resources.wood || 0) > 10) choices.push('fire');
   choices.push('leanMist', 'traveler', 'bees');
+  if (autoUnits(game).length) choices.push('autoAsk', 'autoAsk', 'autoGift');
+  // "the earth was filled with violence" (Genesis 6:11)
+  if (storyAt(game, 'wickedness') && !storyAt(game, 'flood')) choices.push('raiders', 'raiders');
   const kind = choices[Math.floor(Math.random() * choices.length)];
   const t = { id: game.nextId++, kind, day: game.day };
   if (kind === 'sickFlock') {
@@ -1188,6 +1223,31 @@ function rollTrouble(game, map, c) {
     t.deadline = game.day + 5;
     t.text = 'A traveler from the land of Nod is hungry and asks for food. Give 5 grain (or curds or fruit), or send them on their way.';
     t.choices = [{ id: 'help', label: 'Give 5 food' }, { id: 'away', label: 'Send them away' }];
+  } else if (kind === 'raiders') {
+    t.done = true;
+    const watched = game.jobs.some((j) => j.kind === 'night' && j.worker);
+    if (watched) {
+      t.text = 'Men of violence came by night to steal, but the night watch raised the alarm and they ran off.';
+    } else {
+      const r = game.resources, k = (r.wheat || 0) >= (r.barley || 0) ? 'wheat' : 'barley';
+      const took = Math.min(Math.floor((r[k] || 0) / 3), 12);
+      r[k] -= took;
+      const kind2 = game.flock.sheep > 2 ? 'sheep' : game.flock.goats > 2 ? 'goats' : null;
+      if (kind2) takeAnimals(game, kind2, 1);
+      t.text = `Men of violence came by night and stole ${took} ${k}${kind2 ? ` and a ${kind2 === 'sheep' ? 'sheep' : 'goat'}` : ''}. Keep a night watch over the camp (Genesis 6:11).`;
+    }
+  } else if (kind === 'autoAsk') {
+    const u = pick(autoUnits(game));
+    const need = pick(AUTO_NEEDS);
+    t.who = u.id; t.need = need.id; t.deadline = game.day + 6;
+    t.text = `${the(u.name)} ${need.ask} ${need.cost}.`;
+    t.choices = [{ id: 'help', label: need.label }, { id: 'away', label: 'Not this time' }];
+  } else if (kind === 'autoGift') {
+    const u = pick(autoUnits(game));
+    const got = pick(AUTO_GIFTS)(game);
+    t.who = u.id; t.done = true;
+    t.text = `${the(u.name)} came by with a surprise: ${got}.`;
+    journal(game, u, `Brought the family a gift: ${got}.`);
   } else if (kind === 'bees') {
     game.resources.fruit = Math.min(CAMP_CAP.fruit, (game.resources.fruit || 0) + 5);
     t.text = 'Wild bees were found in an old tree: +5 honey and wild fruit for the family.';
@@ -1216,6 +1276,10 @@ function checkTroubles(game, map) {
       if (game.day >= t.deadline) { b.crop.pests = true; t.done = true; t.result = 'No one came in time: half of that crop is lost.'; addLog(game, `🐛 ${t.result}`); }
     } else if (t.kind === 'traveler' && game.day >= t.deadline) {
       t.done = true; t.result = 'The traveler went on their way.';
+    } else if (t.kind === 'autoAsk' && game.day >= t.deadline) {
+      t.done = true; t.result = 'No help came, so they managed on their own.';
+      const u = autoUnits(game).find((x) => x.id === t.who);
+      if (u) { u.obj.goodwill = (u.obj.goodwill || 0) - 1; journal(game, u, 'Asked the family for help, but none came. They managed on their own.'); }
     }
   }
 }
@@ -1224,6 +1288,7 @@ function checkTroubles(game, map) {
 function answerTrouble(game, id, choice) {
   const t = (game.troubles || []).find((x) => x.id === id);
   if (!t || t.done) return 'That is already over.';
+  if (t.kind === 'autoAsk') return answerAutoAsk(game, t, choice);
   if (t.kind !== 'traveler') return 'There is nothing to choose here.';
   if (choice === 'away') { t.done = true; t.result = 'You sent the traveler on their way.'; addLog(game, `🧳 ${t.result}`); return null; }
   const r = game.resources;
@@ -1246,6 +1311,116 @@ function answerTrouble(game, id, choice) {
   game.helpedTravelers = (game.helpedTravelers || 0) + 1;
   addLog(game, `🧳 ${t.result} (“Be not forgetful to entertain strangers.” Hebrews 13:2)`);
   return null;
+}
+
+// ---------- Auto: families on their own (v0.20) ----------
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const the = (n) => (/^House /.test(n) ? `The ${n}` : n); // "The House of Kenan sent…"
+const autoUnits = (game) => crew(game).filter((w) => w.obj.place === 'auto');
+const householdOf = (game, w) => (w.kind === 'team' ? w.obj : game.households.find((h) => h.members.includes(w.obj)));
+
+// A line in a family's journal, read on their card.
+function journal(game, w, text) {
+  const h = w && (w.members ? w : householdOf(game, w));
+  if (!h) return;
+  h.journal = [{ year: yearAM(game), text }, ...(h.journal || [])].slice(0, 40);
+}
+
+// What a family on Auto works at, and the share they send to the camp.
+const AUTO_WORK = [
+  { text: (n) => `${n} plowed and sowed their own barley field`, res: 'barley' },
+  { text: (n) => `${n} brought in a good wheat harvest`, res: 'wheat' },
+  { text: (n) => `${n} kept their sheep and goats on the hills`, res: 'milk' },
+  { text: (n) => `${n} sheared their sheep and spun the wool`, res: 'wool' },
+  { text: (n) => `${n} cut wood and mended their home`, res: 'wood' },
+  { text: (n) => `${n} gathered stones and built a sheepfold wall`, res: 'stone' },
+  { text: (n) => `${n} picked fruit and dried it for the winter`, res: 'fruit' },
+];
+const AUTO_QUIET = [
+  (n) => `${n} taught the children the names of their fathers, back to Adam`,
+  (n) => `${n} gathered at their altar to call on the name of the LORD`,
+  (n) => `${n} told the old stories of the garden in the evenings`,
+  (n) => `${n} rested from the year’s work`,
+];
+
+function autoYear(game) {
+  for (const u of autoUnits(game)) {
+    const speed = Math.max(0.3, u.rate || 0.3);
+    if (Math.random() < 0.25) { journal(game, u, `${pick(AUTO_QUIET)(the(u.name))}.`); continue; }
+    const work = pick(AUTO_WORK);
+    const share = Math.max(2, Math.round((2 + Math.random() * 3) * Math.min(2, speed) * (1 + 0.15 * Math.max(-2, Math.min(3, u.obj.goodwill || 0)))));
+    const r = game.resources;
+    if (work.res === 'fruit') r.fruit = Math.min(CAMP_CAP.fruit, (r.fruit || 0) + share);
+    else r[work.res] = (r[work.res] || 0) + share;
+    journal(game, u, `${work.text(the(u.name))}, and sent ${share} ${work.res} to the camp.`);
+  }
+}
+
+// Now and then a family on Auto asks for something.
+const AUTO_NEEDS = [
+  { id: 'meal', ask: 'asks for a meal: someone in the house is sick and no one could cook. Send them', cost: '4 food from the camp', label: 'Send a meal (4 food)' },
+  { id: 'animal', ask: 'lost a sheep to a wild animal and asks for one to keep their flock going. Send them', cost: 'a sheep or goat', label: 'Send a sheep or goat' },
+  { id: 'firewood', ask: 'are short of firewood in the cold of the year. Send them', cost: '5 firewood', label: 'Send 5 firewood' },
+  { id: 'tool', ask: 'broke their digging stick at planting time. Send them', cost: 'a digging stick from the camp', label: 'Send a digging stick' },
+];
+// …and now and then they bring a surprise.
+const AUTO_GIFTS = [
+  (g) => { addAnimals(g, 'sheep', 2); return 'two lambs from their flock'; },
+  (g) => { g.resources.fruit = Math.min(CAMP_CAP.fruit, (g.resources.fruit || 0) + 6); return 'a basket of dried figs and fruit'; },
+  (g) => { g.resources.curds = (g.resources.curds || 0) + 4; return 'curds and butter from their goats'; },
+  (g) => { g.resources.wool = (g.resources.wool || 0) + 5; return 'a bundle of spun wool'; },
+  (g) => { g.tools.push({ id: g.nextId++, kind: 'staff', holder: null }); return 'a new shepherd’s staff they carved'; },
+  (g) => { g.resources.leather = (g.resources.leather || 0) + 2; return 'two tanned hides'; },
+];
+
+function answerAutoAsk(game, t, choice) {
+  const u = autoUnits(game).find((x) => x.id === t.who);
+  if (choice === 'away' || !u) {
+    t.done = true; t.result = 'You could not help this time; they managed on their own.';
+    if (u) { u.obj.goodwill = (u.obj.goodwill || 0) - 1; journal(game, u, 'Asked the family for help, but none could be spared.'); }
+    return null;
+  }
+  const r = game.resources;
+  if (t.need === 'meal') {
+    let need = 4;
+    const fromMeals = Math.min(need, game.meals || 0); game.meals -= fromMeals; need -= fromMeals;
+    for (const k of ['fruit', 'curds', 'barley', 'wheat']) {
+      const keepSeed = k === 'barley' || k === 'wheat' ? Math.max(0, seedReserve(game) / 2) : 0;
+      const take = Math.min(need, Math.max(0, (r[k] || 0) - keepSeed)); r[k] -= take; need -= take;
+    }
+    if (need > 0.01) return 'There are not 4 food to spare (seed grain is kept back).';
+  } else if (t.need === 'animal') {
+    const k = game.flock.sheep > 2 ? 'sheep' : game.flock.goats > 2 ? 'goats' : null;
+    if (!k) return 'Your flock is too small to spare an animal (keep at least a pair).';
+    takeAnimals(game, k, 1);
+  } else if (t.need === 'firewood') {
+    if ((r.firewood || 0) < 5) return 'You need 5 firewood at the camp.';
+    r.firewood -= 5;
+  } else if (t.need === 'tool') {
+    const tool = game.tools.find((x) => x.kind === 'digger' && !x.holder);
+    if (!tool) return 'There is no free digging stick at the camp.';
+    game.tools = game.tools.filter((x) => x !== tool);
+  }
+  u.obj.goodwill = (u.obj.goodwill || 0) + 1;
+  t.done = true; t.result = `You helped ${u.name.replace(/^House/, 'the House')}. They were thankful, and will remember it.`;
+  journal(game, u, 'The family sent help when it was needed. They were thankful.');
+  addLog(game, `🏡 ${t.result}`);
+  return null;
+}
+
+// Genesis 5 death years, kept during play as well as at chapter jumps.
+function lineYears(game, quiet = false) {
+  const am = yearAM(game);
+  for (const [name, d] of Object.entries(story.LINE_YEARS)) {
+    if (am < d.year) continue;
+    const m = people(game).find((x) => x.name === name && x.label === 'scripture' || (x.name === name && x.created));
+    if (!m) continue;
+    const h = game.households.find((x) => x.members.includes(m));
+    storyApi.dies(game, name, d.note, d.taken ? 'taken' : 'died');
+    if (h) h.journal = [{ year: am, text: d.taken ? `${name} walked with God, and he was not; for God took him (${d.ref}).` : `${name} died, ${m.age} years old (${d.ref}).` }, ...(h.journal || [])].slice(0, 40);
+    if (!quiet) game.story.cards.push(`passed:${name}`);
+    addLog(game, d.taken ? `✨ God took ${name}. (${d.ref})` : `🕯 ${name} has died, ${m.age} years old. (${d.ref})`);
+  }
 }
 
 // ---------- the clock ----------
@@ -1274,6 +1449,7 @@ function advance(game, map, now = Date.now()) {
     feed(game, step);
     wildAnimals(game, step);
     checkTroubles(game, map);
+    lineYears(game);
     if (checkHardship(game, map, step)) return true; // a lifeline ran out: the game was reset
     game.workers = adults(game);
     if (game.climate === 'rain' && after.season !== before.season) {
@@ -1335,7 +1511,9 @@ function advance(game, map, now = Date.now()) {
       game.jobs = game.jobs.filter((j) => j.id !== job.id);
       if (job.kind === 'build') {
         const b = game.buildings.find((x) => x.id === job.buildingId);
-        if (b) {
+        if (b && job.part && game.jobs.some((j) => j.buildingId === b.id)) {
+          addLog(game, `The ${BUILDINGS[b.type].name.toLowerCase()}'s ${job.part} ${/s$/.test(job.part) ? 'are' : 'is'} finished.`);
+        } else if (b) {
           b.done = true;
           if (b.type === 'field') b.crop = { stage: 'unplowed' };
           if (b.type === 'orchard') b.planted = game.day;
@@ -1432,6 +1610,8 @@ function build(game, map, type, x, y) {
   const def = BUILDINGS[type];
   if (!def) return 'Unknown building.';
   if (def.skill && !(game.skills || {})[def.skill]) return `${An(def.name.toLowerCase())} unlocks later, with ${story.SKILLS.find((k) => k.id === def.skill).title.toLowerCase()}.`;
+  if (def.after && !storyAt(game, def.after)) return type === 'ark' ? 'The ark is built when God commands it (Genesis 6:14). It comes later in the story.' : `${An(def.name.toLowerCase())} comes later in the story.`;
+  if (type === 'ark' && game.buildings.some((b) => b.type === 'ark')) return 'There is only one ark.';
   if (!inside(map, x, y)) return 'Pick a spot on the map.';
   const i = tileIndex(map, x, y);
   const ground = map.terrain[i];
@@ -1444,7 +1624,8 @@ function build(game, map, type, x, y) {
   for (const [k, v] of Object.entries(def.cost)) game.resources[k] -= v;
   const id = game.nextId++;
   game.buildings.push({ id, type, x, y, done: false });
-  game.jobs.push({ id: game.nextId++, kind: 'build', type, x, y, days: def.days, progress: 0, buildingId: id });
+  if (def.parts) for (const part of def.parts) game.jobs.push({ id: game.nextId++, kind: 'build', type, x, y, days: part.days, progress: 0, buildingId: id, part: part.name });
+  else game.jobs.push({ id: game.nextId++, kind: 'build', type, x, y, days: def.days, progress: 0, buildingId: id });
   return null;
 }
 
@@ -1566,7 +1747,7 @@ function workOptions(game, map, w) {
   const opts = [];
   const waiting = game.jobs.filter((j) => !j.worker && placeOfJob(j) === place);
   for (const j of waiting) {
-    const what = j.kind === 'build' ? `Build the ${BUILDINGS[j.type].name.toLowerCase()}` : j.kind === 'make' ? `Make the ${TOOLS[j.tool].name.toLowerCase()}`
+    const what = j.kind === 'build' ? `Build the ${BUILDINGS[j.type].name.toLowerCase()}${j.part ? `: ${j.part}` : ''}` : j.kind === 'make' ? `Make the ${TOOLS[j.tool].name.toLowerCase()}`
       : { plow: 'Plow', sow: `Sow ${j.crop}`, reap: 'Reap', shear: 'Shear the sheep', mend: 'Mend the pen', tend: 'Tend the trees and vines', pick: 'Pick the fruit' }[j.kind]
         || (j.kind === 'chore' ? CHORES[j.chore].name : 'Work');
     const toolNeed = { plow: 'digger', reap: 'sickle', shear: 'sickle' }[j.kind];
@@ -1584,6 +1765,7 @@ function workOptions(game, map, w) {
         opts.push({ work: 'chore', chore: kind, label: `${c.name} · ${Math.floor(sheaves)} sheaves waiting`, days: c.days, ok: room, why: room ? null : 'The grain store is full. Build a storehouse.' });
         continue;
       }
+      if (c.after && !storyAt(game, c.after)) continue;      // comes later in the story
       if (c.manual && (r[c.from] || 0) < c.uses) continue;   // leatherwork shows when there is something to work
       const [res] = Object.keys(c.gives);
       const full = (r[res] || 0) >= CAMP_CAP[res];
@@ -1668,7 +1850,7 @@ function shepherdOptions(game, place, opts, has, need) {
     opts.push({ work: 'keep', label: 'Keep the herd by day (more milk and lambs)', days: 0, ok: has('staff'), why: has('staff') ? null : need('staff') });
   }
   if (!keptBy(game, place, 'night')) {
-    opts.push({ work: 'night', label: 'Keep watch by night (safe from wild animals)', days: 0, ok: has('staff'), why: has('staff') ? null : need('staff') });
+    opts.push({ work: 'night', label: storyAt(game, 'wickedness') && !storyAt(game, 'flood') ? 'Keep watch by night (safe from wild animals and thieves)' : 'Keep watch by night (safe from wild animals)', days: 0, ok: has('staff'), why: has('staff') ? null : need('staff') });
   }
 }
 
@@ -1677,6 +1859,7 @@ function placeNote(game, place) {
   if (place === 'camp') return 'Camp work, tools, threshing floor';
   if (place === 'woods') return 'Wood and brush';
   if (place === 'stones') return 'Stone for building';
+  if (place === 'auto') return 'Families on their own: no chores to plan, they send a share each year';
   const b = game.buildings.find((k) => `b${k.id}` === place);
   if (!b) return '';
   if (!b.done) return 'Waiting to be built';
@@ -1699,6 +1882,7 @@ function placeNote(game, place) {
 function placesList(game) {
   const list = ['camp', 'woods', 'stones'];
   for (const b of game.buildings) if (!b.done || ['field', 'pen', 'orchard', 'forge'].includes(b.type)) list.push(`b${b.id}`);
+  list.push('auto'); // families on their own, last on the board
   return list.map((p) => ({ id: p, name: placeName(game, p), note: placeNote(game, p),
     type: PLACES[p] ? p : (game.buildings.find((k) => `b${k.id}` === p) || {}).type,
     done: PLACES[p] ? true : !!(game.buildings.find((k) => `b${k.id}` === p) || {}).done }));
@@ -1720,7 +1904,19 @@ function moveWorker(game, id, place) {
   if (!valid) return 'That place is not there any more.';
   if (w.obj.place === place) return null;
   stopJob(game, id);
+  const wasAuto = w.obj.place === 'auto';
   w.obj.place = place;
+  if (place === 'auto') {
+    // On their own: they feed themselves and go about their own work. Their tool goes back to the camp.
+    for (const t of game.tools) if (t.holder === id) t.holder = null;
+    w.obj.auto = true; w.obj.autoSince = yearAM(game);
+    w.obj.eating = 0; w.obj.waitingMeal = false; w.obj.away = 0;
+    journal(game, w, `${the(w.name)} went to live and work on their own.`);
+    addLog(game, `🏡 ${the(w.name)} ${w.kind === 'team' ? 'are' : 'is'} on Auto now, living and working on their own.`);
+  } else if (wasAuto) {
+    w.obj.auto = false;
+    journal(game, w, `${the(w.name)} came back to work with the family.`);
+  }
   // (moving someone does not skip a meal they are waiting for)
   if (place === 'camp') w.obj.autoCamp = true;
   return null;
@@ -1755,6 +1951,7 @@ function startWork(game, map, id, opt) {
   const w = worker(game, id);
   if (!w) return 'That person is not here.';
   if (w.rate <= 0) return `${w.name} is too young to work.`;
+  if (w.obj.place === 'auto') return `${w.name} ${w.kind === 'team' ? 'are' : 'is'} on Auto. Move them to the camp first to give them work.`;
   const choice = workOptions(game, map, w).find((o) => o.work === opt.work &&
     (opt.crop ? o.crop === opt.crop : true) && (opt.tool ? o.tool === opt.tool : true) && (opt.job ? o.job === Number(opt.job) : true)
     && (opt.chore ? o.chore === opt.chore : true) && (opt.craft ? o.craft === opt.craft : true));
@@ -1864,8 +2061,12 @@ function crewView(game, map) {
       waitingMeal: !!w.obj.waitingMeal,
       women: w.kind === 'team' ? w.obj.members.filter((x) => x.sex === 'f').length : undefined,
       tool: tool ? { id: tool.id, kind: tool.kind } : null,
-      job: job ? { id: job.id, kind: job.kind, progress: job.progress, crop: job.crop, tool: job.tool, type: job.type, chore: job.chore } : null,
-      options: workOptions(game, map, w),
+      // v0.20: how fast they work now, and life on Auto
+      speed: m ? speedOf(m) : (() => { const men = w.obj.members.filter((x) => x.sex !== 'f' && workRate(x) > 0); return men.length ? Math.min(...men.map(speedOf)) : 1; })(),
+      auto: w.obj.place === 'auto', autoSince: w.obj.autoSince,
+      journal: w.obj.place === 'auto' || w.kind === 'team' ? ((householdOf(game, w) || {}).journal || []).slice(0, 12) : undefined,
+      job: job ? { id: job.id, kind: job.kind, progress: job.progress, crop: job.crop, tool: job.tool, type: job.type, chore: job.chore, part: job.part } : null,
+      options: w.obj.place === 'auto' ? [] : workOptions(game, map, w),
     };
   });
 }
@@ -1900,6 +2101,8 @@ const storyApi = {
   // ---- Phase 2: the generations of Adam (Genesis 5) ----
   // The year since creation (A.M.), counted from anyone whose birth year is known.
   am(game) { return yearAM(game); },
+  // Deaths that Genesis 5 dates, up to the current year (quiet: the chapter card tells it).
+  lineYears(game) { lineYears(game, true); },
   // Jump ahead to a year since creation.
   toYear(game, year) { const n = Math.max(0, year - yearAM(game)); storyApi.passYears(game, n); return n; },
   // A child born in Seth's line, into the player's own family (the one with person cards).
@@ -1920,14 +2123,32 @@ const storyApi = {
     return w;
   },
   // Someone of the line dies (or, for Enoch, is taken). A widow stays in her household.
-  dies(game, name, note) {
+  dies(game, name, note, how = 'died') {
     for (const h of [...game.households]) {
       const m = h.members.find((x) => x.name === name && (x.label === 'scripture' || x.created));
       if (!m) continue;
-      stopJob(game, `p${m.id}`);
-      for (const t of game.tools) if (t.holder === `p${m.id}`) t.holder = null;
-      h.members = h.members.filter((x) => x !== m);
-      game.remembered.push({ name: m.name, note, ref: m.ref });
+      const out = (x) => {
+        stopJob(game, `p${x.id}`);
+        for (const t of game.tools) if (t.holder === `p${x.id}`) t.holder = null;
+        h.members = h.members.filter((y) => y !== x);
+      };
+      out(m);
+      game.remembered.push({ name: m.name, note, ref: m.ref, how });
+      // His wife: Scripture rarely says when the wives died, so she is remembered with him.
+      // (When God takes Enoch, Edna goes to live with her son.)
+      const wife = h.members.find((x) => x.wifeOf === m.id);
+      if (wife) {
+        out(wife);
+        const son = how === 'taken' && people(game).find((x) => x.father === m.id);
+        const sonHome = son && game.households.find((x) => x.members.includes(son));
+        if (sonHome) { sonHome.members.push(wife); wife.wifeOf = null; wife.withSon = son.id; addLog(game, `${wife.name} went to live with her son ${son.name}.`); }
+        else game.remembered.push({ name: wife.name, note: wife.created ? '“The mother of all living” (Genesis 3:20). Scripture does not say when Eve died; the game remembers her with Adam.' : `${m.name}’s wife. Scripture does not say when she died; the game remembers her with ${m.name}.`, ref: wife.ref, how: 'died' });
+      }
+      // a widowed mother living with him is remembered with him too
+      for (const mom of h.members.filter((x) => x.withSon === m.id)) {
+        out(mom);
+        game.remembered.push({ name: mom.name, note: `${m.name}’s mother. Scripture does not say when she died; the game remembers her with her son.`, ref: mom.ref, how: 'died' });
+      }
       if (!h.members.length) dropHousehold(game, h);
       return m;
     }
@@ -1940,11 +2161,14 @@ const storyApi = {
     const main = game.households.find((x) => x.biblical);
     const head = main && main.members.find((m) => m.name === headName);
     if (!head) return;
-    const keep = (m) => m === head || m.wifeOf === head.id || m.father === head.id;
+    const sonIds = new Set(main.members.filter((m) => m.father === head.id).map((m) => m.id));
+    const keep = (m) => m === head || m.wifeOf === head.id || m.father === head.id || sonIds.has(m.wifeOf);
     const leaving = main.members.filter((m) => !keep(m));
     const groups = new Map();
     for (const m of leaving) {
-      const key = m.sex === 'm' ? m.id : m.wifeOf && leaving.some((x) => x.id === m.wifeOf) ? m.wifeOf : m.father && leaving.some((x) => x.id === m.father) ? m.father : m.id;
+      const key = m.sex === 'm' ? m.id : m.wifeOf && leaving.some((x) => x.id === m.wifeOf) ? m.wifeOf
+        : m.withSon && leaving.some((x) => x.id === m.withSon) ? m.withSon
+        : m.father && leaving.some((x) => x.id === m.father) ? m.father : m.id;
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(m);
     }
@@ -1995,6 +2219,13 @@ const storyApi = {
     addLog(game, 'The House of Tavor, a family of Adam’s descendants, has moved into the new shelter.');
   },
 };
+
+// Has the story reached this chapter (or gone past it)?
+function storyAt(game, id) {
+  const at = story.STAGES.findIndex((s) => s.id === (game.story && game.story.stage));
+  const want = story.STAGES.findIndex((s) => s.id === id);
+  return at >= 0 && want >= 0 && at >= want;
+}
 
 // The year since creation, from anyone in the line whose birth year is known (a game rule:
 // years follow Genesis 5 in the KJV and WEB).
@@ -2237,4 +2468,4 @@ function rules() {
 
 module.exports = { newGame, migrate, advance, setSpeed, build, gather, remove, fieldWork, shear, offer, storySeen, checkStory, storyTasks, flockStatus, rules, calendar,
   crewView, placesList, moveWorker, giveTool, startWork, stopWork, herdView, moveHerd, answerTrouble, saveCheckpoint, DIFFICULTY,
-  scoreOf, checkBadges, keepBest, BADGES, storyApi, yearAM };
+  scoreOf, checkBadges, keepBest, BADGES, storyApi, yearAM, speedOf, storyAt };
