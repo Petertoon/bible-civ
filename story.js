@@ -27,6 +27,7 @@ const LINE_YEARS = {
   Mahalalel: { year: 1290, ref: 'Genesis 5:17', note: '“And all the days of Mahalaleel were eight hundred ninety and five years: and he died” (Genesis 5:17).' },
   Jared: { year: 1422, ref: 'Genesis 5:20', note: '“And all the days of Jared were nine hundred sixty and two years: and he died” (Genesis 5:20).' },
   Lamech: { year: 1651, ref: 'Genesis 5:31', note: '“And all the days of Lamech were seven hundred seventy and seven years: and he died” (Genesis 5:31).' },
+  Noah: { year: 2006, ref: 'Genesis 9:29', note: '“And all the days of Noah were nine hundred and fifty years: and he died” (Genesis 9:29).' },
   Methuselah: { year: 1656, ref: 'Genesis 5:27', note: '“And all the days of Methuselah were nine hundred sixty and nine years: and he died” (Genesis 5:27). He lived longer than anyone in the Bible.' },
 };
 
@@ -34,6 +35,11 @@ const LINE_YEARS = {
 const since = (g, k) => (g.stats[k] || 0) - ((g.story.base || {})[k] || 0);       // counted from the chapter's start
 const answeredSince = (g) => Object.keys((g.learning && g.learning.answered) || {}).length - ((g.story.base || {}).answered || 0);
 const homeCount = (g, f) => f(g, 'shelter') + f(g, 'tent');
+// the ark (part C)
+const arkPlace = (g) => { const a = g.buildings.find((b) => b.type === 'ark' && b.done); return a ? `b${a.id}` : null; };
+const arkHerd = (g) => { const p = arkPlace(g), h = p && g.herds && g.herds[p]; return h ? (h.sheep || 0) + (h.goats || 0) : 0; };
+const familySize = (g) => { const h = g.households.find((x) => x.biblical); return h ? h.members.length : 8; };
+const inArk = (g) => { const p = arkPlace(g), h = g.households.find((x) => x.biblical); return p && h ? h.members.filter((m) => m.place === p).length : 0; };
 const everyHome = { label: 'Every family has a home', check: (g, f) => homeCount(g, f) >= g.households.length, have: (g, f) => homeCount(g, f), need: (g) => g.households.length };
 // a wife named only in the Book of Jubilees
 const wifeNote = (who, verse, extra = '') => `${who}’s wife. Genesis says he “begat sons and daughters” but does not name his wife. The Book of Jubilees (${verse}), in the Ethiopian Bible, gives her name${extra}.`;
@@ -449,7 +455,94 @@ const STAGES = [
       refs: 'Genesis 6:22; Hebrews 11:7',
       text: [
         '“By faith Noah, being warned of God of things not seen as yet, moved with fear, prepared an ark to the saving of his house.” (Hebrews 11:7)',
-        'Phase 2 continues in the next update: the animals come to the ark, and the Flood (Genesis 7–9).',
+      ],
+    },
+  },
+
+  // ---------------- Phase 2, part C: the Flood (Genesis 7–9) ----------------
+  {
+    id: 'animals',
+    phase: 2,
+    title: 'Come thou and all thy house',
+    refs: 'Genesis 7:1–10',
+    start: (g, api) => {
+      const n = api.toYear(g, 1656);
+      api.lineYears(g); // Lamech (1651) and Methuselah (1656) die
+      api.log(g, `${n} years pass. Lamech and Methuselah have died. Noah is 600 years old. (Genesis 7:6)`);
+    },
+    text: [
+      '“And the LORD said unto Noah, Come thou and all thy house into the ark; for thee have I seen righteous before me in this generation.” (Genesis 7:1)',
+      '“Of every clean beast thou shalt take to thee by sevens, the male and his female: and of beasts that are not clean by two.” (Genesis 7:2) The wild beasts and the birds come of themselves, two and two (Genesis 7:9).',
+      'Noah is 600 years old. Lamech has died, and Methuselah, who lived 969 years, died in the year of the Flood (Genesis 5:27, 31). Lead your sheep and goats into the ark (on the 🐑 Flock board), then bring Noah’s family into it.',
+      'The Book of Jubilees says Noah went into the ark at the new moon of the second month, that the Lord closed it from without, and that seven flood-gates of heaven were opened (Jubilees 5:23–24).',
+    ],
+    tasks: [
+      { label: 'Bring 14 sheep and goats into the ark (by sevens, Genesis 7:2)', check: (g) => arkHerd(g) >= 14, have: (g) => arkHerd(g), need: 14 },
+      { label: 'Noah’s family goes into the ark: move all eight to the ark', check: (g) => inArk(g) >= familySize(g), have: (g) => inArk(g), need: (g) => familySize(g) },
+      { label: 'Store 100 grain for the ark (Genesis 6:21)', check: (g, f, st) => st.grain >= 100, have: (g, f, st) => st.grain, need: 100 },
+      { label: 'Cut 150 hay for the animals (a camp chore)', check: (g) => (g.resources.hay || 0) >= 150, have: (g) => g.resources.hay || 0, need: 150 },
+    ],
+    done: (g, api) => {
+      g.story.cards.push('scene:floodin');
+      api.log(g, '“And the LORD shut him in.” (Genesis 7:16)');
+    },
+  },
+  {
+    id: 'inark',
+    phase: 2,
+    title: 'A year in the ark',
+    refs: 'Genesis 7:11–8:14',
+    start: (g, api, map) => {
+      api.enterArk(g, map);
+      api.log(g, '“In the six hundredth year of Noah’s life, in the second month, the seventeenth day of the month… were all the fountains of the great deep broken up, and the windows of heaven were opened.” (Genesis 7:11)');
+    },
+    text: [
+      '“And the waters prevailed, and were increased greatly upon the earth; and the ark went upon the face of the waters.” (Genesis 7:18)',
+      'Noah’s family will live in the ark for a little over a year, until the earth is dry (Genesis 8:14). Each game day is one day of that year.',
+      'Care for the animals on all three stories. One person doing all the chores keeps a story steady; feeding, watering or mucking out alone catches up faster. Tend the sick and the young, and mend any leak with pitch. The birds live on the third story.',
+      'Every animal will come out of the ark alive, as Genesis tells it. Good care earns the chapter’s second star.',
+    ],
+    tasks: [
+      { label: 'Send out the raven (Genesis 8:7)', check: (g) => !!(g.ark && g.ark.raven) },
+      { label: 'Send out the dove until she does not return (Genesis 8:8–12)', check: (g) => !!(g.ark && g.ark.doves >= 3), have: (g) => (g.ark && g.ark.doves) || 0, need: 3 },
+      { label: 'Remove the covering of the ark (Genesis 8:13)', check: (g) => !!(g.ark && g.ark.covering) },
+      { label: 'Wait until the earth is dry (day 370)', check: (g) => !!(g.ark && g.ark.day >= 370), have: (g) => (g.ark ? Math.floor(g.ark.day) : 0), need: 370 },
+    ],
+    done: (g, api) => {
+      g.story.cards.push('scene:floodout');
+      api.log(g, '“Go forth of the ark, thou, and thy wife, and thy sons, and thy sons’ wives with thee.” (Genesis 8:16)');
+    },
+  },
+  {
+    id: 'covenant',
+    phase: 2,
+    offering: true,
+    title: 'The bow in the cloud',
+    refs: 'Genesis 8:15–9:17',
+    start: (g, api, map) => {
+      api.toYear(g, 1657);
+      api.newLand(g, map);
+      api.log(g, '“And Noah went forth, and his sons, and his wife, and his sons’ wives with him: every beast… went forth out of the ark.” (Genesis 8:18–19)');
+    },
+    text: [
+      '“And Noah builded an altar unto the LORD… While the earth remaineth, seedtime and harvest, and cold and heat, and summer and winter, and day and night shall not cease.” (Genesis 8:20, 22)',
+      '“I do set my bow in the cloud, and it shall be for a token of a covenant between me and the earth.” (Genesis 9:13)',
+      'A year after the Flood began, Noah’s family comes out of the ark into a new land below the mountains of Ararat. Now there is rain, with wet and dry seasons. Build an altar, homes and fields, and plant a vineyard: “Be fruitful, and multiply, and replenish the earth” (Genesis 9:1).',
+      'The Book of Jubilees says the ark rested on the top of Lubar, one of the mountains of Ararat, that Noah came out at the new moon of the third month and built an altar on that mountain, and that the feast of weeks was kept in that month each year to renew the covenant (Jubilees 5:28; 6:1, 17).',
+    ],
+    tasks: [
+      { label: 'Build an altar and bring an offering (Genesis 8:20)', check: (g, f) => f(g, 'altar') >= 1 && since(g, 'offerings') >= 1 },
+      everyHome,
+      { label: 'Sow 2 fields', check: (g, f) => f(g, 'field') >= 2, have: (g, f) => f(g, 'field'), need: 2 },
+      { label: 'Plant a vineyard: an orchard (Genesis 9:20)', check: (g, f) => f(g, 'orchard') >= 1 },
+    ],
+    after: {
+      title: 'The end of Phase 2',
+      refs: 'Genesis 9:1; 10:32',
+      text: [
+        'You have finished Phase 2: The Generations of Adam, from Enosh to the Flood.',
+        '“These are the families of the sons of Noah, after their generations, in their nations: and by these were the nations divided in the earth after the flood.” (Genesis 10:32)',
+        'The next phase follows Noah’s sons as their families spread out: the nations, and the tower of Babel (Genesis 10–11). Until then, keep building your settlement in the new land.',
       ],
     },
   },
