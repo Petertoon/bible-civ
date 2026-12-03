@@ -16,6 +16,20 @@
 
 const YEAR_DAYS = 60;
 
+// Genesis 5: when each man of Seth's line died (years since creation, KJV/WEB).
+// Enoch did not die: God took him (Genesis 5:24).
+const LINE_YEARS = {
+  Adam: { year: 930, ref: 'Genesis 5:5', note: 'Formed from the dust of the ground. “And all the days that Adam lived were nine hundred and thirty years: and he died” (Genesis 5:5). The Book of Jubilees says all his sons buried him in the land of his creation (Jubilees 4:29).' },
+  Enoch: { year: 987, ref: 'Genesis 5:24', taken: true, note: '“And Enoch walked with God: and he was not; for God took him” (Genesis 5:24). He did not die: “By faith Enoch was translated that he should not see death” (Hebrews 11:5).' },
+  Seth: { year: 1042, ref: 'Genesis 5:8', note: '“And all the days of Seth were nine hundred and twelve years: and he died” (Genesis 5:8).' },
+  Enosh: { year: 1140, ref: 'Genesis 5:11', note: '“And all the days of Enos were nine hundred and five years: and he died” (Genesis 5:11).' },
+  Kenan: { year: 1235, ref: 'Genesis 5:14', note: '“And all the days of Cainan were nine hundred and ten years: and he died” (Genesis 5:14).' },
+  Mahalalel: { year: 1290, ref: 'Genesis 5:17', note: '“And all the days of Mahalaleel were eight hundred ninety and five years: and he died” (Genesis 5:17).' },
+  Jared: { year: 1422, ref: 'Genesis 5:20', note: '“And all the days of Jared were nine hundred sixty and two years: and he died” (Genesis 5:20).' },
+  Lamech: { year: 1651, ref: 'Genesis 5:31', note: '“And all the days of Lamech were seven hundred seventy and seven years: and he died” (Genesis 5:31).' },
+  Methuselah: { year: 1656, ref: 'Genesis 5:27', note: '“And all the days of Methuselah were nine hundred sixty and nine years: and he died” (Genesis 5:27). He lived longer than anyone in the Bible.' },
+};
+
 // Phase 2 helpers
 const since = (g, k) => (g.stats[k] || 0) - ((g.story.base || {})[k] || 0);       // counted from the chapter's start
 const answeredSince = (g) => Object.keys((g.learning && g.learning.answered) || {}).length - ((g.story.base || {}).answered || 0);
@@ -294,9 +308,7 @@ const STAGES = [
       api.marry(g, 'Methuselah', { name: 'Edna', label: 'tradition', ref: 'Jubilees 4:27', note: wifeNote('Methuselah', 'Jubilees 4:27', ', Edna, the daughter of Azrial (not the same Edna who was Enoch’s wife)') });
       api.bornLine(g, { name: 'Lamech', sex: 'm', born: 874, father: api.person(g, 'Methuselah').id, label: 'scripture', ref: 'Genesis 5:25', note: 'Methuselah’s son, born when Methuselah was 187 (Genesis 5:25). Not the Lamech of Cain’s line (Genesis 4:18).' });
       api.log(g, `${n} years pass. Lamech is born to Methuselah. (Genesis 5:25)`);
-      api.dies(g, 'Adam', 'Formed from the dust of the ground. “And all the days that Adam lived were nine hundred and thirty years: and he died” (Genesis 5:5). The Book of Jubilees says all his sons buried him in the land of his creation (Jubilees 4:29).');
-      api.dies(g, 'Eve', '“The mother of all living” (Genesis 3:20). Scripture does not say when Eve died; the game remembers her with Adam.');
-      api.log(g, 'Adam has died, 930 years old. (Genesis 5:5)');
+      api.lineYears(g); // Adam dies at 930, and Eve is remembered with him
       api.newGeneration(g, 'Methuselah');
     },
     text: [
@@ -312,7 +324,7 @@ const STAGES = [
     ],
     done: (g, api) => {
       const n = api.toYear(g, 987);
-      api.dies(g, 'Enoch', '“And Enoch walked with God: and he was not; for God took him” (Genesis 5:24). He did not die: “By faith Enoch was translated that he should not see death” (Hebrews 11:5).');
+      api.lineYears(g); // God takes Enoch
       api.log(g, `${n} years pass. Enoch walked with God, and he was not; for God took him. (Genesis 5:24)`);
     },
     after: {
@@ -332,7 +344,7 @@ const STAGES = [
     refs: 'Genesis 5:28–29',
     start: (g, api) => {
       const n = api.toYear(g, 1056);
-      api.dies(g, 'Seth', '“And all the days of Seth were nine hundred and twelve years: and he died” (Genesis 5:8).');
+      api.lineYears(g); // Seth died in 1042
       api.marry(g, 'Lamech', { name: 'Betenos', label: 'tradition', ref: 'Jubilees 4:28', note: wifeNote('Lamech', 'Jubilees 4:28', ', Betenos, the daughter of Barakiil') });
       api.bornLine(g, { name: 'Noah', sex: 'm', born: 1056, father: api.person(g, 'Lamech').id, label: 'scripture', ref: 'Genesis 5:28–29', note: 'Lamech’s son, born when Lamech was 182 (Genesis 5:28). “This same shall comfort us” (Genesis 5:29).' });
       api.log(g, `${n} years pass. Seth has died, 912 years old (Genesis 5:8). Noah is born to Lamech. (Genesis 5:28–29)`);
@@ -353,7 +365,91 @@ const STAGES = [
       refs: 'Genesis 5:30–32',
       text: [
         '“And Noah was five hundred years old: and Noah begat Shem, Ham, and Japheth.” (Genesis 5:32)',
-        'Phase 2 continues in the next update: the earth grows wicked, and Noah builds the ark (Genesis 6–9).',
+        'Noah grows up in a world that is turning away from God.',
+      ],
+    },
+  },
+
+  // ---------------- Phase 2, part B: the ark (Genesis 6) ----------------
+  {
+    id: 'wickedness',
+    phase: 2,
+    offering: true,
+    title: 'The earth filled with violence',
+    refs: 'Genesis 6:1–12',
+    start: (g, api) => {
+      const n = api.toYear(g, 1536);
+      api.lineYears(g); // Enosh, Kenan, Mahalalel and Jared die in these years
+      api.marry(g, 'Noah', { name: 'Emzara', label: 'tradition', ref: 'Jubilees 4:33', note: 'Noah’s wife. Genesis does not name her (Genesis 7:7). The Book of Jubilees (4:33), in the Ethiopian Bible, gives her name, Emzara, the daughter of Rake’el.' });
+      api.log(g, `${n} years pass. Enosh, Kenan, Mahalalel and Jared have died. Noah is 480 years old.`);
+      api.newGeneration(g, 'Noah');
+    },
+    text: [
+      '“And GOD saw that the wickedness of man was great in the earth, and that every imagination of the thoughts of his heart was only evil continually.” (Genesis 6:5)',
+      '“The earth also was corrupt before God, and the earth was filled with violence… But Noah found grace in the eyes of the LORD.” (Genesis 6:11, 8)',
+      'God said, “My spirit shall not always strive with man… yet his days shall be an hundred and twenty years” (Genesis 6:3). Men of violence now steal by night: keep a night watch. You lead Noah’s family.',
+      'The Book of Jubilees and the First Book of Enoch, in the Ethiopian Bible, tell that angels called the Watchers left heaven and took wives from among people, and that their children, the giants, filled the earth with violence (Jubilees 5:1–2; 1 Enoch 6–7). God later bound the Watchers until the day of judgment (Jubilees 5:6; 1 Enoch 10).',
+    ],
+    tasks: [
+      { label: 'Keep a night watch (a shepherd with a staff, by night)', check: (g) => g.jobs.some((j) => j.kind === 'night' && j.worker) },
+      { label: 'Noah walked with God: bring an offering at the altar', check: (g) => since(g, 'offerings') >= 1 },
+      everyHome,
+    ],
+  },
+  {
+    id: 'arkcommand',
+    phase: 2,
+    title: 'Make thee an ark',
+    refs: 'Genesis 6:13–22',
+    start: (g, api) => {
+      const n = api.toYear(g, 1556);
+      api.lineYears(g);
+      const noah = api.person(g, 'Noah');
+      for (const name of ['Shem', 'Ham', 'Japheth']) api.bornLine(g, { name, sex: 'm', born: 1556, father: noah.id, label: 'scripture', ref: 'Genesis 5:32', note: `Noah’s son. “And Noah was five hundred years old: and Noah begat Shem, Ham, and Japheth” (Genesis 5:32).` });
+      api.log(g, `${n} years pass. Noah is 500 years old, and Shem, Ham and Japheth are born. (Genesis 5:32)`);
+    },
+    text: [
+      '“And God said unto Noah, The end of all flesh is come before me; for the earth is filled with violence through them… Make thee an ark of gopher wood; rooms shalt thou make in the ark, and shalt pitch it within and without with pitch.” (Genesis 6:13–14)',
+      '“The length of the ark shall be three hundred cubits, the breadth of it fifty cubits, and the height of it thirty cubits.” (Genesis 6:15) That is about 450 feet long, 75 wide and 45 high.',
+      'Noah is 500 years old, and his sons Shem, Ham and Japheth are born (Genesis 5:32). Begin gathering gopher wood, and boil pitch at the camp.',
+      'The First Book of Enoch says the angel Uriel was sent to the son of Lamech to tell him to hide himself, for a flood was coming upon the whole earth (1 Enoch 10:1–2).',
+    ],
+    tasks: [
+      { label: 'Gather gopher wood: store 80 wood', check: (g) => g.resources.wood >= 80, have: (g) => g.resources.wood, need: 80 },
+      { label: 'Boil 24 pitch at the camp', check: (g) => (g.resources.pitch || 0) >= 24, have: (g) => g.resources.pitch || 0, need: 24 },
+      { label: 'Keep a night watch', check: (g) => g.jobs.some((j) => j.kind === 'night' && j.worker) },
+    ],
+  },
+  {
+    id: 'ark',
+    phase: 2,
+    title: 'Building the ark',
+    refs: 'Genesis 6:14–22',
+    start: (g, api) => {
+      const n = api.toYear(g, 1600);
+      api.lineYears(g);
+      api.marry(g, 'Shem', { name: 'Sedeqetelebab', label: 'tradition', ref: 'Jubilees 7:16', note: 'Shem’s wife. Genesis does not name the wives of Noah’s sons (Genesis 7:13). The Book of Jubilees (7:16), in the Ethiopian Bible, names her Sedeqetelebab.' });
+      api.marry(g, 'Ham', { name: 'Ne’elatama’uk', label: 'tradition', ref: 'Jubilees 7:14', note: 'Ham’s wife. Genesis does not name the wives of Noah’s sons (Genesis 7:13). The Book of Jubilees (7:14), in the Ethiopian Bible, names her Ne’elatama’uk.' });
+      api.marry(g, 'Japheth', { name: 'Adataneses', label: 'tradition', ref: 'Jubilees 7:15', note: 'Japheth’s wife. Genesis does not name the wives of Noah’s sons (Genesis 7:13). The Book of Jubilees (7:15), in the Ethiopian Bible, names her Adataneses.' });
+      api.log(g, `${n} years pass. Shem, Ham and Japheth have married. (Genesis 6:18)`);
+    },
+    text: [
+      '“A window shalt thou make to the ark… and the door of the ark shalt thou set in the side thereof; with lower, second, and third stories shalt thou make it.” (Genesis 6:16)',
+      '“And take thou unto thee of all food that is eaten, and thou shalt gather it to thee; and it shall be for food for thee, and for them.” (Genesis 6:21)',
+      'Shem, Ham and Japheth are grown and married. Place the ark (Build → Ark), then put Noah and his sons to work: each can take a part, the keel and frame, the three stories, the door and window, and the pitch.',
+      '“Thus did Noah; according to all that God commanded him, so did he.” (Genesis 6:22)',
+    ],
+    tasks: [
+      { label: 'Build the ark (Genesis 6:14–16)', check: (g, f) => f(g, 'ark') >= 1 },
+      { label: 'Gather food for the ark: store 100 grain', check: (g, f, st) => st.grain >= 100, have: (g, f, st) => st.grain, need: 100 },
+      { label: 'Store 30 fruit and 20 curds', check: (g) => (g.resources.fruit || 0) >= 30 && (g.resources.curds || 0) >= 20 },
+    ],
+    after: {
+      title: 'The ark is finished',
+      refs: 'Genesis 6:22; Hebrews 11:7',
+      text: [
+        '“By faith Noah, being warned of God of things not seen as yet, moved with fear, prepared an ark to the saving of his house.” (Hebrews 11:7)',
+        'Phase 2 continues in the next update: the animals come to the ark, and the Flood (Genesis 7–9).',
       ],
     },
   },
@@ -401,4 +497,5 @@ function publicStages() {
   }));
 }
 
-module.exports = { STAGES, byId, publicStages, YEAR_DAYS, SKILLS };
+module.exports = {
+  LINE_YEARS, STAGES, byId, publicStages, YEAR_DAYS, SKILLS };
