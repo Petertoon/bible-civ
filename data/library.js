@@ -177,6 +177,42 @@ const ENTRIES = [
     explore: 'Lamech named his son Noah, which sounds like the Hebrew word for rest or comfort: “This same shall comfort us concerning our work and toil of our hands, because of the ground which the LORD hath cursed” (Genesis 5:29).',
     deeper: 'Jubilees gives Lamech’s words almost the same way (Jubilees 4:28). The First Book of Enoch tells of Noah’s unusual birth and how Methuselah went to ask Enoch about him (1 Enoch 106–107).',
   },
+  // ---- Phase 2, part B: the ark (Genesis 6) ----
+  {
+    id: 'hundred-twenty', cat: 'life', title: 'A hundred and twenty years', label: 'scripture', refs: 'Genesis 6:3; 1 Peter 3:20', unlock: 'wickedness',
+    explore: 'God said, “My spirit shall not always strive with man, for that he also is flesh: yet his days shall be an hundred and twenty years” (Genesis 6:3).',
+    deeper: 'Many read this as 120 years of patience before the Flood, while Noah built the ark: Peter writes that “the longsuffering of God waited in the days of Noah, while the ark was a preparing” (1 Peter 3:20). Others read it as a shorter human lifespan after the Flood. The game uses the first reading for its years.',
+  },
+  {
+    id: 'giants', cat: 'people', title: 'Giants in the earth', label: 'scripture', refs: 'Genesis 6:1–4; Numbers 13:33', unlock: 'wickedness',
+    explore: 'Genesis says “there were giants in the earth in those days” (Genesis 6:4). The Hebrew word is Nephilim, and the WEB keeps it. They are called “mighty men which were of old, men of renown.”',
+    deeper: 'Bible readers have long disagreed about who “the sons of God” in Genesis 6:2 were: some say angels, others say the men of Seth’s line marrying the daughters of Cain’s line. The Book of Jubilees and the First Book of Enoch, in the Ethiopian Bible, take them to be angels called the Watchers (Jubilees 5:1; 1 Enoch 6:1–2).',
+  },
+  {
+    id: 'watchers', cat: 'life', title: 'The Watchers', label: 'tradition', refs: 'Jubilees 4:15, 22; 5:1–10; 1 Enoch 6–10', unlock: 'wickedness',
+    explore: 'Jubilees says angels called the Watchers first came down in the days of Jared to teach people to do what is right (Jubilees 4:15), but later they sinned by taking wives from among people. Their children were the giants, and violence filled the earth (Jubilees 5:1–2).',
+    deeper: 'Enoch testified against the Watchers (Jubilees 4:22), and God had them bound in the depths of the earth until the day of judgment (Jubilees 5:6; 1 Enoch 10:4–12). The First Book of Enoch tells the story at length in chapters 6–16. The New Testament may point to it as well (2 Peter 2:4; Jude 6).',
+  },
+  {
+    id: 'noah-just', cat: 'people', title: 'Noah, a just man', label: 'scripture', refs: 'Genesis 6:8–10; Hebrews 11:7; 2 Peter 2:5', unlock: 'wickedness',
+    explore: '“Noah was a just man and perfect in his generations, and Noah walked with God” (Genesis 6:9), like his great-grandfather Enoch. He “found grace in the eyes of the LORD” (Genesis 6:8).',
+    deeper: 'Peter calls Noah “a preacher of righteousness” (2 Peter 2:5), and Hebrews says that by faith he “prepared an ark to the saving of his house” (Hebrews 11:7). Jubilees names his wife Emzara (Jubilees 4:33).',
+  },
+  {
+    id: 'the-ark', cat: 'tools', title: 'The ark', label: 'scripture', refs: 'Genesis 6:14–16', unlock: 'arkcommand',
+    explore: 'The ark was 300 cubits long, 50 wide and 30 high (Genesis 6:15): about 450 by 75 by 45 feet, longer than a football field. It had three stories, rooms, a door in the side and a window a cubit from the top (Genesis 6:16).',
+    deeper: 'A cubit was the length from the elbow to the fingertips, about 18 inches. The ark was built to float, not to sail: it had no oars, mast or rudder. Its length is six times its width, a shape that rides steadily on rough water.',
+  },
+  {
+    id: 'gopher-pitch', cat: 'tools', title: 'Gopher wood and pitch', label: 'scripture', refs: 'Genesis 6:14; 11:3; 14:10', unlock: 'arkcommand',
+    explore: 'No one knows for sure what “gopher wood” was: the word appears only once in the Bible. Many think of cypress, or of a resinous wood like pine. The ark was sealed with pitch “within and without” (Genesis 6:14).',
+    deeper: 'Pitch could be boiled from tree resin, or taken from bitumen (tar) pits, which Genesis mentions in the land of Shinar and the vale of Siddim (Genesis 11:3; 14:10). The Hebrew word for pitch, kopher, comes from a root meaning “to cover.”',
+  },
+  {
+    id: 'sons-of-noah', cat: 'people', title: 'Shem, Ham and Japheth', label: 'scripture', refs: 'Genesis 5:32; 6:10, 18; 7:13; Jubilees 7:14–16', unlock: 'ark',
+    explore: 'Noah’s three sons were Shem, Ham and Japheth (Genesis 5:32). They, their wives, Noah and his wife, eight people in all, went into the ark (Genesis 7:13; 1 Peter 3:20).',
+    deeper: 'Genesis does not name the sons’ wives. The Book of Jubilees names them Sedeqetelebab (Shem), Ne’elatama’uk (Ham) and Adataneses (Japheth), and says each later named a city after his wife (Jubilees 7:14–16).',
+  },
 ];
 
 // Year-by-year: what Scripture says, and what Jubilees adds.
@@ -199,6 +235,12 @@ const TIMELINE = [
   { year: '987', event: 'God takes Enoch', scripture: 'Genesis 5:23–24', tradition: 'Jubilees 4:23', unlock: 'adam' },
   { year: '1042', event: 'Seth dies', scripture: 'Genesis 5:8', tradition: '—', unlock: 'noah' },
   { year: '1056', event: 'Noah is born to Lamech', scripture: 'Genesis 5:28–29 (Lamech was 182)', tradition: 'Jubilees 4:28', unlock: 'noah' },
+  { year: '1140', event: 'Enos dies', scripture: 'Genesis 5:11', tradition: '—', unlock: 'wickedness' },
+  { year: '1235', event: 'Cainan (Kenan) dies', scripture: 'Genesis 5:14', tradition: '—', unlock: 'wickedness' },
+  { year: '1290', event: 'Mahalaleel dies', scripture: 'Genesis 5:17', tradition: '—', unlock: 'wickedness' },
+  { year: '1422', event: 'Jared dies', scripture: 'Genesis 5:20', tradition: '—', unlock: 'wickedness' },
+  { year: '1536', event: 'God gives the 120 years (as many count it)', scripture: 'Genesis 6:3', tradition: 'Jubilees 5:8', unlock: 'wickedness' },
+  { year: '1556', event: 'Shem, Ham and Japheth are born', scripture: 'Genesis 5:32 (Noah was 500)', tradition: 'Jubilees 4:33 (1207–1212)', unlock: 'arkcommand' },
 ];
 
 // Search challenges: look up the answer in the Library or your own Bible.
@@ -236,6 +278,14 @@ const CHALLENGES = [
   { id: 'c32', unlock: 'adam', ref: 'Jubilees 4:29', tradition: true, q: 'According to the Book of Jubilees, where was Adam buried?', choices: ['In the land of his creation', 'In the garden of Eden', 'In the land of Nod', 'By the river Euphrates'], answer: 0, reward: { wood: 3 } },
   { id: 'c30', unlock: 'noah', ref: 'Genesis 5:29', q: 'Why did Lamech name his son Noah?', choices: ['He would build a city', 'He would comfort them in their work and toil', 'He was born in a flood', 'He was the firstborn of Adam'], answer: 1, reward: { barley: 3 } },
   { id: 'c31', unlock: 'noah', ref: 'Genesis 5:27', q: 'Who lived longest of all the people in Genesis 5?', choices: ['Adam', 'Jared', 'Methuselah', 'Noah'], answer: 2, reward: { wheat: 3 } },
+  { id: 'c34', unlock: 'wickedness', ref: 'Genesis 6:8', q: 'Who found grace in the eyes of the LORD?', choices: ['Enoch', 'Noah', 'Lamech', 'Methuselah'], answer: 1, reward: { wheat: 3 } },
+  { id: 'c35', unlock: 'wickedness', ref: 'Genesis 6:11', q: 'Genesis 6:11 says the earth was filled with what?', choices: ['Water', 'Violence', 'Gold', 'Cities'], answer: 1, reward: { stone: 3 } },
+  { id: 'c41', unlock: 'wickedness', ref: 'Jubilees 4:33', tradition: true, q: 'According to the Book of Jubilees, what was the name of Noah’s wife?', choices: ['Emzara', 'Edna', 'Naamah', 'Azura'], answer: 0, reward: { barley: 3 } },
+  { id: 'c36', unlock: 'arkcommand', ref: 'Genesis 6:14', q: 'What wood did God tell Noah to make the ark from?', choices: ['Cedar', 'Oak', 'Gopher wood', 'Acacia'], answer: 2, reward: { wood: 4 } },
+  { id: 'c37', unlock: 'arkcommand', ref: 'Genesis 6:15', q: 'How long was the ark?', choices: ['50 cubits', '100 cubits', '300 cubits', '1,000 cubits'], answer: 2, reward: { wood: 4 } },
+  { id: 'c40', unlock: 'arkcommand', ref: '1 Enoch 10:1', tradition: true, q: 'In the First Book of Enoch, which angel was sent to warn Noah of the flood?', choices: ['Michael', 'Gabriel', 'Uriel', 'Raphael'], answer: 2, reward: { stone: 3 } },
+  { id: 'c38', unlock: 'ark', ref: 'Genesis 6:16', q: 'How many stories (decks) did the ark have?', choices: ['One', 'Two', 'Three', 'Seven'], answer: 2, reward: { wood: 4 } },
+  { id: 'c39', unlock: 'ark', ref: 'Genesis 5:32', q: 'Who were Noah’s three sons?', choices: ['Cain, Abel and Seth', 'Shem, Ham and Japheth', 'Jabal, Jubal and Tubal-cain', 'Enos, Cainan and Jared'], answer: 1, reward: { wheat: 3 } },
   { id: 'c22', unlock: 'brothers', ref: 'Genesis 5:4', q: 'Genesis names three of Adam’s sons: Cain, Abel and Seth. What else does Genesis 5:4 say Adam had?', choices: ['No other children', 'Sons and daughters', 'One daughter only', 'Twelve sons'], answer: 1, reward: { wheat: 3 } },
 ];
 
