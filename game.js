@@ -157,6 +157,10 @@ const PLACES = {
   woods: { name: 'Woods', icon: '🌲' },
   stones: { name: 'Stony ground', icon: '🧱' },
   auto: { name: 'On their own (Auto)', icon: '🏡' },
+  // inside the ark (Genesis 6:16): "with lower, second, and third stories"
+  deck1: { name: 'Lower story', icon: '🐄' },
+  deck2: { name: 'Second story', icon: '🐑' },
+  deck3: { name: 'Third story', icon: '🕊' },
 };
 const WORK_AGE = 8;
 
@@ -183,10 +187,11 @@ const CHORES = {
   churn: { name: 'Make curds and butter', icon: '🧀', days: 0.25, uses: 4, gives: { curds: 2 }, note: 'Milk churned in a skin bag; curds keep, milk spoils' },
   thresh: { name: 'Thresh and winnow', icon: '🌾', days: 1, manual: true, note: 'Beat the sheaves on the threshing floor and toss the grain in the wind' },
   tan: { name: 'Work skins into leather', icon: '🟫', days: 1, manual: true, from: 'skins', uses: 2, gives: { leather: 1 }, note: 'Scrape, soak and dry the skins' },
+  hay: { name: 'Cut hay for the ark', icon: '🌿', days: 0.5, manual: true, gives: { hay: 4 }, after: 'animals', note: 'Fodder for the animals in the ark (Genesis 6:21)' },
   pitch: { name: 'Boil pitch', icon: '🛢', days: 0.5, manual: true, from: 'wood', uses: 3, gives: { pitch: 1 }, after: 'arkcommand', note: 'Resin from the wood, boiled down to seal the ark (Genesis 6:14)' },
   waterskin: { name: 'Sew a waterskin', icon: '🎒', days: 0.5, manual: true, from: 'leather', uses: 1, gives: { waterskins: 1 }, note: 'Each waterskin brings 1 more jar of water on every trip' },
 };
-const CAMP_CAP = { water: 30, firewood: 40, flour: 40, curds: 30, leather: 20, waterskins: 4, skins: 30, fruit: 40, pitch: 60 };
+const CAMP_CAP = { water: 30, firewood: 40, flour: 40, curds: 30, leather: 20, waterskins: 4, skins: 30, fruit: 40, pitch: 60, hay: 240 };
 const COOK_USES = { water: 0.5, firewood: 0.25 };  // per unit of food made ready
 const CURDS_FOOD = 0.5;                            // food in one unit of curds (two milk)
 const MILK_SPOIL = 0.1;                            // a tenth of the milk spoils each day
@@ -218,7 +223,7 @@ const Sources = require('./public/sources');
 const GATES_PLAIN = { brothers: 'c22' };
 const GATES = { eden: 'c2', cain: 'c9', abel: 'c10', brothers: 'c21', offerings: 'c12', seth: 'c16',
   enosh: 'c23', generations: 'c25', enoch: 'c26', adam: 'c28', noah: 'c30',
-  wickedness: 'c34', arkcommand: 'c36', ark: 'c38' };
+  wickedness: 'c34', arkcommand: 'c36', ark: 'c38', animals: 'c42', inark: 'c49', covenant: 'c44' };
 
 // Wild animals and an unwatched flock (a game rule).
 // After WATCH_GRACE days with no one keeping the flock, wild animals take one
@@ -447,7 +452,7 @@ function crew(game) {
 const worker = (game, id) => crew(game).find((w) => w.id === id);
 const jobOf = (game, id) => game.jobs.find((j) => j.worker === id);
 const toolOf = (game, id) => game.tools.find((t) => t.holder === id);
-const placeOfJob = (job) => (job.kind === 'gather' ? (job.type === 'R' ? 'stones' : 'woods')
+const placeOfJob = (job) => (job.kind === 'arkcare' ? job.place : job.kind === 'gather' ? (job.type === 'R' ? 'stones' : 'woods')
   : job.kind === 'ore' ? 'stones'
   : (job.kind === 'make' && !job.buildingId) || ['camp', 'chore', 'craft'].includes(job.kind) ? 'camp' : job.buildingId ? `b${job.buildingId}` : 'camp');
 
@@ -573,8 +578,10 @@ function flockStatus(game, map) {
 
 // ---------- herds by place ----------
 
-const herdPlaceIds = (game) => ['camp', ...finished(game, 'pen').map((b) => `b${b.id}`)];
+const herdPlaceIds = (game) => game.inArk ? ['deck1', 'deck2'] : ['camp', ...finished(game, 'pen').map((b) => `b${b.id}`), ...finished(game, 'ark').map((b) => `b${b.id}`)];
 const penOf = (game, place) => game.buildings.find((b) => `b${b.id}` === place && b.type === 'pen');
+const arkOf = (game, place) => game.buildings.find((b) => `b${b.id}` === place && b.type === 'ark' && b.done);
+const ARK_SPACE = 200;
 
 // Make sure every place has a herd record and none is left at a pen that is gone.
 function ensureHerds(game) {
@@ -612,7 +619,9 @@ function syncFlock(game) {
 }
 const herdCount = (h) => h.sheep + h.goats + (h.cattle || 0) * CATTLE_SPACE; // room used
 function placeSpace(game, place) {
+  if (game.inArk) return ARK_SPACE;
   if (place === 'camp') return CAMP_SPACE;
+  if (arkOf(game, place)) return ARK_SPACE;
   const pen = penOf(game, place);
   return pen && (pen.repair ?? 1) < PEN_BROKEN ? Math.floor(PEN_SPACE / 2) : PEN_SPACE;
 }
@@ -650,6 +659,7 @@ const grazeFactor = (g) => (g >= GRAZE_THIN ? 1 : g >= GRAZE_BARE ? 0.6 : 0.3);
 
 // How safe a place is: 'safe', 'day' (kept by day only, not safe at night), or 'open'.
 function safety(game, place) {
+  if (arkOf(game, place) || game.inArk) return 'safe'; // shut in (Genesis 7:16)
   const night = keptBy(game, place, 'night');
   const day = keptBy(game, place, 'keep');
   const pen = penOf(game, place);
@@ -943,15 +953,17 @@ function campChores(game, map, step) {
 }
 
 function feed(game, step) {
-  let need = dailyNeed(game) * step;
+  // a game rule: the year in the ark is six times longer than a game year, so the family eats sparingly there
+  let need = dailyNeed(game) * step * (game.inArk ? ARK_EAT : 1);
   const fromMeals = Math.min(need, game.meals || 0);
   game.meals = (game.meals || 0) - fromMeals;
   need -= fromMeals;
   const fromFruit = Math.min(need, game.resources.fruit || 0);   // dried figs and raisins need no cooking
   game.resources.fruit = (game.resources.fruit || 0) - fromFruit;
   need -= fromFruit;
-  const unprepared = need > 0.0001;
-  const short = unprepared ? takeRaw(game, need) : 0;
+  const raw = need > 0.0001;
+  const short = raw ? takeRaw(game, need) : 0;
+  const unprepared = raw && !game.inArk; // in the ark they eat from the stores they carried, with no slowdown
   const hungry = short > 0.0001;
   if (hungry && !game.hungry) addLog(game, 'Your people are hungry! Work goes slowly. Milk the goats, reap grain, and build up your stores.');
   if (!hungry && game.hungry) addLog(game, 'Your people have enough to eat again.');
@@ -1184,6 +1196,7 @@ const TROUBLES = {
 };
 
 function rollTrouble(game, map, c) {
+  if (game.inArk) return arkTrouble(game);
   if (c.year < 1 && c.monthIndex < 6) return;                  // a quiet first half-year
   const d = DIFFICULTY[game.difficulty || 'normal'];
   if (Math.random() > d.eventChance) return;
@@ -1197,9 +1210,9 @@ function rollTrouble(game, map, c) {
   choices.push('leanMist', 'traveler', 'bees');
   if (autoUnits(game).length) choices.push('autoAsk', 'autoAsk', 'autoGift');
   // "the earth was filled with violence" (Genesis 6:11)
-  if (storyAt(game, 'wickedness') && !storyAt(game, 'flood')) choices.push('raiders', 'raiders');
+  if (storyAt(game, 'wickedness') && !storyAt(game, 'covenant')) choices.push('raiders', 'raiders');
   const kind = choices[Math.floor(Math.random() * choices.length)];
-  const t = { id: game.nextId++, kind, day: game.day };
+  const t = { id: game.nextId++, kind, day: game.day, arkDay: Math.floor(game.ark.day) };
   if (kind === 'sickFlock') {
     t.place = herds[Math.floor(Math.random() * herds.length)];
     t.deadline = game.day + 5;
@@ -1259,6 +1272,7 @@ function rollTrouble(game, map, c) {
 
 // Each step: troubles that were answered in time, or that ran out of time.
 function checkTroubles(game, map) {
+  if (game.inArk) return;
   for (const t of game.troubles || []) {
     if (t.done) continue;
     if (t.kind === 'sickFlock') {
@@ -1423,6 +1437,244 @@ function lineYears(game, quiet = false) {
   }
 }
 
+// ---------- In the ark (v0.23): a year on three stories (Genesis 7:11–8:14) ----------
+// Day 0 is the 17th day of the 2nd month of Noah's 600th year. Months are counted as 30 days
+// (the waters prevailed 150 days, from the 2nd month to the 7th: Genesis 7:11, 24; 8:3–4).
+// The earth was dry on the 27th day of the 2nd month of the 601st year: day 370 (Genesis 8:14).
+// A game rule: one game day is one day of the Flood year. Care in the ark earns stars only;
+// no animal is lost, so the story stays as Genesis tells it.
+const ARK_DRY = 370;
+const ARK_TASKS = {
+  care: { name: 'Do all the chores on this story', icon: '🧺', decks: ['deck1', 'deck2', 'deck3'], all: { fed: 11, water: 12, clean: 8 }, cost: { hay: 0.5 } },
+  feed: { name: 'Feed the animals', icon: '🌾', decks: ['deck1', 'deck2'], meter: 'fed', gain: 30, cost: { hay: 0.5 } },
+  water: { name: 'Water the animals', icon: '💧', decks: ['deck1', 'deck2', 'deck3'], meter: 'water', gain: 35 },
+  muck: { name: 'Muck out the stalls', icon: '🧹', decks: ['deck1', 'deck2', 'deck3'], meter: 'clean', gain: 25 },
+  tend: { name: 'Tend the sick and the young', icon: '🩹', decks: ['deck1', 'deck2', 'deck3'], meter: 'health', gain: 12 },
+  birds: { name: 'Feed the birds', icon: '🐦', decks: ['deck3'], meter: 'fed', gain: 35, cost: { grain: 0.15 } },
+  leak: { name: 'Mend the leak with pitch', icon: '🛢', decks: ['deck1', 'deck2', 'deck3'], cost: { pitch: 0.5 }, onlyLeak: true },
+};
+const ARK_DECAY = { fed: 9, water: 10, clean: 6 };
+const ARK_PACE = { easy: 0.7, normal: 1, hard: 1.2 }; // how fast care runs down
+const ARK_ROLL_DAYS = 6;                                  // a chance of trouble every few days
+const ARK_EAT = 0.3;                                      // the family eats sparingly in the ark
+const ARK_MILESTONES = [
+  { id: 'rain40', day: 40, title: 'The rain stops', refs: 'Genesis 7:12, 17', text: ['“And the rain was upon the earth forty days and forty nights.” (Genesis 7:12)', 'The rain has stopped, but the waters still rise and bear up the ark. Keep caring for every story.'] },
+  { id: 'rest150', day: 150, title: 'The ark rests', refs: 'Genesis 8:1–4', text: ['“And God remembered Noah, and every living thing… and God made a wind to pass over the earth, and the waters asswaged.” (Genesis 8:1)', '“And the ark rested in the seventh month, on the seventeenth day of the month, upon the mountains of Ararat.” (Genesis 8:4)'] },
+  { id: 'tops224', day: 224, title: 'The tops of the mountains', refs: 'Genesis 8:5', text: ['“And the waters decreased continually until the tenth month: in the tenth month, on the first day of the month, were the tops of the mountains seen.” (Genesis 8:5)'] },
+  { id: 'window264', day: 264, title: 'Noah opens the window', refs: 'Genesis 8:6–7', text: ['“And it came to pass at the end of forty days, that Noah opened the window of the ark which he had made.” (Genesis 8:6)', 'Send out the raven from the window (the ark panel on the Home page). Then, a week apart, send out the dove.'] },
+  { id: 'year601', day: 314, title: 'The first day of the year', refs: 'Genesis 8:13', text: ['“And it came to pass in the six hundredth and first year, in the first month, the first day of the month, the waters were dried up from off the earth.” (Genesis 8:13)', 'Remove the covering of the ark and look out (the ark panel).'] },
+  { id: 'dry370', day: ARK_DRY, title: 'Go forth of the ark', refs: 'Genesis 8:14–16', text: ['“And in the second month, on the seven and twentieth day of the month, was the earth dried. And God spake unto Noah, saying, Go forth of the ark.” (Genesis 8:14–16)'] },
+];
+const ARK_TROUBLES = {
+  leak: { title: 'A leak in the hull', icon: '🌊', days: 4 },
+  sickBeast: { title: 'A sick animal', icon: '🤒', days: 4 },
+  lambing: { title: 'Lambs and kids are born', icon: '🐑', days: 5 },
+  spoiled: { title: 'Damp in the hay', icon: '🍂' },
+};
+const DECK_NAMES = { deck1: 'the lower story', deck2: 'the second story', deck3: 'the third story' };
+
+// Genesis date of an ark day: [year of Noah, month, day]
+function arkDate(d) {
+  const total = 30 + 17 + Math.floor(d) - 1; // days since the start of the 600th year (0-based)
+  const year = 600 + Math.floor(total / 360);
+  const rest = total % 360;
+  return [year, Math.floor(rest / 30) + 1, (rest % 30) + 1];
+}
+
+function enterArk(game, map) {
+  const ark = game.buildings.find((b) => b.type === 'ark' && b.done);
+  ensureHerds(game);
+  const aboard = ark ? { ...game.herds[`b${ark.id}`] } : { sheep: 2, goats: 2, cattle: 0 };
+  // "every living substance was destroyed… and Noah only remained alive" (Genesis 7:23)
+  const main = game.households.find((h) => h.biblical);
+  const lost = game.households.filter((h) => h !== main).reduce((n, h) => n + h.members.length, 0);
+  if (lost) game.remembered.push({ name: 'The families of the valley', how: 'died', ref: 'Genesis 7:21–23',
+    note: `${lost} people of the other households. “And every living substance was destroyed which was upon the face of the ground… and Noah only remained alive, and they that were with him in the ark” (Genesis 7:23).` });
+  game.households = [main];
+  for (const m of main.members) { m.place = 'deck3'; m.auto = false; m.eating = 0; m.waitingMeal = false; m.away = 0; }
+  game.jobs = []; game.troubles = [];
+  game.herds = { deck1: { sheep: 0, goats: 0, cattle: aboard.cattle || 0 }, deck2: { sheep: aboard.sheep || 0, goats: aboard.goats || 0, cattle: 0 } };
+  game.graze = {}; game.watchAt = {};
+  syncFlock(game);
+  const fresh = () => ({ fed: 100, water: 100, clean: 100, health: 100 });
+  game.inArk = true;
+  game.ark = { day: 0, decks: { deck1: fresh(), deck2: fresh(), deck3: fresh() }, neglect: 0, raven: false, doves: 0, lastDove: null, covering: false, seen: {}, out: {} };
+  game.climate = 'rain';
+  // the waters cover the valley (the map shows the sea, with the ark on it)
+  map.flooded = true;
+}
+
+function arkOptions(game, w) {
+  const place = w.obj.place;
+  const opts = [];
+  for (const [id, t] of Object.entries(ARK_TASKS)) {
+    if (!t.decks.includes(place)) continue;
+    if (t.onlyLeak && !game.troubles.some((x) => x.kind === 'leak' && !x.done && x.deck === place)) continue;
+    const short = t.cost && Object.entries(t.cost).find(([k, v]) => (k === 'grain' ? game.resources.barley + game.resources.wheat : game.resources[k] || 0) < v);
+    opts.push({ work: 'ark', task: id, label: `${t.name} ${t.icon}`, ok: !short,
+      why: short ? (short[0] === 'hay' ? 'The hay is gone. Feed them grain? No: keep the grain for the people. Ration what is left.' : `There is no ${short[0]} left.`) : undefined });
+  }
+  return opts;
+}
+
+function arkDay(game, step) {
+  const a = game.ark;
+  if (!a) return;
+  a.day += step;
+  const r = game.resources;
+  const pace = ARK_PACE[game.difficulty || 'normal'] || 1;
+  for (const [deck, m] of Object.entries(a.decks)) {
+    for (const [k, v] of Object.entries(ARK_DECAY)) m[k] = Math.max(0, m[k] - v * pace * step * (deck === 'deck3' && k === 'clean' ? 0.6 : 1));
+  }
+  if (a.day >= (a.nextRoll ?? ARK_ROLL_DAYS)) { a.nextRoll = a.day + ARK_ROLL_DAYS; arkTrouble(game); }
+  // the goats on the second story give milk when they are well fed
+  const d2 = a.decks.deck2, goats = (game.herds.deck2 && game.herds.deck2.goats) || 0;
+  if (d2.fed > 50) r.milk = Math.min(MILK_CAP, (r.milk || 0) + goats * MILK.goats * 0.25 * step);
+  // the work of the family
+  const team = crew(game);
+  for (const job of game.jobs.filter((j) => j.kind === 'arkcare' && j.worker)) {
+    const w = team.find((x) => x.id === job.worker);
+    if (!w || w.rate <= 0) { job.worker = null; continue; }
+    const t = ARK_TASKS[job.task], m = a.decks[job.place];
+    let k = step * Math.min(w.rate, 2);
+    const gains = t.all ? t.all : t.meter ? { [t.meter]: t.gain } : {};
+    // only what the animals eat is used up: feeding animals that are already full costs nothing
+    const fedRoom = gains.fed ? Math.min(1, (100 - m.fed) / (gains.fed * k || 1)) : 1;
+    for (const [res, per] of Object.entries(t.cost || {})) {
+      const need = per * k * (res === 'hay' || res === 'grain' ? fedRoom * (t.all ? 0.4 : 1) : 1);
+      if (need <= 0) continue;
+      if (res === 'hay' && (r.hay || 0) < need) {
+        // the hay is gone: feed them grain instead (the family's food)
+        if (!a.out.hay) { a.out.hay = true; addLog(game, '🌿 The hay is gone. The animals are fed grain now, from the family’s stores.'); }
+        const grain = r.barley + r.wheat;
+        if (grain < need) { if (gains.fed) gains.fed = 0; continue; }
+        let left = need; for (const c of ['barley', 'wheat']) { const x = Math.min(left, r[c]); r[c] -= x; left -= x; }
+      } else if (res === 'grain') {
+        const have = r.barley + r.wheat; if (have < need) { k = 0; break; }
+        let left = need; for (const c of ['barley', 'wheat']) { const x = Math.min(left, r[c]); r[c] -= x; left -= x; }
+      } else if (res !== 'hay') {
+        if ((r[res] || 0) < need) { k = (r[res] || 0) / per; r[res] = 0; }
+        else r[res] -= need;
+      } else r.hay -= need;
+    }
+    for (const [mk, g] of Object.entries(gains)) m[mk] = Math.min(100, m[mk] + g * k);
+    // work on an open trouble on this story
+    for (const tr of game.troubles.filter((x) => !x.done && x.deck === job.place)) {
+      if ((tr.kind === 'leak' && job.task === 'leak') || ((tr.kind === 'sickBeast' || tr.kind === 'lambing') && job.task === 'tend')) {
+        tr.fix = (tr.fix || 0) + k;
+        if (tr.fix >= 0.5) resolveArkTrouble(game, tr, true);
+      }
+    }
+  }
+  // health follows the care each story gets; a leak or a sick animal brings it down
+  for (const [deck, m] of Object.entries(a.decks)) {
+    const low = Math.min(m.fed, m.water, m.clean);
+    const trouble = game.troubles.some((x) => !x.done && x.deck === deck && (x.kind === 'leak' || x.kind === 'sickBeast'));
+    m.health = Math.max(0, Math.min(100, m.health + (low < 30 ? -6 : 2) * step - (trouble ? 3 * step : 0)));
+  }
+  if (Object.values(a.decks).some((m) => m.health < 50)) a.neglect += step;
+  // troubles that ran out of time
+  for (const tr of game.troubles.filter((x) => !x.done && x.deadline && a.day >= x.deadline)) resolveArkTrouble(game, tr, false);
+  // the days Genesis gives
+  for (const ms of ARK_MILESTONES) {
+    if (a.seen[ms.id] || a.day < ms.day) continue;
+    a.seen[ms.id] = true;
+    game.story.cards.push(`ark:${ms.id}`);
+    addLog(game, `📖 Day ${ms.day} in the ark: ${ms.title}. (${ms.refs})`);
+  }
+}
+
+function arkTrouble(game) {
+  const chance = Math.min(0.6, DIFFICULTY[game.difficulty || 'normal'].eventChance * 1.6);
+  if (Math.random() > chance) return;
+  const kinds = ['leak', 'sickBeast', 'sickBeast', 'lambing', 'spoiled'];
+  if (game.ark.day < 40) kinds.push('leak', 'leak'); // while the rain beats on the roof
+  const kind = kinds[Math.floor(Math.random() * kinds.length)];
+  if (game.troubles.some((x) => !x.done && x.kind === kind)) return;
+  const t = { id: game.nextId++, kind, day: game.day, arkDay: Math.floor(game.ark.day) };
+  if (kind === 'spoiled') {
+    t.done = true;
+    const dry = game.ark.decks.deck2.clean >= 60;
+    const lost = dry ? 0 : Math.floor((game.resources.hay || 0) * 0.15);
+    game.resources.hay = Math.max(0, (game.resources.hay || 0) - lost);
+    t.text = dry ? 'Damp got into the hay store, but the second story was kept clean and dry, so none spoiled.' : `Damp got into the hay store, and ${lost} hay spoiled. A clean, dry second story keeps the hay.`;
+  } else {
+    t.deck = kind === 'lambing' ? 'deck2' : ['deck1', 'deck2', 'deck3'][Math.floor(Math.random() * 3)];
+    t.deadline = game.ark.day + ARK_TROUBLES[kind].days; // in days of the Flood year
+    t.arkDays = true;
+    t.text = {
+      leak: `A seam has opened in ${DECK_NAMES[t.deck]}, and water is coming in. Send someone there to mend it with pitch.`,
+      sickBeast: `An animal on ${DECK_NAMES[t.deck]} is sick. Send someone there to tend it.`,
+      lambing: 'Ewes and she-goats on the second story are giving birth. Send someone to tend the young.',
+    }[kind];
+  }
+  game.troubles.unshift(t);
+  game.troubles = game.troubles.slice(0, 12);
+  addLog(game, `${ARK_TROUBLES[kind].icon} ${t.text}`);
+}
+
+function resolveArkTrouble(game, t, helped) {
+  t.done = true;
+  if (t.kind === 'leak') {
+    t.result = helped ? 'The seam was pitched, and the story is dry again.' : 'No one mended the leak in time; the animals there suffered until it was pitched.';
+    if (!helped) { game.ark.neglect += 3; game.ark.decks[t.deck].health = Math.max(0, game.ark.decks[t.deck].health - 15); }
+  } else if (t.kind === 'sickBeast') {
+    t.result = helped ? 'The animal was tended and is well again.' : 'No one came to tend the sick animal; it recovered slowly, and the others were unsettled.';
+    if (!helped) { game.ark.neglect += 3; game.ark.decks[t.deck].health = Math.max(0, game.ark.decks[t.deck].health - 20); }
+  } else if (t.kind === 'lambing') {
+    t.result = helped ? 'Two lambs were born and are doing well.' : 'The ewes managed on their own this time.';
+    if (helped) { game.herds.deck2.sheep += 2; syncFlock(game); }
+  }
+  addLog(game, `${ARK_TROUBLES[t.kind].icon} ${t.result}`);
+}
+
+// The raven, the dove and the covering: done by the player on their days (Genesis 8:6–13).
+function arkAction(game, act) {
+  const a = game.ark;
+  if (!game.inArk || !a) return 'That is done in the ark.';
+  if (act === 'raven') {
+    if (a.day < 264) return 'The window opens at the end of forty days after the mountaintops were seen (Genesis 8:6).';
+    if (a.raven) return 'The raven has gone out already.';
+    a.raven = true;
+    addLog(game, '“And he sent forth a raven, which went forth to and fro, until the waters were dried up from off the earth.” (Genesis 8:7)');
+    return null;
+  }
+  if (act === 'dove') {
+    if (!a.raven) return 'First the raven (Genesis 8:7).';
+    if (a.doves >= 3) return 'The dove did not come back again (Genesis 8:12).';
+    if (a.lastDove !== null && a.day - a.lastDove < 7) return `Noah “stayed yet other seven days” (Genesis 8:10). Wait ${Math.ceil(7 - (a.day - a.lastDove))} more day(s).`;
+    a.doves += 1; a.lastDove = a.day;
+    addLog(game, [
+      '“But the dove found no rest for the sole of her foot, and she returned unto him into the ark.” (Genesis 8:9)',
+      '“And the dove came in to him in the evening; and, lo, in her mouth was an olive leaf pluckt off.” (Genesis 8:11)',
+      '“And he stayed yet other seven days; and sent forth the dove; which returned not again unto him any more.” (Genesis 8:12)',
+    ][a.doves - 1]);
+    game.story.cards.push(`ark:dove${a.doves}`);
+    return null;
+  }
+  if (act === 'covering') {
+    if (a.day < 314) return 'Noah removed the covering on the first day of the first month of the 601st year (Genesis 8:13).';
+    if (a.doves < 3) return 'Send out the dove until she does not return (Genesis 8:12).';
+    if (a.covering) return 'The covering is off already.';
+    a.covering = true;
+    addLog(game, '“And Noah removed the covering of the ark, and looked, and, behold, the face of the ground was dry.” (Genesis 8:13)');
+    return null;
+  }
+  return 'Unknown.';
+}
+
+// What the page shows about the ark.
+function arkView(game) {
+  const a = game.ark;
+  if (!game.inArk || !a) return null;
+  const [y, mo, d] = arkDate(a.day);
+  return { day: Math.floor(a.day), dry: ARK_DRY, date: { year: y, month: mo, day: d }, decks: a.decks, neglect: Math.round(a.neglect),
+    raven: a.raven, doves: a.doves, covering: a.covering,
+    canRaven: !a.raven && a.day >= 264, canDove: a.raven && a.doves < 3 && (a.lastDove === null || a.day - a.lastDove >= 7),
+    doveWait: a.lastDove === null ? 0 : Math.max(0, Math.ceil(7 - (a.day - a.lastDove))), canCover: !a.covering && a.day >= 314 && a.doves >= 3,
+    hay: Math.floor(game.resources.hay || 0), pitch: Math.floor(game.resources.pitch || 0) };
+}
+
 // ---------- the clock ----------
 
 function advance(game, map, now = Date.now()) {
@@ -1439,18 +1691,19 @@ function advance(game, map, now = Date.now()) {
     const step = Math.min(days, 0.25);
     days -= step;
     const before = calendar(game.day, game.climate);
-    game.day += step;
+    if (!game.inArk) game.day += step; // in the ark only the Flood days count (the year passes when they come out)
     const after = calendar(game.day, game.climate);
     if (after.monthIndex !== before.monthIndex) newMonth(game, map, after);
-    const milkRate = herdDay(game, map, step);
+    const milkRate = game.inArk ? 0 : herdDay(game, map, step);
+    if (game.inArk) arkDay(game, step);
     game.resources.milk = Math.min(MILK_CAP, (game.resources.milk || 0) + milkRate * step);
     campChores(game, map, step);
     game.resources.milk = Math.max(0, (game.resources.milk || 0) * (1 - MILK_SPOIL * step)); // fresh milk spoils
     feed(game, step);
-    wildAnimals(game, step);
+    if (!game.inArk) wildAnimals(game, step);
     checkTroubles(game, map);
     lineYears(game);
-    if (checkHardship(game, map, step)) return true; // a lifeline ran out: the game was reset
+    if (!game.inArk && checkHardship(game, map, step)) return true; // a lifeline ran out (never in the ark: stars only)
     game.workers = adults(game);
     if (game.climate === 'rain' && after.season !== before.season) {
       addLog(game, after.season === 'rainy' ? 'The early rains have come.' : 'The rains have ended. The dry season begins.');
@@ -1494,13 +1747,13 @@ function advance(game, map, now = Date.now()) {
         }
         continue;
       }
-      if (!j || o.place === 'camp') { o.away = 0; continue; }
+      if (!j || o.place === 'camp' || game.inArk) { o.away = 0; continue; } // in the ark, meals are close at hand
       o.away = (o.away || 0) + step;
       if (o.away >= AWAY_DAYS) o.eating = MEAL_BREAK;
     }
     const done = [];
     for (const job of game.jobs) {
-      if (!job.worker || ['keep', 'night', 'camp'].includes(job.kind)) continue;
+      if (!job.worker || ['keep', 'night', 'camp', 'arkcare'].includes(job.kind)) continue;
       const w = team.find((x) => x.id === job.worker);
       if (!w || w.rate <= 0) { job.worker = null; continue; }
       if (w.obj.eating > 0) continue; // gone back to the camp to eat
@@ -1739,6 +1992,7 @@ function shear(game, x, y) {
 // Each: { work, crop?, tool?, label, days, ok, why? }
 function workOptions(game, map, w) {
   if (w.rate <= 0) return [];
+  if (game.inArk) return arkOptions(game, w);
   const place = w.obj.place || 'camp';
   const tool = toolOf(game, w.id);
   const has = (kind) => tool && family(tool.kind) === kind;
@@ -1850,7 +2104,7 @@ function shepherdOptions(game, place, opts, has, need) {
     opts.push({ work: 'keep', label: 'Keep the herd by day (more milk and lambs)', days: 0, ok: has('staff'), why: has('staff') ? null : need('staff') });
   }
   if (!keptBy(game, place, 'night')) {
-    opts.push({ work: 'night', label: storyAt(game, 'wickedness') && !storyAt(game, 'flood') ? 'Keep watch by night (safe from wild animals and thieves)' : 'Keep watch by night (safe from wild animals)', days: 0, ok: has('staff'), why: has('staff') ? null : need('staff') });
+    opts.push({ work: 'night', label: storyAt(game, 'wickedness') && !storyAt(game, 'covenant') ? 'Keep watch by night (safe from wild animals and thieves)' : 'Keep watch by night (safe from wild animals)', days: 0, ok: has('staff'), why: has('staff') ? null : need('staff') });
   }
 }
 
@@ -1860,6 +2114,9 @@ function placeNote(game, place) {
   if (place === 'woods') return 'Wood and brush';
   if (place === 'stones') return 'Stone for building';
   if (place === 'auto') return 'Families on their own: no chores to plan, they send a share each year';
+  if (place === 'deck1') return 'Cattle and the great beasts';
+  if (place === 'deck2') return 'Sheep, goats, the small beasts, and the stores';
+  if (place === 'deck3') return 'The birds, and the family’s rooms';
   const b = game.buildings.find((k) => `b${k.id}` === place);
   if (!b) return '';
   if (!b.done) return 'Waiting to be built';
@@ -1880,9 +2137,10 @@ function placeNote(game, place) {
 
 // Where people can be sent: the camp, woods, stony ground, fields, pens and building sites.
 function placesList(game) {
-  const list = ['camp', 'woods', 'stones'];
-  for (const b of game.buildings) if (!b.done || ['field', 'pen', 'orchard', 'forge'].includes(b.type)) list.push(`b${b.id}`);
+  let list = ['camp', 'woods', 'stones'];
+  for (const b of game.buildings) if (!b.done || ['field', 'pen', 'orchard', 'forge', 'ark'].includes(b.type)) list.push(`b${b.id}`);
   list.push('auto'); // families on their own, last on the board
+  if (game.inArk) list = ['deck1', 'deck2', 'deck3']; // the three stories of the ark
   return list.map((p) => ({ id: p, name: placeName(game, p), note: placeNote(game, p),
     type: PLACES[p] ? p : (game.buildings.find((k) => `b${k.id}` === p) || {}).type,
     done: PLACES[p] ? true : !!(game.buildings.find((k) => `b${k.id}` === p) || {}).done }));
@@ -1893,7 +2151,7 @@ function placesList(game) {
 function stopJob(game, id) {
   const job = jobOf(game, id);
   if (!job) return;
-  if (['gather', 'keep', 'night', 'camp'].includes(job.kind)) game.jobs = game.jobs.filter((j) => j !== job);
+  if (['gather', 'keep', 'night', 'camp', 'arkcare'].includes(job.kind)) game.jobs = game.jobs.filter((j) => j !== job);
   else job.worker = null;
 }
 
@@ -1954,7 +2212,7 @@ function startWork(game, map, id, opt) {
   if (w.obj.place === 'auto') return `${w.name} ${w.kind === 'team' ? 'are' : 'is'} on Auto. Move them to the camp first to give them work.`;
   const choice = workOptions(game, map, w).find((o) => o.work === opt.work &&
     (opt.crop ? o.crop === opt.crop : true) && (opt.tool ? o.tool === opt.tool : true) && (opt.job ? o.job === Number(opt.job) : true)
-    && (opt.chore ? o.chore === opt.chore : true) && (opt.craft ? o.craft === opt.craft : true));
+    && (opt.chore ? o.chore === opt.chore : true) && (opt.craft ? o.craft === opt.craft : true) && (opt.task ? o.task === opt.task : true));
   if (!choice) return 'That work cannot be done here.';
   if (!choice.ok) return choice.why || 'That work cannot be done now.';
   stopJob(game, id);
@@ -1966,6 +2224,10 @@ function startWork(game, map, id, opt) {
     && family(tool.kind) === { wood: 'axe', plow: 'digger', reap: 'sickle', shear: 'sickle' }[opt.work] ? TOOLS[tool.kind].speed : 1;
   const oxen = opt.work === 'plow' && (game.flock.cattle || 0) >= 2 ? OXEN_PLOW : 1;
   const base = { id: game.nextId++, progress: 0, worker: id, speed: fast * oxen };
+  if (opt.work === 'ark') {
+    game.jobs.push({ ...base, kind: 'arkcare', task: opt.task, place, x: map.start.x, y: map.start.y, days: 1 });
+    return null;
+  }
   if (opt.work === 'resume') {
     const j = game.jobs.find((k) => k.id === Number(opt.job));
     j.worker = id;
@@ -2101,6 +2363,7 @@ const storyApi = {
   // ---- Phase 2: the generations of Adam (Genesis 5) ----
   // The year since creation (A.M.), counted from anyone whose birth year is known.
   am(game) { return yearAM(game); },
+  enterArk(game, map) { enterArk(game, map); },
   // Deaths that Genesis 5 dates, up to the current year (quiet: the chapter card tells it).
   lineYears(game) { lineYears(game, true); },
   // Jump ahead to a year since creation.
@@ -2187,6 +2450,34 @@ const storyApi = {
     const wife = main.members.find((m) => m.wifeOf === head.id);
     main.name = wife ? `${head.name} and ${wife.name}` : head.name;
     if (groups.size) addLog(game, `${[...groups.values()].map((g) => `${g.find((m) => m.sex === 'm') ? 'House of ' + g.find((m) => m.sex === 'm').name : g[0].name}`).join(', ')} now live${groups.size === 1 ? 's' : ''} in a household of their own. ${head.name}’s family is the one you lead.`);
+  },
+  // After the Flood (Genesis 8:15–19): Noah's family and what was in the ark come out into a new land.
+  newLand(game, map) {
+    if (!game.inArk) enterArk(game, map); // older saves: through the Flood at once
+    const saved = { sheep: 0, goats: 0, cattle: 0 };
+    for (const h of Object.values(game.herds || {})) { saved.sheep += h.sheep || 0; saved.goats += h.goats || 0; saved.cattle += h.cattle || 0; }
+    const main = game.households.find((h) => h.biblical);
+    game.arkDone = { neglect: Math.round((game.ark && game.ark.neglect) || 0) };
+    game.inArk = false; delete game.ark;
+    main.home = 'camp';
+    for (const m of main.members) { m.place = 'camp'; m.auto = false; m.eating = 0; m.waitingMeal = false; m.away = 0; }
+    main.auto = false;
+    game.buildings = []; game.jobs = []; game.troubles = [];
+    for (const t of game.tools) if (t.holder && !main.members.some((m) => t.holder === `p${m.id}`)) t.holder = null;
+    for (const t of game.tools) t.holder = null;
+    // the animals that went into the ark come out with them; the wild ones go their own way (Genesis 8:17–19)
+    game.herds = { camp: { sheep: saved.sheep || 0, goats: saved.goats || 0, cattle: saved.cattle || 0 } };
+    if (!game.herds.camp.sheep && !game.herds.camp.goats) game.herds.camp.sheep = 2;
+    game.graze = {}; game.watchAt = {};
+    syncFlock(game);
+    // they carried their stores in the ark (Genesis 6:21); wood and stone are found again in the new land
+    const r = game.resources;
+    r.wood = 20; r.stone = 0; r.pitch = 0; r.water = Math.min(r.water || 0, 10);
+    r.barleySheaves = 0; r.wheatSheaves = 0;
+    game.climate = 'rain'; // "seedtime and harvest, and cold and heat" (Genesis 8:22)
+    for (const k of Object.keys(map)) delete map[k];
+    Object.assign(map, generate(1 + Math.floor(Math.random() * 2147483646)));
+    game.resetStamp = Date.now();
   },
   // Many years go by at once, so the story can follow the Bible's timeline.
   passYears(game, years) {
@@ -2296,7 +2587,7 @@ function moveStory(game, map) {
     game.story.stage = next ? next.id : null;
     if (next) {
       game.story.base = { ...game.stats, answered: Object.keys((game.learning && game.learning.answered) || {}).length };
-      if (next.start) next.start(game, storyApi);
+      if (next.start) next.start(game, storyApi, map);
       game.story.cards.push(next.id);
       game.chapterLivesLost = 0;
       saveCheckpoint(game, map);
@@ -2316,7 +2607,7 @@ const learning = () => require('./learning'); // loaded late: learning.js also l
 
 function awardStars(game, id) {
   game.stars = game.stars || {};
-  const why = { done: true, safe: !(game.chapterLivesLost > 0), learned: allAnswered(game, id) };
+  const why = { done: true, safe: id === 'inark' ? ((game.ark && game.ark.neglect) || 0) <= 15 : !(game.chapterLivesLost > 0), learned: allAnswered(game, id) };
   const n = 1 + (why.safe ? 1 : 0) + (why.learned ? 1 : 0);
   const old = game.stars[id];
   game.stars[id] = { n: Math.max(n, old ? old.n : 0), safe: why.safe || !!(old && old.safe), learned: why.learned || !!(old && old.learned) };
@@ -2455,7 +2746,9 @@ function rules() {
     orchard: ORCHARD,
     mendCost: MEND_COST,
     difficulty: Object.fromEntries(Object.entries(DIFFICULTY).map(([k, v]) => [k, { ...v, lives: v.lives === Infinity ? null : v.lives }])),
-    troubles: TROUBLES,
+    troubles: { ...TROUBLES, ...ARK_TROUBLES },
+    arkTasks: ARK_TASKS,
+    arkMilestones: ARK_MILESTONES,
     badges: BADGES.map(({ test, ...b }) => b),
     stages: story.STAGES.map((st) => ({ id: st.id, title: st.title, refs: st.refs, tasks: st.tasks.length, phase: st.phase || 1, offering: st.id === 'offerings' || !!st.offering })),
     scoreRate: SCORE_RATE,
@@ -2468,4 +2761,4 @@ function rules() {
 
 module.exports = { newGame, migrate, advance, setSpeed, build, gather, remove, fieldWork, shear, offer, storySeen, checkStory, storyTasks, flockStatus, rules, calendar,
   crewView, placesList, moveWorker, giveTool, startWork, stopWork, herdView, moveHerd, answerTrouble, saveCheckpoint, DIFFICULTY,
-  scoreOf, checkBadges, keepBest, BADGES, storyApi, yearAM, speedOf, storyAt };
+  scoreOf, checkBadges, keepBest, BADGES, storyApi, yearAM, speedOf, storyAt, arkAction, arkView, ARK_MILESTONES };
