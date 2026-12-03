@@ -561,3 +561,22 @@ fieldset.sound-set legend { font-weight: 700; padding: 0 4px; }
 .fr-card .score-line { font-size: .85rem; color: #6b4e00; }
 .star-row .stars, .star-row .muted { white-space: nowrap; margin-left: .5rem; }
 .child-src { display: block; margin: .4rem 0; font-size: .9rem; } .child-src select { margin-left: .4rem; }
+
+/* v0.20: Auto */
+.auto-last { font-size: .82rem; line-height: 1.35; margin: .3rem 0; padding: .3rem .45rem; background: #f6f1e4; border-radius: 6px; }
+.auto-btns { display: flex; gap: .35rem; flex-wrap: wrap; margin-top: .3rem; }
+.col[data-col="auto"] { background: #eef3f8; }
+
+/* v0.23: in the ark */
+.ark-panel { border: 1px solid #c9b28a; background: #fbf6ea; border-radius: 12px; padding: .6rem .75rem; margin-bottom: .7rem; }
+.ark-panel h3 { margin: 0 0 .15rem; }
+.ark-deck { border-top: 1px dashed #e0d3b8; padding: .35rem 0; }
+.ad-head { display: flex; gap: .4rem; align-items: baseline; flex-wrap: wrap; font-size: .9rem; }
+.ad-health { margin-left: auto; font-size: .8rem; font-weight: 700; color: #3c5a2a; }
+.ad-health.bad { color: #a12a1e; }
+.am { display: grid; grid-template-columns: 5.5rem 1fr; align-items: center; gap: .4rem; font-size: .8rem; margin: .15rem 0; }
+.am i { display: block; height: 8px; border-radius: 4px; background: #e8e0cf; overflow: hidden; }
+.am b { display: block; height: 100%; }
+.ark-stores { font-size: .85rem; margin: .4rem 0; }
+.ark-acts { display: flex; flex-wrap: wrap; gap: .35rem; }
+.ark-acts .done { font-size: .82rem; color: #3c5a2a; padding: .2rem .4rem; }
