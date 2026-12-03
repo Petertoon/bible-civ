@@ -321,6 +321,24 @@ const createMapView = () => {
         if (b && b.ripe) { ctx.fillStyle = '#7b3f8f'; for (const [fx, fy] of [[-2, -1], [2, 1], [0, -3]]) { ctx.beginPath(); ctx.arc(px + (dx + fx) * z, top + (dy + fy) * z - 10 * z, 1.4 * z, 0, Math.PI * 2); ctx.fill(); } }
       }
       if (b && b.repair !== undefined) { /* not used for orchards */ }
+    } else if (type === 'ark') {
+      // the ark: a long box-shaped hull with three stories, a roof and a door (Genesis 6:15–16)
+      const L = w * 1.3, H = 26 * z, base = top + 2 * z;
+      if (b && !b.done) {
+        // still on the stocks: the keel and the ribs
+        ctx.fillStyle = '#6b4a2b'; ctx.fillRect(px - L / 2, base - 3 * z, L, 3 * z);
+        ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = Math.max(1, 1.6 * z);
+        for (let i = 0; i <= 10; i++) { const x = px - L / 2 + (L * i) / 10; ctx.beginPath(); ctx.moveTo(x, base - 3 * z); ctx.lineTo(x, base - H); ctx.stroke(); }
+        ctx.beginPath(); ctx.moveTo(px - L / 2, base - H); ctx.lineTo(px + L / 2, base - H); ctx.stroke();
+        return;
+      }
+      ctx.fillStyle = '#4a3220'; // pitch-dark hull
+      ctx.beginPath(); ctx.moveTo(px - L / 2, base - H); ctx.lineTo(px + L / 2, base - H); ctx.lineTo(px + L / 2 - 6 * z, base); ctx.lineTo(px - L / 2 + 6 * z, base); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#6b4a2b'; ctx.lineWidth = Math.max(1, 1.2 * z);
+      for (const f of [0.33, 0.66]) { ctx.beginPath(); ctx.moveTo(px - L / 2 + 2 * z, base - H * f); ctx.lineTo(px + L / 2 - 2 * z, base - H * f); ctx.stroke(); }
+      ctx.fillStyle = '#5c4029'; ctx.fillRect(px - L * 0.42, base - H - 7 * z, L * 0.84, 7 * z);           // roof
+      ctx.fillStyle = '#e8d9a8'; ctx.fillRect(px - L * 0.42, base - H - 4 * z, L * 0.84, 1.5 * z);        // window a cubit below the roof
+      ctx.fillStyle = '#2b1d12'; ctx.fillRect(px + L * 0.12, base - H * 0.66, 7 * z, H * 0.33);          // the door in the side
     } else if (type === 'pillar') {
       // a standing memorial stone (Genesis 35:20)
       ctx.fillStyle = '#8d877b'; ctx.fillRect(px - 3 * z, top - 16 * z, 6 * z, 16 * z);
@@ -396,7 +414,7 @@ const createMapView = () => {
         }
         if (map.start && x === map.start.x && y === map.start.y) drawCamp(tile.px, tile.top);
         else if (b) {
-          if (!b.done && b.type !== 'field') ctx.globalAlpha = 0.45;
+          if (!b.done && b.type !== 'field' && b.type !== 'ark') ctx.globalAlpha = 0.45;
           drawBuilding(b.type, tile.px, tile.top, tile.w, tile.h, b);
           ctx.globalAlpha = 1;
         } else if (f && f !== '.') drawFeature(f, tile.px, tile.top, tile.w, tile.h);
