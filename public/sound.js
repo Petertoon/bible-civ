@@ -146,6 +146,15 @@ const Sound = (() => {
     { chord: [38, 45, 50, 54, 57], water: 0.55, birds: 0.6 }, // the garden and the waterfall
     { chord: [40, 47, 52, 55], water: 0.4, birds: 0.2 },      // years later
     { chord: [38, 45, 50, 53], water: 0.25 },                 // east of Eden: wind at dusk
+    // v0.22: the Flood (Genesis 7–9)
+    { chord: [43, 50, 55, 59], birds: 0.3, sheep: true },     // the animals come two by two
+    { chord: [38, 45, 48, 53], water: 0.7 },                  // the rain begins
+    { chord: [36, 43, 48, 51], water: 1 },                    // the waters prevail
+    { chord: [38, 45, 50, 53], water: 0.6 },                  // God remembered Noah: a wind
+    { chord: [40, 47, 52, 55], water: 0.35 },                 // the mountains of Ararat
+    { chord: [43, 50, 55, 59, 62], water: 0.2, birds: 0.6 },  // the raven and the dove
+    { chord: [45, 52, 57, 61], birds: 0.5, sheep: true },     // go forth of the ark
+    { chord: [41, 48, 53, 57, 60, 64], birds: 0.4 },          // the bow in the cloud
   ];
   let amb = null;
 
