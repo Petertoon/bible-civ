@@ -5,7 +5,7 @@
 
 const Creation = (() => {
   // Which verses each day covers, and which ones show on screen.
-  const DAYS = [
+  let DAYS = [
     { title: 'In the beginning', ref: 'Genesis 1:1–5', ch: 1, from: 1, to: 5, show: [1, 3], draw: day1 },
     { title: 'The second day', ref: 'Genesis 1:6–8', ch: 1, from: 6, to: 8, show: [6, 8], draw: day2 },
     { title: 'The third day', ref: 'Genesis 1:9–13', ch: 1, from: 9, to: 13, show: [9, 12], draw: day3 },
@@ -18,6 +18,25 @@ const Creation = (() => {
     { kicker: 'East of Eden', title: 'Sent out of the garden', ref: 'Genesis 3:22–24', ch: 3, from: 22, to: 24,
       show: [22, 23, 24], draw: eastOfEden, seconds: 27, dot: 'East of Eden' },
   ];
+  // v0.22: the Flood, Genesis 7–9, played when the story reaches it (and from the Library).
+  const FLOOD = [
+    { kicker: 'Genesis 7', title: 'Two and two unto Noah', ref: 'Genesis 7:7–9', ch: 7, from: 7, to: 9, show: [7, 9], draw: floodAnimals, music: 9, seconds: 16 },
+    { kicker: 'Genesis 7', title: 'The LORD shut him in', ref: 'Genesis 7:11–16', ch: 7, from: 11, to: 16, show: [11, 12, 16], draw: floodRain, music: 10, seconds: 18 },
+    { kicker: 'Genesis 7', title: 'The waters prevailed', ref: 'Genesis 7:17–20', ch: 7, from: 17, to: 20, show: [17, 18, 20], draw: floodWaters, music: 11, seconds: 18 },
+    { kicker: 'Genesis 8', title: 'God remembered Noah', ref: 'Genesis 8:1–3', ch: 8, from: 1, to: 3, show: [1, 3], draw: floodWind, music: 12, seconds: 14 },
+    { kicker: 'Genesis 8', title: 'The mountains of Ararat', ref: 'Genesis 8:4–5', ch: 8, from: 4, to: 5, show: [4, 5], draw: floodArarat, music: 13, seconds: 14 },
+    { kicker: 'Genesis 8', title: 'The raven and the dove', ref: 'Genesis 8:6–12', ch: 8, from: 6, to: 12, show: [7, 8, 11], draw: floodDove, music: 14, seconds: 18 },
+    { kicker: 'Genesis 8', title: 'Go forth of the ark', ref: 'Genesis 8:15–20', ch: 8, from: 15, to: 20, show: [16, 19, 20], draw: floodAltar, music: 15, seconds: 18 },
+    { kicker: 'Genesis 9', title: 'The bow in the cloud', ref: 'Genesis 9:12–16', ch: 9, from: 12, to: 16, show: [13, 15, 16], draw: floodBow, music: 16, seconds: 20 },
+  ];
+  const CREATION = DAYS;
+  const SETS = {
+    creation: { days: CREATION, chapters: [1, 2, 3], label: 'The Creation, Genesis 1', finish: '“Therefore the LORD God sent him forth from the garden of Eden, to till the ground from whence he was taken.” <span>Genesis 3:23 · Your story begins here, east of Eden.</span>', reader: 'Read this day in the Library' },
+    floodin: { days: FLOOD.slice(0, 3), chapters: [7], label: 'The Flood begins, Genesis 7', finish: '“And the LORD shut him in.” <span>Genesis 7:16 · A year in the ark begins.</span>', reader: 'Read this in the Library' },
+    floodout: { days: FLOOD.slice(3), chapters: [8, 9], label: 'Out of the ark, Genesis 8–9', finish: '“And God blessed Noah and his sons, and said unto them, Be fruitful, and multiply, and replenish the earth.” <span>Genesis 9:1 · A new beginning, in a new land.</span>', reader: 'Read this in the Library' },
+    flood: { days: FLOOD, chapters: [7, 8, 9], label: 'The Flood, Genesis 7–9', finish: '“And God blessed Noah and his sons, and said unto them, Be fruitful, and multiply, and replenish the earth.” <span>Genesis 9:1 · A new beginning, in a new land.</span>', reader: 'Read this in the Library' },
+  };
+  let setName = 'creation';
   const SCENE_SECONDS = 14;                 // most days; a day can set its own `seconds`
   const secs = () => DAYS[scene].seconds || SCENE_SECONDS;
 
@@ -549,6 +568,184 @@ const Creation = (() => {
 
   // ---------- running the scene ----------
 
+  // ---------- the Flood (Genesis 7–9) ----------
+  // The ark: a long, dark, box-shaped hull with three stories, a roof, a window and a door in the side.
+  function ark(x, y, s, door = 0, tilt = 0) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(tilt);
+    const L = 300 * s, H = 64 * s;
+    ctx.fillStyle = '#4a3220';
+    ctx.beginPath(); ctx.moveTo(-L / 2, -H); ctx.lineTo(L / 2, -H); ctx.lineTo(L / 2 - 16 * s, 0); ctx.lineTo(-L / 2 + 16 * s, 0); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#6b4a2b'; ctx.lineWidth = 2 * s;
+    for (const f of [0.34, 0.67]) { ctx.beginPath(); ctx.moveTo(-L / 2 + 6 * s, -H * f); ctx.lineTo(L / 2 - 6 * s, -H * f); ctx.stroke(); }
+    ctx.fillStyle = '#5c4029'; ctx.fillRect(-L * 0.4, -H - 18 * s, L * 0.8, 18 * s);
+    ctx.fillStyle = '#5c4029'; ctx.beginPath(); ctx.moveTo(-L * 0.43, -H - 18 * s); ctx.lineTo(0, -H - 34 * s); ctx.lineTo(L * 0.43, -H - 18 * s); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#e8d9a8'; ctx.fillRect(-L * 0.4, -H - 12 * s, L * 0.8, 4 * s);          // the window under the roof
+    // the door in the side: open (a ramp down) or shut
+    ctx.fillStyle = '#2b1d12'; ctx.fillRect(L * 0.08, -H * 0.67, 26 * s, H * 0.67);
+    if (door > 0) {
+      ctx.fillStyle = '#7a5532';
+      ctx.beginPath(); ctx.moveTo(L * 0.08, 0); ctx.lineTo(L * 0.08 + 26 * s, 0); ctx.lineTo(L * 0.08 + 26 * s + 50 * s * door, 22 * s * door); ctx.lineTo(L * 0.08 + 50 * s * door, 22 * s * door); ctx.closePath(); ctx.fill();
+    } else { ctx.fillStyle = '#6b4a2b'; ctx.fillRect(L * 0.08, -H * 0.67, 26 * s, H * 0.67); }
+    ctx.restore();
+  }
+  function rain(t, alpha, slant = 0.25) {
+    ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = '#c9d6e2'; ctx.lineWidth = 1.2;
+    for (let i = 0; i < 140; i++) {
+      const x = (rnd(i) * (w + 200) + t * 60 * slant) % (w + 200) - 100;
+      const y = (rnd(i + 99) * h + t * 520) % h;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 14 * slant, y + 16); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function clouds(t, alpha, color = '#4b5563', y = 0.12) {
+    ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = color;
+    for (let i = 0; i < 9; i++) {
+      const cx = ((rnd(i) * w * 1.4 + t * 8 * (0.5 + rnd(i + 3))) % (w * 1.4)) - w * 0.2;
+      const cy = h * (y + rnd(i + 7) * 0.12);
+      for (const [dx, dy, r] of [[-40, 6, 34], [0, -8, 46], [44, 4, 36], [80, 10, 26]]) circle(cx + dx, cy + dy, r, color);
+    }
+    ctx.restore();
+  }
+  function lion(x, y, s, t) {
+    const step = Math.sin(t * 6) * 2 * s;
+    ctx.fillStyle = '#c8954a';
+    ctx.fillRect(x - 12 * s, y - 10 * s, 3 * s, 10 * s + step); ctx.fillRect(x + 9 * s, y - 10 * s, 3 * s, 10 * s - step);
+    ctx.beginPath(); ctx.ellipse(x, y - 14 * s, 16 * s, 7 * s, 0, 0, Math.PI * 2); ctx.fill();
+    circle(x + 17 * s, y - 20 * s, 9 * s, '#8a5a2b'); circle(x + 18 * s, y - 20 * s, 5.5 * s, '#c8954a');
+  }
+  function elephant(x, y, s, t) {
+    const step = Math.sin(t * 4) * 2 * s;
+    ctx.fillStyle = '#8b8f97';
+    for (const [dx, k] of [[-16, 1], [-8, -1], [8, 1], [16, -1]]) ctx.fillRect(x + dx * s, y - 14 * s, 5 * s, 14 * s + step * k);
+    ctx.beginPath(); ctx.ellipse(x, y - 22 * s, 24 * s, 13 * s, 0, 0, Math.PI * 2); ctx.fill();
+    circle(x + 24 * s, y - 26 * s, 10 * s, '#8b8f97');
+    ctx.fillRect(x + 30 * s, y - 24 * s, 4 * s, 20 * s);
+    ctx.fillStyle = '#767a82'; ctx.beginPath(); ctx.ellipse(x + 18 * s, y - 25 * s, 6 * s, 9 * s, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  function dove(x, y, s, t, leaf) {
+    const flap = Math.sin(t * 10) * 5 * s;
+    ctx.fillStyle = '#f5f5f0';
+    ctx.beginPath(); ctx.ellipse(x, y, 9 * s, 5 * s, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x - 2 * s, y - 2 * s); ctx.lineTo(x - 12 * s, y - 12 * s - flap); ctx.lineTo(x + 4 * s, y - 3 * s); ctx.fill();
+    circle(x + 9 * s, y - 2 * s, 3.5 * s, '#f5f5f0');
+    if (leaf) { ctx.fillStyle = '#5e8a3a'; ctx.beginPath(); ctx.ellipse(x + 15 * s, y, 5 * s, 2 * s, 0.4, 0, Math.PI * 2); ctx.fill(); }
+  }
+  // Noah's family of eight, small and faceless
+  function family(x, y, s, gap = 18) {
+    const robes = ['#8a6a4a', '#7a5a8a', '#4a6a8a', '#8a4a4a', '#5a7a4a', '#9a7a3a', '#6a5a4a', '#4a7a7a'];
+    for (let i = 0; i < 8; i++) person(x + i * gap * s, y, s * 0.55, robes[i], i % 2 ? '#3a2a1a' : '#5a4a3a', i % 2 === 1);
+  }
+
+  function floodAnimals(t) {
+    sky('#a9b8c6', '#dfe3d6');
+    land(h * 0.72, 20, '#7d9a5a', 4);
+    const k = ramp(t, 0, 2);
+    ark(w * 0.38, h * 0.72, Math.min(w / 520, 1.1), 1);
+    // the animals walk up two by two toward the door
+    const pairs = [sheep, cow, deer, lion, elephant, sheep];
+    for (let i = 0; i < pairs.length; i++) {
+      const x = w + 60 - ((t * 34 + i * 70) % (w * 0.75 + 120));
+      const f = pairs[i];
+      f(x, h * 0.86, 0.8, t); f(x + 26, h * 0.9, 0.8, t + 0.3);
+    }
+    family(w * 0.06, h * 0.86, Math.min(w / 520, 1.1) * k);
+  }
+  function floodRain(t) {
+    const dark = ramp(t, 0, 6);
+    sky(mixColor('#a9b8c6', '#2f3742', dark), mixColor('#dfe3d6', '#4b5563', dark));
+    clouds(t, 0.5 + dark * 0.5, '#3b4350', 0.04);
+    land(h * 0.72, 20, mixColor('#7d9a5a', '#4a5e3a', dark), 4);
+    ark(w * 0.45, h * 0.72, Math.min(w / 520, 1.1), 1 - ramp(t, 4, 7));      // the LORD shut him in
+    waves(h * (0.95 - ramp(t, 8, 18) * 0.2), '#3d5a73', 4, 1.2, t, 0.9);       // the fountains of the deep break up
+    rain(t, ramp(t, 6, 9), 0.2);
+  }
+  function floodWaters(t) {
+    sky('#2f3742', '#4b5563');
+    clouds(t, 0.85, '#3b4350', 0.02);
+    const rise = ramp(t, 0, 12);
+    land(h * (0.62 + rise * 0.5), 120, '#3f4f36', 9);                          // the mountains go under
+    const sea = h * (0.86 - rise * 0.14);
+    waves(sea + 10, '#2c475d', 6, 1, t);
+    ark(w * 0.5, sea + Math.sin(t * 1.3) * 4, Math.min(w / 520, 1.1) * 0.85, 0, Math.sin(t * 1.1) * 0.03);
+    waves(sea + 22, '#365872', 5, 1.6, t, 0.9);
+    rain(t, 1 - ramp(t, 12, 18) * 0.4, 0.3);
+  }
+  function floodWind(t) {
+    const clear = ramp(t, 2, 12);
+    sky(mixColor('#3a4452', '#8fa9bf', clear), mixColor('#4b5563', '#c7d3d9', clear));
+    clouds(t * 4, 0.8 - clear * 0.5, '#5a6270', 0.05);
+    const sea = h * 0.74;
+    waves(sea, '#2c475d', 5, 1.4, t);
+    ark(w * 0.45 + Math.sin(t * 0.4) * 10, sea + Math.sin(t * 1.3) * 3, Math.min(w / 520, 1.1) * 0.85, 0, Math.sin(t * 1.1) * 0.025);
+    waves(sea + 14, '#365872', 4, 2, t, 0.9);
+    // the wind over the waters (Genesis 8:1)
+    ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2;
+    for (let i = 0; i < 6; i++) { const y = h * (0.15 + i * 0.07), x = ((t * 140 + i * 160) % (w + 200)) - 100; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 40, y - 10, x + 90, y); ctx.stroke(); }
+    ctx.restore();
+  }
+  function floodArarat(t) {
+    sky('#8fb0c8', '#e3e9e6');
+    const fall = ramp(t, 0, 12);
+    // the peaks of Ararat come up out of the water
+    ctx.fillStyle = '#6e6a63';
+    ctx.beginPath(); ctx.moveTo(w * 0.2, h); ctx.lineTo(w * 0.5, h * (0.62 - fall * 0.12)); ctx.lineTo(w * 0.8, h); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#eef2f3'; ctx.beginPath(); ctx.moveTo(w * 0.44, h * (0.68 - fall * 0.12)); ctx.lineTo(w * 0.5, h * (0.62 - fall * 0.12)); ctx.lineTo(w * 0.56, h * (0.68 - fall * 0.12)); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#7d7a72'; ctx.beginPath(); ctx.moveTo(w * 0.62, h); ctx.lineTo(w * 0.85, h * (0.72 - fall * 0.1)); ctx.lineTo(w * 1.05, h); ctx.closePath(); ctx.fill();
+    const sea = h * (0.74 + fall * 0.08);
+    waves(sea, '#3b6684', 3, 0.8, t);
+    // the ark comes to rest on the slope
+    const rest = ramp(t, 3, 8);
+    ark(mix(w * 0.3, w * 0.42, rest), mix(sea, h * (0.7 - fall * 0.1), rest), Math.min(w / 520, 1.1) * 0.6, 0, -0.06 * rest);
+  }
+  function floodDove(t) {
+    sky('#9fc0d6', '#eef0e6');
+    ctx.fillStyle = '#6e6a63'; ctx.beginPath(); ctx.moveTo(w * 0.05, h); ctx.lineTo(w * 0.35, h * 0.5); ctx.lineTo(w * 0.7, h); ctx.closePath(); ctx.fill();
+    land(h * 0.86, 30, '#8aa06a', 12);
+    waves(h * 0.93, '#4f7c99', 2, 0.6, t);
+    ark(w * 0.32, h * 0.55, Math.min(w / 520, 1.1) * 0.55, 0, -0.06);
+    // the raven goes to and fro; then the dove comes back with an olive leaf
+    if (t < 6) bird(w * 0.4 + t * w * 0.09, h * 0.25 + Math.sin(t * 2) * 20, 1.3, t);
+    const back = ramp(t, 9, 16);
+    if (t >= 7) dove(mix(w * 0.95, w * 0.4, back), mix(h * 0.2, h * 0.42, back) + Math.sin(t * 3) * 6, 1.4, t, t > 9);
+    // an olive tree growing again on the dry ground
+    tree(w * 0.84, h * 0.88, 0.7, ramp(t, 2, 10), false);
+  }
+  function floodAltar(t) {
+    sky('#a8cbe0', '#f2efe0');
+    ctx.fillStyle = '#7d7a72'; ctx.beginPath(); ctx.moveTo(-w * 0.1, h); ctx.lineTo(w * 0.25, h * 0.45); ctx.lineTo(w * 0.6, h); ctx.closePath(); ctx.fill();
+    land(h * 0.8, 24, '#8fb06a', 21);
+    ark(w * 0.22, h * 0.6, Math.min(w / 520, 1.1) * 0.5, 1, -0.06);
+    // the family and the animals come out (Genesis 8:18–19)
+    const out = ramp(t, 0, 8);
+    family(mix(w * 0.3, w * 0.42, out), h * 0.86, Math.min(w / 520, 1.1) * 0.9, 16);
+    sheep(w * 0.25 + out * w * 0.5, h * 0.93, 0.7, t); deer(w * 0.2 + out * w * 0.6, h * 0.95, 0.7, t);
+    // Noah builds an altar and offers to the LORD (Genesis 8:20)
+    const ax = w * 0.78, ay = h * 0.86, built = ramp(t, 6, 10);
+    ctx.fillStyle = '#9a948a';
+    for (let i = 0; i < 3; i++) if (built > i / 3) ctx.fillRect(ax - 24 + i * 2, ay - (i + 1) * 12, 48 - i * 4, 12);
+    if (t > 10) {
+      ctx.save(); ctx.globalAlpha = 0.5; ctx.fillStyle = '#e9e4da';
+      for (let i = 0; i < 6; i++) { const k2 = ((t * 0.4 + i / 6) % 1); circle(ax + Math.sin(k2 * 6 + i) * 10, ay - 40 - k2 * h * 0.4, 8 + k2 * 18, '#e9e4da'); }
+      ctx.restore();
+      glow(ax, ay - 40, 40, 'rgba(255,190,90,0.8)', 0.6 + Math.sin(t * 8) * 0.1);
+    }
+  }
+  function floodBow(t) {
+    sky('#7fa7c4', '#e9efe9');
+    clouds(t * 0.5, 0.5, '#8a96a3', 0.08);
+    land(h * 0.78, 26, '#86ad63', 33);
+    for (let i = 0; i < 7; i++) tree(w * (0.08 + i * 0.14), h * 0.82, 0.45, 1, i % 3 === 0);
+    // the rainbow: the token of the covenant (Genesis 9:13)
+    const k = ramp(t, 1, 7);
+    const cx = w * 0.5, cy = h * 0.86, R = Math.min(w, h) * 0.62;
+    const colors = ['#e0473c', '#f08a2c', '#f2d23c', '#4fae4a', '#3b82c4', '#4b4fa8', '#8a4fb0'];
+    ctx.save(); ctx.globalAlpha = 0.75 * k; ctx.lineWidth = Math.max(6, R * 0.035);
+    colors.forEach((c, i) => { ctx.strokeStyle = c; ctx.beginPath(); ctx.arc(cx, cy, R - i * ctx.lineWidth, Math.PI, Math.PI + Math.PI * k); ctx.stroke(); });
+    ctx.restore();
+    family(w * 0.32, h * 0.9, Math.min(w / 520, 1.1) * 0.9, 16);
+    sheep(w * 0.75, h * 0.92, 0.7, 0); cow(w * 0.86, h * 0.92, 0.6, 0);
+  }
+
   function now() { return (paused ? pauseAt : performance.now()) / 1000; }
 
   let lastFrame = 0;
@@ -603,10 +800,11 @@ const Creation = (() => {
   function go(n) {
     scene = clamp(n, 0, DAYS.length - 1);
     start = now();
-    if (typeof Sound !== 'undefined') { Sound.stopSpeaking(); Sound.creationScene(scene); }
+    if (typeof Sound !== 'undefined') { Sound.stopSpeaking(); Sound.creationScene(DAYS[clamp(n, 0, DAYS.length - 1)].music ?? scene); }
     if (root) root.querySelector('.cr-verse').dataset.k = '';
     const d = DAYS[scene];
     root.querySelector('.cr-day').textContent = d.kicker || (scene === 0 ? 'Genesis 1' : `Day ${scene + 1} of 7`);
+    if (setName !== 'creation') root.querySelector('.cr-day').textContent = `${d.kicker} · ${scene + 1} of ${DAYS.length}`;
     root.querySelector('.cr-title').textContent = d.title;
     root.querySelector('.cr-ref').textContent = d.ref;
     root.querySelectorAll('.cr-dots button').forEach((b, i) => b.classList.toggle('on', i === scene));
@@ -645,17 +843,17 @@ const Creation = (() => {
       <div class="cr-bottom">
         <p class="cr-verse"></p>
         <div class="cr-finish hidden">
-          <p>“Therefore the LORD God sent him forth from the garden of Eden, to till the ground from whence he was taken.” <span>Genesis 3:23 · Your story begins here, east of Eden.</span></p>
+          <p class="cr-finish-text"></p>
           <button class="btn primary" data-cr="close" type="button">Continue</button>
         </div>
         <div class="cr-bar"><i></i></div>
         <div class="cr-ctrl">
           <button data-cr="back" type="button">‹ Back</button>
-          <div class="cr-dots">${DAYS.map((d, i) => `<button data-day="${i}" aria-label="${d.dot || d.title}" class="${d.kicker ? 'later' : ''}"></button>`).join('')}</div>
+          <div class="cr-dots"></div>
           <button data-cr="pause" type="button">❚❚ Pause</button>
           <button data-cr="next" type="button">Next ›</button>
         </div>
-        <button class="cr-read" data-cr="library" type="button">Read this day in the Library</button>
+        <button class="cr-read" data-cr="library" type="button"></button>
       </div>`;
     document.body.appendChild(root);
     canvas = root.querySelector('canvas');
@@ -691,7 +889,7 @@ const Creation = (() => {
   // Load the verse text in the player's Bible version (KJV or WEB).
   async function loadVerses(version) {
     verses = {};
-    for (const ch of [1, 2, 3]) {
+    for (const ch of SETS[setName].chapters) {
       try {
         const r = await fetch(`/api/bible/${version || 'KJV'}/${ch}`, { credentials: 'same-origin' });
         if (!r.ok) continue;
@@ -704,6 +902,14 @@ const Creation = (() => {
   async function play(opts = {}) {
     if (!root) build();
     if (open) return;
+    setName = SETS[opts.set] ? opts.set : 'creation';
+    const S = SETS[setName];
+    DAYS = S.days;
+    root.setAttribute('aria-label', S.label);
+    root.querySelector('.cr-finish-text').innerHTML = S.finish;
+    root.querySelector('.cr-read').textContent = S.reader;
+    root.querySelector('.cr-dots').innerHTML = DAYS.map((d, i) => `<button data-day="${i}" aria-label="${d.dot || d.title}" class="${d.kicker && setName === 'creation' ? 'later' : ''}"></button>`).join('');
+    root.classList.toggle('flood', setName !== 'creation');
     onDone = opts.onDone || null;
     onRead = opts.onRead || null;
     onPrefs = opts.onPrefs || null;
