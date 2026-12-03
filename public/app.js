@@ -178,7 +178,7 @@ let selectedTile = null;
 let tickTimer = null;
 let ticking = false;
 
-const RES_ICON = { wood: '🌳', stone: '🧱', barley: '🌾', wheat: '🌾', milk: '🥛', wool: '🧶', water: '💧', firewood: '🔥', flour: '🍞', curds: '🧀' };
+const RES_ICON = { wood: '🌳', stone: '🧱', barley: '🌾', wheat: '🌾', milk: '🥛', wool: '🧶', water: '💧', firewood: '🔥', flour: '🍞', curds: '🧀', pitch: '🛢' };
 const an = (word) => (/^[aeiou]/i.test(word) ? 'an ' : 'a ') + word;
 const costText = (cost) => Object.entries(cost).map(([k, v]) => `${RES_ICON[k] || ''}${v}`).join(' ');
 const canAfford = (cost) => Object.entries(cost).every(([k, v]) => (gameState.resources[k] || 0) >= v);
@@ -309,7 +309,7 @@ function renderHud() {
     chip('Curds and butter', '🧀', Math.floor(r.curds || 0)),
     ...[['barleySheaves', 'Barley sheaves to thresh', '🌾 sheaves'], ['wheatSheaves', 'Wheat sheaves to thresh', '🌾 wheat sheaves'],
       ['fruit', 'Dried figs and raisins', '🍇'], ['skins', 'Skins', '🐏 skins'], ['leather', 'Leather', '🟫'], ['waterskins', 'Waterskins', '🎒'],
-      ['harps', 'Harps', '🎵'], ['pipes', 'Pipes', '🎶'], ['ore', 'Copper ore', '⛰ ore'], ['metal', 'Bronze', '🔶']]
+      ['harps', 'Harps', '🎵'], ['pipes', 'Pipes', '🎶'], ['ore', 'Copper ore', '⛰ ore'], ['metal', 'Bronze', '🔶'], ['pitch', 'Pitch', '🛢 pitch']]
       .filter(([k]) => (r[k] || 0) >= 1).map(([k, label, icon]) => chip(label, icon, Math.floor(r[k]))),
     chip('Barley', 'Barley', Math.floor(r.barley || 0)),
     chip('Wheat', 'Wheat', Math.floor(r.wheat || 0)),
@@ -331,7 +331,7 @@ function jobName(j) {
   if (j.kind === 'sow') return `Sowing ${j.crop}`;
   if (j.kind === 'reap') return 'Reaping and threshing';
   if (j.kind === 'shear') return 'Shearing the sheep';
-  if (j.kind === 'build') return `Building ${an(rules.buildings[j.type].name.toLowerCase())}`;
+  if (j.kind === 'build') return j.part ? `Building the ${rules.buildings[j.type].name.toLowerCase()}: ${j.part}` : `Building ${an(rules.buildings[j.type].name.toLowerCase())}`;
   if (j.kind === 'make') return `Making ${an(rules.tools[j.tool].name.toLowerCase())}`;
   if (j.kind === 'keep') return 'Keeping the herd by day';
   if (j.kind === 'night') return 'Keeping watch by night';
@@ -396,6 +396,19 @@ function stageInfoRaw(id) {
       st.safe ? '★ No hard times: no one went hungry for long and the flock was kept.' : '☆ A lifeline was lost in this chapter, so this star was missed. Play carefully next time.',
       st.learned ? `★ All ${qs.length} Bible questions from this chapter are answered.` : `☆ Answer all ${qs.length} Bible questions from this chapter in the Library (Challenges) to earn this star. You can still earn it later.`,
       'Stars add to your settlement score, which your friends can see.'] };
+  }
+  if (id.startsWith('journal:')) {
+    const w = (gameState.crew || []).find((x) => x.id === id.slice(8));
+    if (!w) return null;
+    const lines = (w.journal || []).map((j) => `Year ${j.year}: ${j.text}`);
+    return { id, title: `📖 ${w.name}: family journal`, refs: w.auto ? `On their own${w.autoSince !== undefined ? ` since year ${w.autoSince}` : ''}` : 'Family journal',
+      text: lines.length ? lines : ['Nothing written yet. The journal fills in as the years go by.'] };
+  }
+  if (id.startsWith('passed:')) {
+    const name = id.slice(7), r = [...(gameState.remembered || [])].reverse().find((x) => x.name === name) || { note: '' };
+    const taken = r.how === 'taken';
+    return { id, title: taken ? `God took ${name}` : `${name} has died`, refs: r.ref || 'Genesis 5',
+      text: [r.note, taken ? 'He is now among the Remembered.' : `${name} is now among the Remembered on the People page.`].filter(Boolean) };
   }
   if (id.startsWith('badge:')) {
     const b = (rules.badges || []).find((x) => x.id === id.slice(6)) || { icon: '🏅', title: 'Badge', how: '' };
@@ -611,12 +624,17 @@ function renderLog() {
 function renderBuildBar() {
   if (!rules || !gameState) return;
   const skills = gameState.skills || {};
-  $('#build-bar').innerHTML = Object.entries(rules.buildings).map(([type, b]) => {
+  // a building that comes later in the story (the ark) stays hidden until then
+  const at = (rules.stages || []).findIndex((x) => x.id === (gameState.story && gameState.story.stage));
+  const reached = (id) => at >= 0 && at >= (rules.stages || []).findIndex((x) => x.id === id);
+  $('#build-bar').innerHTML = Object.entries(rules.buildings).filter(([type, b]) => !b.after || reached(b.after))
+    .filter(([type]) => type !== 'ark' || !(gameState.buildings || []).some((x) => x.type === 'ark')).map(([type, b]) => {
     const locked = b.skill && !skills[b.skill];
+    const days = b.parts ? b.parts.reduce((n, p) => n + p.days, 0) : b.days;
     return `
     <button class="bld ${placingType === type ? 'active' : ''} ${canAfford(b.cost) && !locked ? '' : 'cant'}" data-type="${type}" type="button">
       <strong>${locked ? '🔒 ' : ''}${esc(b.name)}</strong>
-      <small>${locked ? 'Unlocks with ' + esc((rules.skills.find((k) => k.id === b.skill) || {}).title || 'a skill') : `${costText(b.cost)} · ${b.days} days`}</small>
+      <small>${locked ? 'Unlocks with ' + esc((rules.skills.find((k) => k.id === b.skill) || {}).title || 'a skill') : `${costText(b.cost)} · ${days} days${b.parts ? ` in ${b.parts.length} parts` : ''}`}</small>
     </button>`;
   }).join('');
 }
@@ -829,7 +847,7 @@ async function loadLibrary() {
 // Turn "Genesis 2:5–6" into a link that opens the reader at that passage.
 function linkRefs(text) {
   return esc(text).replace(/Genesis (\d+):(\d+)(?:[–-](\d+))?/g, (m, c, a, b) =>
-    Number(c) <= 5 ? `<a href="#" class="ref" data-ch="${c}" data-v1="${a}" data-v2="${b || a}">${m}</a>` : m)
+    Number(c) <= 11 ? `<a href="#" class="ref" data-ch="${c}" data-v1="${a}" data-v2="${b || a}">${m}</a>` : m)
     .replace(/(Jubilees|1 Enoch) (\d+):(\d+)(?:[–-](\d+))?/g, (m, bk, c, a, b) => !Sources.eth(mySources()) ? m :
       `<a href="#" class="ref" data-book="${bk === 'Jubilees' ? 'jubilees' : 'enoch'}" data-ch="${c}" data-v1="${a}" data-v2="${b || a}">${m}</a>`);
 }
@@ -892,7 +910,7 @@ async function renderReader() {
           const on = hl && v >= hl[0] && v <= hl[1];
           return `<sup id="v${v}">${v}</sup><span data-v="${v}" class="${on ? 'hl' : ''}">${esc(t)}</span> `;
         }).join('')}</div>
-        <div class="src">${esc(c.name)}. ${eth ? 'English from the Ge’ez (Ethiopic) text.' : 'Genesis 1–5 is in the Library now; more books come with later phases.'}</div>
+        <div class="src">${esc(c.name)}. ${eth ? 'English from the Ge’ez (Ethiopic) text.' : 'Genesis 1–11 is in the Library now; more books come with later phases.'}</div>
       </div>`;
     if (hl) { const el = $(`#v${hl[0]}`); if (el) el.scrollIntoView({ block: 'center' }); }
   } catch (err) { body.innerHTML = `<div class="reader">${esc(err.message)}</div>`; }
@@ -1522,9 +1540,9 @@ settingsForm.volume.addEventListener('change', () => Sound.play('built'));
 // Each person (later, each household) has a card. Move it to a place, hand it a tool,
 // and pick its work there. Field and pen cards on the map show who is there.
 
-const PLACE_COLOR = { camp: '#7a5a3a', woods: '#2f6b34', stones: '#6b6b6b', field: '#a16207', pen: '#6b4a2b', orchard: '#6d3f7a', forge: '#7c2d12', site: '#64748b' };
+const PLACE_COLOR = { camp: '#7a5a3a', woods: '#2f6b34', stones: '#6b6b6b', field: '#a16207', pen: '#6b4a2b', orchard: '#6d3f7a', forge: '#7c2d12', site: '#64748b', auto: '#3b6e8f' };
 const placeColor = (p) => (p.done === false ? PLACE_COLOR.site : PLACE_COLOR[p.type] || '#64748b');
-const placeIcon = (p) => (p.done === false ? '🏗' : { camp: '🏕', woods: '🌲', stones: '🧱', field: '🌾', pen: '🐑', orchard: '🍇', forge: '⚒' }[p.type] || '🏗');
+const placeIcon = (p) => (p.done === false ? '🏗' : { camp: '🏕', woods: '🌲', stones: '🧱', field: '🌾', pen: '🐑', orchard: '🍇', forge: '⚒', auto: '🏡' }[p.type] || '🏗');
 let homeView = (() => { try { return localStorage.getItem('bc_view') || 'people'; } catch (e) { return 'people'; } })();
 
 function setHomeView(v) {
@@ -1555,7 +1573,9 @@ function crewCard(w, compact) {
     : `Age ${w.age}${w.created ? ' (created)' : ''}${w.role ? ' · ' + w.role : ''}`;
   let h = `<div class="tc pc" ${w.rate > 0 ? 'draggable="true"' : ''} data-who="${w.id}" style="--c:${color}">
     <div class="t">${personIcon(w)} ${esc(w.name)}</div><div class="d">${esc(sub)}</div>`;
+  if (w.auto) return h + autoCardBody(w) + '</div>';
   if (w.rate <= 0) return h + `<div class="m"><span class="tmr t-grey">${w.kind === 'team' ? 'No men or boys old enough to work yet' : `Too young to work · helps from age ${rules.workAge}`}</span></div></div>`;
+  if (w.speed < 1) h += `<div class="m"><span class="tmr t-grey" title="People slow down after 150 years in the game (a game rule)">🐢 Speed ${Math.round(w.speed * 100)}%: slower with the years · Auto is an option</span></div>`;
   if (w.rate < 1 && w.kind === 'person') h += '<div class="m"><span class="tmr t-grey">Young helper · half pace</span></div>';
   // the tool it carries (drop a tool here)
   h += w.tool
@@ -1587,6 +1607,16 @@ function crewCard(w, compact) {
     </div>`;
   }
   return h + '</div>';
+}
+
+// A card on Auto: no jobs to plan. Shows their speed, how long they've been on their own,
+// and the latest line of their family journal.
+function autoCardBody(w) {
+  const last = (w.journal || [])[0];
+  return `<div class="m"><span class="tmr t-blue">🏡 On their own${w.autoSince !== undefined ? ` since year ${w.autoSince}` : ''}${w.speed < 1 ? ` · speed ${Math.round(w.speed * 100)}%` : ''}</span></div>
+    ${last ? `<div class="auto-last">📖 Year ${last.year}: ${esc(srcText(last.text))}</div>` : '<div class="auto-last muted">Their journal begins this year.</div>'}
+    <div class="auto-btns"><button type="button" class="btn small" data-journal="${w.id}">📖 Family journal</button>
+    <button type="button" class="btn small" data-send="${w.id}" data-place="camp">↩ Back to the camp</button></div>`;
 }
 
 function sheavesChip() {
@@ -1686,6 +1716,8 @@ function crewClick(e) {
   }
   const stop = e.target.closest('[data-stop]');
   if (stop) { act('/api/game/stop', { who: stop.dataset.stop }); return true; }
+  const jr = e.target.closest('[data-journal]');
+  if (jr) { openStory(`journal:${jr.dataset.journal}`, true); return true; }
   const un = e.target.closest('[data-untool]');
   if (un) { act('/api/game/tool', { tool: Number(un.dataset.untool), who: null }); return true; }
   const send = e.target.closest('[data-send]');
