@@ -23,7 +23,7 @@ const learning = require('./learning');
 const Sources = require('./public/sources');
 const story = require('./story');
 
-const VERSION = '0.21.0';
+const VERSION = '0.23.0';
 const PORT = process.env.PORT || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
@@ -477,6 +477,7 @@ function publicGame(g, map) {
     places: game.placesList(g),
     learningSummary: learning.summary(g),
     score: game.scoreOf(g),
+    ark: game.arkView(g),
   };
 }
 
@@ -610,6 +611,8 @@ app.post('/api/game/difficulty', requireLogin, gameRoute((d, b) => {
   return null;
 }));
 app.post('/api/game/stop', requireLogin, gameRoute((d, b) => game.stopWork(d.game, who(b.who))));
+// In the ark (v0.23): send out the raven or the dove, or remove the covering (Genesis 8:6–13).
+app.post('/api/game/ark', requireLogin, gameRoute((d, b) => game.arkAction(d.game, String(b.act || ''))));
 app.post('/api/game/story-seen', requireLogin, gameRoute((d) => game.storySeen(d.game)));
 app.post('/api/game/creation-seen', requireLogin, gameRoute((d) => { d.game.seenCreation = true; return null; }));
 // ---------- Biblical Library ----------
