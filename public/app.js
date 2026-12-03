@@ -279,6 +279,7 @@ function applyGame(r) {
   renderPause();
   renderChallenge();
   renderScoreChip();
+  renderArk();
   MapView.setPeople(peopleOnMap());
   if (selectedTile && !placingType) showTile(MapView.describe(selectedTile.x, selectedTile.y));
 }
@@ -327,6 +328,7 @@ function renderHud() {
 }
 
 function jobName(j) {
+  if (j.kind === 'arkcare') { const t = (rules.arkTasks || {})[j.task]; return t ? `${t.name} ${t.icon}` : 'Caring for the animals'; }
   if (j.kind === 'plow') return 'Plowing a field';
   if (j.kind === 'sow') return `Sowing ${j.crop}`;
   if (j.kind === 'reap') return 'Reaping and threshing';
@@ -393,9 +395,21 @@ function stageInfoRaw(id) {
     const qs = ((rules.chapterQs || {})[sid] || []).filter((q) => Sources.eth(mySources()) || !q.eth);
     return { id, title: `Chapter finished: ${'★'.repeat(st.n)}${'☆'.repeat(3 - st.n)}`, refs: ch ? ch.title : '', text: [
       '★ You finished the chapter.',
-      st.safe ? '★ No hard times: no one went hungry for long and the flock was kept.' : '☆ A lifeline was lost in this chapter, so this star was missed. Play carefully next time.',
+      sid === 'inark'
+        ? (st.safe ? '★ Every story of the ark was well cared for.' : '☆ Some stories of the ark went too long without care, so this star was missed.')
+        : st.safe ? '★ No hard times: no one went hungry for long and the flock was kept.' : '☆ A lifeline was lost in this chapter, so this star was missed. Play carefully next time.',
       st.learned ? `★ All ${qs.length} Bible questions from this chapter are answered.` : `☆ Answer all ${qs.length} Bible questions from this chapter in the Library (Challenges) to earn this star. You can still earn it later.`,
       'Stars add to your settlement score, which your friends can see.'] };
+  }
+  if (id.startsWith('ark:')) {
+    const key = id.slice(4);
+    const doves = {
+      dove1: { title: 'The dove returns', refs: 'Genesis 8:8–9', text: ['“Also he sent forth a dove from him, to see if the waters were abated… But the dove found no rest for the sole of her foot, and she returned unto him into the ark.” (Genesis 8:8–9)', 'Wait seven days, then send her out again.'] },
+      dove2: { title: 'An olive leaf', refs: 'Genesis 8:10–11', text: ['“And the dove came in to him in the evening; and, lo, in her mouth was an olive leaf pluckt off: so Noah knew that the waters were abated from off the earth.” (Genesis 8:11)', 'Wait seven days more.'] },
+      dove3: { title: 'The dove does not return', refs: 'Genesis 8:12', text: ['“And he stayed yet other seven days; and sent forth the dove; which returned not again unto him any more.” (Genesis 8:12)'] },
+    };
+    const m = doves[key] || (rules.arkMilestones || []).find((x) => x.id === key);
+    return m ? { id, title: m.title, refs: m.refs, text: m.text } : null;
   }
   if (id.startsWith('journal:')) {
     const w = (gameState.crew || []).find((x) => x.id === id.slice(8));
@@ -459,7 +473,28 @@ function renderStory() {
     if (!Creation.isOpen()) playCreation(true);
     return;
   }
+  // The Flood scene plays when the story reaches it (Genesis 7–9).
+  if (next === 'scene:flood' || next === 'scene:floodin' || next === 'scene:floodout') {
+    if (!Creation.isOpen()) playFlood(true, next === 'scene:flood' ? 'flood' : next.slice(6));
+    return;
+  }
   if (next && modalOpen !== next) openStory(next);
+}
+
+// The Flood, Genesis 7–9 (creation.js, flood scenes).
+function playFlood(inStory, set = 'flood') {
+  Creation.play({
+    set,
+    version: me && me.bibleVersion,
+    onPrefs: savePrefs,
+    onDone: inStory ? async () => {
+      try { applyGame(await api('/api/game/story-seen', { method: 'POST' })); } catch (e) { /* shows again next time */ }
+    } : null,
+    onRead: (ch, from, to) => {
+      reader.version = (me && me.bibleVersion) || null;
+      reader.chapter = ch; reader.hl = [from, to]; libTab = 'scripture'; show('library');
+    },
+  });
 }
 
 // The seven days of Genesis 1 (creation.js).
@@ -916,7 +951,13 @@ async function renderReader() {
   } catch (err) { body.innerHTML = `<div class="reader">${esc(err.message)}</div>`; }
 }
 
-function ethLegend() { $$('.eth-legend').forEach((el) => el.classList.toggle('hidden', !Sources.eth(mySources()))); }
+function ethLegend() {
+  $$('.eth-legend').forEach((el) => el.classList.toggle('hidden', !Sources.eth(mySources())));
+  // the Flood scene can be watched again once the story has reached it
+  const at = (rules.stages || []).findIndex((x) => x.id === (gameState && gameState.story && gameState.story.stage));
+  const cov = (rules.stages || []).findIndex((x) => x.id === 'covenant');
+  $('#watch-flood').classList.toggle('hidden', !(cov >= 0 && (at >= cov || (gameState && gameState.stars && gameState.stars.animals))));
+}
 
 function renderTimeline() {
   const rows = libData.timeline;
@@ -1507,6 +1548,7 @@ $('#family-friends').addEventListener('click', async (e) => {
 });
 
 $('#watch-creation').addEventListener('click', () => playCreation(false));
+$('#watch-flood').addEventListener('click', () => playFlood(false));
 
 
 // ---------- sound (sound.js) ----------
@@ -1630,6 +1672,7 @@ function mealChip() {
   if (!st) return '';
   let h = '';
   if (st.hungry) h += '<span class="cnt-red">🍲 Hungry! Not enough food</span>';
+  else if (gameState.ark) h += '<span class="cnt-ok">🍲 In the ark the family eats sparingly from the stores</span>';
   else if (!st.cooks) h += '<span class="cnt-orange">🍲 No one is cooking · people eat raw food and work slower</span>';
   else h += `<span class="${st.mealDays ? 'cnt-ok' : 'cnt-orange'}">🍲 Food ready for ${st.mealDays} day${st.mealDays === 1 ? '' : 's'}</span>`;
   if (st.littleOnesAlone) h += '<span class="cnt-orange">👶 The little ones need someone at the camp</span>';
@@ -1952,11 +1995,11 @@ function renderChallenge() {
   $$('.spd').forEach((b) => { b.disabled = Number(b.dataset.speed) > d.maxSpeed; });
   // troubles that need an answer, and the latest results
   const open = (g.troubles || []).filter((t) => !t.done);
-  const recent = (g.troubles || []).filter((t) => t.done && g.day - t.day < 10).slice(0, 2);
+  const recent = (g.troubles || []).filter((t) => t.done && (t.arkDay !== undefined && g.ark ? g.ark.day - t.arkDay < 10 : g.day - t.day < 10)).slice(0, 2);
   const box = $('#troubles');
   box.classList.toggle('hidden', !open.length && !recent.length);
   box.innerHTML = open.map((t) => {
-    const T = rules.troubles[t.kind], left = t.deadline ? Math.max(0, Math.ceil(t.deadline - g.day)) : null;
+    const T = rules.troubles[t.kind], left = t.deadline ? Math.max(0, Math.ceil(t.deadline - (t.arkDays && g.ark ? g.ark.day : g.day))) : null;
     return `<div class="trouble open"><b>${T.icon} ${esc(T.title)}</b>${left !== null ? ` <span class="tmr t-red">${left} day${left === 1 ? '' : 's'} left</span>` : ''}<div>${esc(t.text)}</div>
       ${(t.choices || []).map((c) => `<button type="button" class="btn small ${c.id === 'help' ? 'primary' : ''}" data-trouble="${t.id}" data-choice="${c.id}">${esc(c.label)}</button>`).join(' ')}</div>`;
   }).join('') + recent.map((t) => `<div class="trouble"><b>${rules.troubles[t.kind].icon} ${esc(rules.troubles[t.kind].title)}</b> <span class="muted">${esc(t.result || t.text)}</span></div>`).join('');
@@ -2075,3 +2118,35 @@ async function renderCollection() {
         : '<p class="muted">Verses you find in the weekly Scripture hunt are kept here, even if the game starts over.</p>'}
     </div>`;
 }
+
+
+// ---------- In the ark (v0.23) ----------
+const MONTHS_ORD = (n) => `${n}${[, 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th'}`;
+function renderArk() {
+  const a = gameState && gameState.ark, box = $('#ark-panel');
+  box.classList.toggle('hidden', !a);
+  if (!a) return;
+  const meter = (label, v) => `<div class="am"><span>${label}</span><i><b style="width:${Math.round(v)}%;background:${v < 30 ? '#c0392b' : v < 60 ? '#e0a84f' : '#4a8a3a'}"></b></i></div>`;
+  const deck = (id, name, holds) => {
+    const m = a.decks[id];
+    return `<div class="ark-deck"><div class="ad-head"><b>${name}</b> <small class="muted">${holds}</small>
+      <span class="ad-health ${m.health < 50 ? 'bad' : ''}">${m.health < 50 ? '⚠ ' : ''}Health ${Math.round(m.health)}%</span></div>
+      ${meter('🌾 Fed', m.fed)}${meter('💧 Water', m.water)}${meter('🧹 Clean', m.clean)}</div>`;
+  };
+  const { year, month, day } = a.date;
+  box.innerHTML = `<h3>🚢 In the ark · day ${a.day} of ${a.dry}</h3>
+    <p class="muted">The ${MONTHS_ORD(day)} day of the ${MONTHS_ORD(month)} month, in Noah’s ${MONTHS_ORD(year)} year (Genesis 7:11; 8:13–14)</p>
+    ${deck('deck1', 'Lower story', 'cattle and the great beasts')}
+    ${deck('deck2', 'Second story', 'sheep, goats, small beasts, the stores')}
+    ${deck('deck3', 'Third story', 'the birds; the family’s rooms')}
+    <p class="ark-stores">🌿 Hay ${a.hay} · 🛢 Pitch ${a.pitch} · 🌾 Grain ${Math.floor(gameState.resources.barley + gameState.resources.wheat)} · Days with poor care: <b>${a.neglect}</b> <small class="muted">(15 or fewer keeps the care star)</small></p>
+    <div class="ark-acts">
+      ${a.raven ? '<span class="done">✔ Raven sent</span>' : `<button type="button" class="btn small ${a.canRaven ? 'primary' : ''}" data-ark="raven" ${a.canRaven ? '' : 'disabled'}>🐦 Send out the raven${a.canRaven ? '' : ' (day 264)'}</button>`}
+      ${a.doves >= 3 ? '<span class="done">✔ The dove did not return</span>' : `<button type="button" class="btn small ${a.canDove ? 'primary' : ''}" data-ark="dove" ${a.canDove ? '' : 'disabled'}>🕊 Send out the dove (${a.doves}/3)${!a.raven ? '' : a.doveWait ? ` · wait ${a.doveWait} day${a.doveWait === 1 ? '' : 's'}` : ''}</button>`}
+      ${a.covering ? '<span class="done">✔ Covering removed</span>' : `<button type="button" class="btn small ${a.canCover ? 'primary' : ''}" data-ark="covering" ${a.canCover ? '' : 'disabled'}>☀ Remove the covering${a.canCover ? '' : ' (day 314)'}</button>`}
+    </div>`;
+}
+$('#ark-panel').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-ark]');
+  if (b) act('/api/game/ark', { act: b.dataset.ark });
+});
