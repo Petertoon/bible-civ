@@ -43,7 +43,7 @@ const createMapView = () => {
   const iso = (x, y) => ({ sx: (x - y) * (TW / 2), sy: (x + y) * (TH / 2) });
   const toScreen = (sx, sy) => ({ px: sx * zoom + offX, py: sy * zoom + offY });
   const idx = (x, y) => y * map.w + x;
-  const heightAt = (x, y) => Number(map.height[idx(x, y)]) || 0;
+  const heightAt = (x, y) => (map.flooded ? 0 : Number(map.height[idx(x, y)]) || 0); // flat water in the Flood
 
   function pick(px, py) {
     const sx = (px - offX) / zoom;
@@ -92,7 +92,7 @@ const createMapView = () => {
   }
 
   function drawTile(x, y) {
-    const t = map.terrain[idx(x, y)];
+    const t = map.flooded ? 'W' : map.terrain[idx(x, y)]; // in the Flood the waters cover the valley
     const info = TERRAIN[t] || TERRAIN.G;
     const lvl = heightAt(x, y);
     const { sx, sy } = iso(x, y);
@@ -412,14 +412,17 @@ const createMapView = () => {
           diamond(tile.px, tile.top, tile.w + 0.6, tile.h + 0.6);
           ctx.fill();
         }
-        if (map.start && x === map.start.x && y === map.start.y) drawCamp(tile.px, tile.top);
+        if (map.flooded) {
+          // only the ark is above the waters (Genesis 7:18)
+          if (b && b.type === 'ark') drawBuilding(b.type, tile.px, tile.top, tile.w, tile.h, b);
+        } else if (map.start && x === map.start.x && y === map.start.y) drawCamp(tile.px, tile.top);
         else if (b) {
           if (!b.done && b.type !== 'field' && b.type !== 'ark') ctx.globalAlpha = 0.45;
           drawBuilding(b.type, tile.px, tile.top, tile.w, tile.h, b);
           ctx.globalAlpha = 1;
         } else if (f && f !== '.') drawFeature(f, tile.px, tile.top, tile.w, tile.h);
-        if (herdAt.has(i)) drawHerd(herdAt.get(i), tile.px, tile.top);
-        if (peopleAt.has(i)) drawPeople(peopleAt.get(i), tile.px, tile.top);
+        if (!map.flooded && herdAt.has(i)) drawHerd(herdAt.get(i), tile.px, tile.top);
+        if (!map.flooded && peopleAt.has(i)) drawPeople(peopleAt.get(i), tile.px, tile.top);
         if (job) bar(tile.px, tile.top, job.progress);
         if (selected && selected.x === x && selected.y === y) {
           ctx.strokeStyle = '#f2c14e';
